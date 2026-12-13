@@ -1,0 +1,116 @@
+diff --git a/src/core/include/tether/bluetooth/bearer_supervisor.hpp b/src/core/include/tether/bluetooth/bearer_supervisor.hpp
+index 8348848..6fb6f1b 100644
+--- a/src/core/include/tether/bluetooth/bearer_supervisor.hpp
++++ b/src/core/include/tether/bluetooth/bearer_supervisor.hpp
+@@ -177,6 +177,11 @@ namespace tether::bluetooth {
+         // Whether the bearer preference has been handed back to LE this Classic session.
+         bool bearer_handed_back_ = false;
+         int64_t next_classic_attempt_ = 0;
++        // An accepted dial is judged on the next tick: no link by then is a refusal.
++        // Its backoff survives the reset an accepted dial does, so a phone that pages
++        // fine and refuses every profile is not redialled every tick forever.
++        bool classic_dial_pending_ = false;
++        int dial_backoff_ = 0;
+     };
+ 
+ } // namespace tether::bluetooth
+diff --git a/src/core/src/bluetooth/bearer_supervisor.cpp b/src/core/src/bluetooth/bearer_supervisor.cpp
+index 4d7207a..2715dce 100644
+--- a/src/core/src/bluetooth/bearer_supervisor.cpp
++++ b/src/core/src/bluetooth/bearer_supervisor.cpp
+@@ -104,6 +104,8 @@ namespace tether::bluetooth {
+     void BearerSupervisor::reset() {
+         // hfp_cycle_spent_ deliberately survives
+         classic_failures_ = 0;
++        classic_dial_pending_ = false;
++        dial_backoff_ = 0;
+         telephony_absent_since_ = -1;
+         le_down_since_ = -1;
+         solicited_since_le_down_ = false;
+@@ -149,6 +151,7 @@ namespace tether::bluetooth {
+             status_.classic_backoff = 0;
+             next_classic_attempt_ = 0;
+             classic_failures_ = 0;
++            dial_backoff_ = 0;
+         }
+ 
+         if (status_.classic_connected) {
+@@ -156,6 +159,8 @@ namespace tether::bluetooth {
+                 classic_connected_since_ = now;
+             status_.classic_backoff = 0;
+             classic_failures_ = 0;
++            classic_dial_pending_ = false;
++            dial_backoff_ = 0;
+         } else {
+             // A dropped link invalidates the settle window, so no LE attempt is
+             // made until BR/EDR is back and has settled. An LE link that is
+@@ -167,6 +172,13 @@ namespace tether::bluetooth {
+ 
+             const int ceiling = status_.le_connected ? LE_UP_CLASSIC_BACKOFF_MAX_SECONDS : BEARER_BACKOFF_MAX_SECONDS;
+ 
++            if (classic_dial_pending_) {
++                classic_dial_pending_ = false;
++                dial_backoff_ = grow_backoff(dial_backoff_, ceiling);
++                next_classic_attempt_ = now + dial_backoff_;
++                debug::log(WARN, "bluetooth: BR/EDR dial accepted but no link, retrying in {}s", dial_backoff_);
++            }
++
+             if (now >= next_classic_attempt_) {
+                 std::string err;
+                 switch (classify(ops_.connect_classic(err), err)) {
+@@ -174,6 +186,7 @@ namespace tether::bluetooth {
+                     status_.classic_backoff = 0;
+                     next_classic_attempt_ = 0;
+                     classic_failures_ = 0;
++                    classic_dial_pending_ = true;
+                     break;
+                 case ConnectResult::Busy:
+                     // Not a refusal and not an attempt. Standing back is the
+diff --git a/test/test_bluetooth_supervisor.cpp b/test/test_bluetooth_supervisor.cpp
+index 461680f..fe0c847 100644
+--- a/test/test_bluetooth_supervisor.cpp
++++ b/test/test_bluetooth_supervisor.cpp
+@@ -48,10 +48,13 @@ namespace {
+                 err = classic_error;
+                 return ConnectResult::Failed;
+             }
+-            classic = true;
++            classic = classic_link_comes_up;
+             return ConnectResult::Requested;
+         }
+ 
++        // BlueZ accepts the dial but the phone refuses every profile, so no link appears.
++        bool classic_link_comes_up = true;
++
+         ConnectResult connect_le(std::string& err) override {
+             ++le_attempts;
+             if (!le_succeeds) {
+@@ -481,6 +484,28 @@ TEST(BearerSupervisor, RecoversAfterDisconnect) {
+     EXPECT_TRUE(sup.status().le_connected);
+ }
+ 
++// An accepted dial that never yields a link is a refusal, not progress: it must
++// back off like one instead of redialling at the poll cadence.
++TEST(BearerSupervisor, AcceptedDialWithNoLinkBacksOff) {
++    FakeBearer ops;
++    ops.classic_link_comes_up = false;
++    BearerSupervisor sup(ops, true);
++
++    for (int64_t now = 0; now < 600; now += BEARER_POLL_SECONDS)
++        sup.tick(now);
++    EXPECT_GE(ops.classic_attempts, 5);
++    EXPECT_LE(ops.classic_attempts, 8) << "redialled at the poll cadence";
++
++    // The phone answering again is not held behind that backoff after a resume.
++    ops.classic_link_comes_up = true;
++    sup.reset();
++    const int before = ops.classic_attempts;
++    sup.tick(600);
++    EXPECT_EQ(ops.classic_attempts, before + 1);
++    sup.tick(601);
++    EXPECT_TRUE(sup.status().classic_connected);
++}
++
+ // reset() models a resume: recovery should start at once, not after waiting out
+ // a backoff accumulated before the machine slept.
+ TEST(BearerSupervisor, ResetClearsBackoffForImmediateRetry) {

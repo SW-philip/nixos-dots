@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Fixture tests for scripts/settings/settings.sh (hub) and lib.sh run_menu.
+# Fixture tests for scripts/settings/settings-quick.sh (hub) and lib.sh run_menu.
 set -uo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/settings_testlib.sh"
-HUB="$SETTINGS_DIR/settings.sh"
+HUB="$SETTINGS_DIR/settings-quick.sh"
 
 shim settings-network
 shim settings-display

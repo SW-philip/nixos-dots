@@ -1,0 +1,31 @@
+diff --git a/src/output.rs b/src/output.rs
+index a65fd05..171b8a6 100644
+--- a/src/output.rs
++++ b/src/output.rs
+@@ -281,6 +281,26 @@ impl Pinnacle {
+             });
+         }
+ 
++        // The layout tree only covers tiled windows, and the scale branch above only
++        // moves floating ones: maximized and fullscreen windows would keep their old
++        // size until something remaps them.
++        if mode.is_some() || transform.is_some() || scale.is_some() {
++            for win in self
++                .windows
++                .iter()
++                .filter(|win| win.output(self).as_ref() == Some(output))
++                .filter(|win| {
++                    win.with_state(|state| {
++                        state.layout_mode.is_maximized() || state.layout_mode.is_fullscreen()
++                    })
++                })
++                .cloned()
++                .collect::<Vec<_>>()
++            {
++                self.update_window_geometry(&win, false);
++            }
++        }
++
+         if let Some(lock_surface) = output.with_state(|state| state.lock_surface.clone()) {
+             lock_surface.with_pending_state(|state| {
+                 let Some(new_geo) = self.space.output_geometry(output) else {

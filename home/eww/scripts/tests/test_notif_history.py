@@ -3,7 +3,9 @@
 Run: python3 home/eww/scripts/tests/test_notif_history.py"""
 import sys
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import notif_history as nh
@@ -77,6 +79,13 @@ class HistoryTests(unittest.TestCase):
             notify(h, serial=n); h.on_return(":1.9", n, [n])
         self.assertEqual([i["id"] for i in h.snapshot()["items"]], [3, 2])
 
+    def test_lowering_the_cap_trims(self):
+        h = nh.History()
+        for n in (1, 2, 3):
+            notify(h, serial=n); h.on_return(":1.9", n, [n])
+        h.set_cap(2)
+        self.assertEqual([i["id"] for i in h.items], [3, 2])
+
     def test_clear(self):
         h = nh.History()
         notify(h); h.on_return(":1.9", 1, [1])
@@ -102,6 +111,44 @@ class OriginTests(unittest.TestCase):
         notify(h, app="Tether", hints={"x-kde-display-appname": V("Instagram")}); h.on_return(":1.9", 1, [1])
         h.set_query("instagram")
         self.assertEqual(h.snapshot()["matches"], 1)
+
+
+class WhenTests(unittest.TestCase):
+    NOW = datetime(2026, 11, 25, 15, 0).timestamp()
+
+    def at(self, *a):
+        return nh.when_label(datetime(*a).timestamp(), self.NOW)
+
+    def test_today_is_clock_time(self):
+        self.assertEqual(self.at(2026, 11, 25, 9, 5), "9:05 AM")
+
+    def test_midnight_is_twelve(self):
+        self.assertEqual(self.at(2026, 11, 25, 0, 4), "12:04 AM")
+
+    def test_yesterday_goes_by_calendar_day(self):
+        self.assertEqual(self.at(2026, 11, 24, 23, 59), "Yesterday 11:59 PM")
+
+    def test_this_week_names_the_day(self):
+        self.assertEqual(self.at(2026, 11, 22, 18, 30), "Sun 6:30 PM")
+
+    def test_older_shows_the_date(self):
+        self.assertEqual(self.at(2026, 11, 18, 18, 30), "Nov 18 6:30 PM")
+
+    def test_snapshot_labels_items_and_groups(self):
+        h = nh.History()
+        notify(h, now=self.NOW); h.on_return(":1.9", 1, [1])
+        with mock.patch.object(nh, "is_24h", return_value=False):
+            snap = h.snapshot(self.NOW)
+        self.assertEqual(snap["groups"][0]["when"], "3:00 PM")
+        self.assertEqual(snap["groups"][0]["items"][0]["when"], "3:00 PM")
+        self.assertNotIn("when", h.items[0])
+
+    def test_24h(self):
+        then = datetime(2026, 11, 24, 18, 30).timestamp()
+        self.assertEqual(nh.when_label(then, self.NOW, True), "Yesterday 18:30")
+
+    def test_midnight_wait(self):
+        self.assertEqual(nh.seconds_to_midnight(self.NOW), 9 * 3600)
 
 
 class GroupTests(unittest.TestCase):

@@ -5,7 +5,7 @@ let
 
   appLaunch = pkgs.writeShellApplication {
     name = "app-launch";
-    runtimeInputs = with pkgs; [ jq libnotify coreutils (import ../rofi/menu.nix { inherit pkgs; }) ];
+    runtimeInputs = with pkgs; [ jq libnotify coreutils tailscale (import ../rofi/menu.nix { inherit pkgs; }) ];
     text = builtins.readFile ../../scripts/app-launch.sh;
   };
 
@@ -52,6 +52,15 @@ in
           default = [ ];
           description = "Launcher search terms; the packaged entry's own name is all rofi would match otherwise.";
         };
+        mimeTypes = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            Types to offer this app for. The generated entry shadows the packaged one, so without
+            these the app vanishes from "Open with" and Settings. A type other apps also open needs
+            a pin in roles/base.nix's xdg.mime.defaultApplications.
+          '';
+        };
         hosts = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           description = "Fleet hosts that have this app installed (check-apps verifies it).";
@@ -82,6 +91,8 @@ in
       exec = "app-launch ${id} %U";
       terminal = false;
       categories = [ "Utility" ];
+      # app-launch opens files only where the app is installed
+      mimeType = lib.optionals (lib.elem self a.hosts) a.mimeTypes;
     }) cfg.remote;
 
     assertions = [{
@@ -111,6 +122,7 @@ in
         icon = "firefox";
         exec = [ "firefox" "--name" "firefox" ];
         keywords = [ "browser" "web" "internet" ];
+        mimeTypes = [ "text/html" "application/xhtml+xml" "x-scheme-handler/http" "x-scheme-handler/https" "application/pdf" ];
         remoteExec = [
           "sh" "-c"
           ''d="$HOME/.local/share/firefox-remote"; mkdir -p "$d"; [ -L "$d/chrome" ] || rm -rf "$d/chrome"; ln -sfn "$HOME/.mozilla/firefox/default/chrome" "$d/chrome"; printf '%s\n' 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' 'user_pref("browser.startup.page", 3);' > "$d/user.js"; exec firefox --no-remote --profile "$d"''
@@ -122,6 +134,10 @@ in
         icon = "vlc";
         exec = [ "vlc" ];
         keywords = [ "video" "audio" "player" "media" ];
+        mimeTypes = [
+          "video/mp4" "video/x-matroska" "video/webm" "video/quicktime" "video/x-msvideo" "video/mpeg"
+          "audio/mpeg" "audio/flac" "audio/ogg" "audio/mp4" "audio/x-wav" "audio/opus" "audio/aac"
+        ];
         hosts = [ "desktop" "surface" ];
       };
       "org.kde.kdenlive" = {
@@ -129,7 +145,8 @@ in
         icon = "kdenlive";
         exec = [ "kdenlive" ];
         keywords = [ "video" "editor" ];
-        hosts = [ "desktop" "surface" ];
+        mimeTypes = [ "application/x-kdenlive" "application/vnd.mlt+xml" ];
+        hosts = [ "desktop" ];  # profiles/base.nix installs it on the desktop only
       };
       # zed forwards a second launch to the running instance over its own IPC; a separate data dir avoids that
       "dev.zed.Zed" = {
@@ -137,6 +154,7 @@ in
         icon = "zed";
         exec = [ "zeditor" ];
         keywords = [ "text" "code" "editor" "ide" ];
+        mimeTypes = [ "text/plain" "application/x-zerosize" "x-scheme-handler/zed" ];
         remoteExec = [ "sh" "-c" "exec zeditor --user-data-dir \"$HOME/.local/share/zed-remote\"" ];
         hosts = [ "desktop" "surface" ];
       };
@@ -150,7 +168,7 @@ in
       "org.kde.kdeconnect.nonplasma" "org.kde.kdeconnect.sms"
       # emulators: Pegasus is the front end
       "dev.eden_emu.eden" "dolphin-emu" "info.cemu.Cemu" "org.azahar_emu.Azahar"
-      "PCSX2" "rpcs3" "xemu" "ppsspp"
+      "PCSX2" "xemu" "ppsspp" "vita3k"
       # desktop admin tools
       "winetricks" "remote-viewer" "nvidia-settings"
     ];

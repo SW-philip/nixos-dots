@@ -1,4 +1,4 @@
-{ pkgs, ports, ... }:
+{ lib, pkgs, ports, ... }:
 let
   tunnel = pkgs.writeShellApplication {
     name = "ssh-tunnel";
@@ -9,4 +9,6 @@ let
 in
 {
   home.packages = [ tunnel ];
+  # The Pinnacle panel's Tunnels page: named ports to pick from (it shows only where this exists).
+  xdg.dataFile."pinnacle/ports.lua".text = "return " + lib.generators.toLua { } ports + "\n";
 }

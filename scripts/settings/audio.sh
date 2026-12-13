@@ -44,7 +44,7 @@ vol() {
 pin() { touch "$PIN_FILE"; toast "Audio" "Output pinned"; }
 unpin() { rm -f "$PIN_FILE"; toast "Audio" "Output follows the display again"; }
 
-mixer() { setsid -f pavucontrol >/dev/null 2>&1; }
+mixer() { setsid -f pwvucontrol >/dev/null 2>&1; }
 
 rows() {
   printf '󰓃 Output\toutput_menu\n'
@@ -67,6 +67,7 @@ case "${1:-}" in
   --list) export SETTINGS_LIST=1; rows | run_menu "Audio" ;;
   --list-outputs) node_rows sink set_default | cut -f1 ;;
   --list-inputs) node_rows source set_default | cut -f1 ;;
+  --do) shift; "$@" ;;  # one function, for the settings window
   "") rows | run_menu "Audio" ;;
   *) echo "usage: settings-audio [--list|--list-outputs|--list-inputs]" >&2; exit 2 ;;
 esac

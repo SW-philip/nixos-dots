@@ -8,7 +8,7 @@ let
   };
   mugConsumer = import ../../home/niri/theme-consumer.nix { inherit lib; } {
     name = "ember-mug";
-    description = "Sync the Ember mug LED to the drmis theme ROOT color";
+    description = "Sync the Ember mug LED to the drmis theme SUN color";
     exec = "${config.myConfig.drmisBin} mug-sync";
     environment.PATH = lib.makeBinPath [ pkgs.python-ember-mug ];
   };
@@ -24,6 +24,8 @@ in
     ../../home/battery-low-notify.nix
     ../../home/network-notify.nix
     ../../home/autobrightness.nix
+    ../../home/pinnacle
+    ../../home/gtklock
     inputs.parsly.homeManagerModules.default
   ];
 
@@ -129,23 +131,9 @@ in
   home.packages = with pkgs; [
     prebuild
     pandora
-    geforce-now
     xournalpp       # stylus note-taking
     koreader        # ebooks + comics; warm-screen mode via home/reader-warmth
     krita uniremote
     python-ember-mug
-
-    # element-desktop's Electron backend picks a secret-storage backend by
-    # checking XDG_CURRENT_DESKTOP, not by probing D-Bus — niri isn't in its
-    # known-desktop list, so it reports "unsupported keyring" even though
-    # gnome-keyring (roles/niri.nix) is running and unlocked.
-    (symlinkJoin {
-      name = "element-desktop-wrapped";
-      paths = [ element-desktop ];
-      buildInputs = [ makeWrapper ];
-      postBuild = ''
-        wrapProgram $out/bin/element-desktop --add-flags '--password-store=gnome-libsecret'
-      '';
-    })
   ];
 }

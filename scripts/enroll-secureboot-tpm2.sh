@@ -24,7 +24,7 @@ case "$(hostname)" in
   desktop|SWphil)
     MACHINE="desktop"
     LUKS_DESCS=(
-      ["d8543351-206f-4b3e-884f-9d0ea8c2eebd"]="root+home (nvme)"
+      ["5cabfde8-3c98-4b1c-bc32-f69316a3f5c0"]="root+home (nvme)"
       ["ef5a92e1-47b4-44e1-bfe0-e8d03f437369"]="backup+srv (3TB)"
     )
     ;;
@@ -41,8 +41,16 @@ case "$(hostname)" in
     )
     ;;
   *)
-    echo "ERROR: Unrecognised hostname '$(hostname)'. Edit this script to add your machine."
-    exit 1
+    # Made by hrzn-install: one LUKS partition, found by its label.
+    if [[ -e /dev/disk/by-partlabel/hrzn-luks ]]; then
+      MACHINE="$(hostname)"
+      LUKS_DESCS=(
+        ["$(blkid -s UUID -o value /dev/disk/by-partlabel/hrzn-luks)"]="cryptroot"
+      )
+    else
+      echo "ERROR: Unrecognised hostname '$(hostname)'. Edit this script to add your machine."
+      exit 1
+    fi
     ;;
 esac
 

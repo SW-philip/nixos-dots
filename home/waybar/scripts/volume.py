@@ -7,7 +7,7 @@
                             own event, so nothing needs to signal waybar
 
 Replaces volume.sh + volume_watch.sh. One `pw-dump -m` feed tells us about sink
-volume/mute changes from any source (media keys, pavucontrol, a Bluetooth
+volume/mute changes from any source (media keys, the mixer, a Bluetooth
 remote), so there is no per-change pw-dump/jq/dbus-send fan-out.
 """
 from __future__ import annotations
@@ -137,18 +137,18 @@ class Renderer:
         else:
             bucket = "low" if vol < 30 else "medium" if vol < 70 else "high" if vol < 100 else "full"
             cls = bucket
-        color = {"mute": p["BAR"], "low": p["FIFTH"], "medium": p["SCORE"],
-                 "high": p["PIANO"], "full": p["FORTE"]}[bucket]
-        rule = f"<span foreground='{p['REST']}'>────────────────────</span>"
-        lines = [f"<span foreground='{p['REST']}'>Volume:</span> <span foreground='{color}'>{vol}%</span>"]
+        color = {"mute": p["HORIZON"], "low": p["MOON"], "medium": p["LIGHT"],
+                 "high": p["SPOT"], "full": p["FLARE"]}[bucket]
+        rule = f"<span foreground='{p['HAZE']}'>────────────────────</span>"
+        lines = [f"<span foreground='{p['HAZE']}'>Volume:</span> <span foreground='{color}'>{vol}%</span>"]
         if bt:
             alias, state, codec = bt
-            codec_span = (f"<span foreground='{p['REST']}'> · </span>"
-                          f"<span foreground='{p['SEVENTH']}'>{codec}</span>") if codec else ""
-            lines.append(f"<span foreground='{p['SOTTO']}'>󰓃 {alias}</span>  "
-                         f"<span foreground='{p['FIFTH']}'>{state}</span>{codec_span}")
+            codec_span = (f"<span foreground='{p['HAZE']}'> · </span>"
+                          f"<span foreground='{p['STAR']}'>{codec}</span>") if codec else ""
+            lines.append(f"<span foreground='{p['METEOR']}'>󰓃 {alias}</span>  "
+                         f"<span foreground='{p['MOON']}'>{state}</span>{codec_span}")
         if not snark_quiet():
-            lines += [rule, f"<span foreground='{p['ROOT']}'>{self.snark(bucket)}</span>"]
+            lines += [rule, f"<span foreground='{p['SUN']}'>{self.snark(bucket)}</span>"]
         return {"text": f"{GLYPH} {vol}%", "tooltip": "\n".join(lines),
                 "class": [cls, f"vol-{vol // 5 * 5}"]}
 

@@ -42,18 +42,18 @@ def load_theme(path: str | Path) -> Palette:
     d = parse_sh(text)
     if not d:
         d = parse_sh((resources.files("greeter") / "fallback-palette.sh").read_text())
-    hall = d.get("HALL", "#1e1e1e")
-    score = d.get("SCORE", "#f0f0f0")
-    forte = d.get("FORTE", "#c9a25f")
+    hall = d.get("NIGHT", "#1e1e1e")
+    score = d.get("LIGHT", "#f0f0f0")
+    forte = d.get("FLARE", "#c9a25f")
     return Palette(
         ground=hall,
         ink=score,
-        field=d.get("STAGE", colors.mix(hall, score, 0.12)),
+        field=d.get("DUSK", colors.mix(hall, score, 0.12)),
         field_ink=score,
         outline=colors.mix(score, hall, 0.45),
         clock=forte,
-        date=d.get("REST", colors.mix(score, hall, 0.35)),
-        ok=d.get("PIANO", score),
+        date=d.get("HAZE", colors.mix(score, hall, 0.35)),
+        ok=d.get("SPOT", score),
         fail=forte,
     )
 

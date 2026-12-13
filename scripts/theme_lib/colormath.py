@@ -11,7 +11,7 @@ def _green_sat_ceiling(h: float) -> float:
     accent that gets hue-matched to 170 deg instead of dead-on 122 deg would otherwise
     dodge the cap almost entirely). Returns a hard saturation ceiling applied in
     _hsl_to_hex: a flat 0.4 plateau across 85-165 deg, ramping back to 1.0 (no cap) by
-    65/185 deg — clear of Rose Pine's teal DOMINANT/SUBDOMINANT anchors at 189/200 deg
+    65/185 deg — clear of Rose Pine's teal NEPTUNE/URANUS anchors at 189/200 deg
     — so anything landing near pure green comes out muted instead of neon, regardless
     of which code path or seed produced it.
     """
@@ -145,19 +145,19 @@ def parse_colorhunt_url(url: str) -> list[str]:
 def map_colorhunt_to_slots(colors: list[str]) -> dict:
     """Map 4 ColorHunt colors onto the 5 slots derive_full_palette needs.
 
-    Luminance-detect HALL; the remaining 3 fill TONIC/DOMINANT/SUBDOMINANT in palette order.
-    MEDIANT mirrors TONIC (4 colors can't fill 5 accent slots); derive_full_palette
-    then computes MEDIANT-adjacent depth, SUPERTONIC, and SUBMEDIANT.
+    Luminance-detect NIGHT; the remaining 3 fill MARS/NEPTUNE/URANUS in palette order.
+    VENUS mirrors MARS (4 colors can't fill 5 accent slots); derive_full_palette
+    then computes VENUS-adjacent depth, JUPITER, and SATURN.
     """
     by_lum = sorted(colors, key=relative_luminance)
     base = by_lum[0] if relative_luminance(by_lum[0]) < 0.2 else by_lum[-1]
     accents = [c for c in colors if c != base]
     return {
-        "HALL": base,
-        "TONIC": accents[0],
-        "MEDIANT": accents[0],
-        "DOMINANT": accents[1],
-        "SUBDOMINANT": accents[2],
+        "NIGHT": base,
+        "MARS": accents[0],
+        "VENUS": accents[0],
+        "NEPTUNE": accents[1],
+        "URANUS": accents[2],
     }
 
 

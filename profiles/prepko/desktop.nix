@@ -9,16 +9,29 @@
     ../../home/ps-controller-colors.nix
     ../../home/goodnight.nix
     ../../home/empty-dirs.nix
+    ../../home/proton-backup.nix
     ../../home/pi-git-mirror.nix
     ../../home/flake-check.nix
     ../../home/reaper.nix
+    ../../home/projectm
     ../../home/pegasus
     ../../home/bluetooth-idle-notify.nix
     ../../home/archive.nix
     ../../home/torrent.nix
+    ../../home/pinnacle
+    inputs.parsly.homeManagerModules.default
   ];
 
+  parsly.enable = true;
+
   home.pointerCursor.size = lib.mkForce 24;
+
+  # Settings → Sound → Equalizer drives it. Not on surface: a resident DSP
+  # process is too much for 8 GB.
+  services.easyeffects = {
+    enable = true;
+    extraPresets.Flat.output = { blocklist = [ ]; plugins_order = [ ]; };
+  };
 
   # Double-clicked .exes go through this entry, so they get the same caps as the
   # Pegasus PC collection (hosts/desktop/pegasus-pc.nix). A self-launching loader
@@ -38,6 +51,8 @@
       "application/x-mswinurl"
     ];
   };
+
+  emulation.cheevos = true;
 
   goodnight.deploy.enable = true;
   goodnight.reboot.enable = true;
@@ -108,8 +123,20 @@
   programs.zsh.shellAliases.tv-ads = "noglob tv-ads";
   programs.zsh.shellAliases.tv-show = "noglob tv-show";
 
+  xdg.desktopEntries.karmaviz = {
+    name = "KarmaViz";
+    genericName = "Music Visualizer";
+    exec = "karmaviz";
+    icon = "${pkgs.karmaviz}/share/karmaviz/karmaviz_icon.png";
+    categories = [ "AudioVideo" "Audio" ];
+    actions.mic = { name = "Visualize Microphone"; exec = "karmaviz --mic"; };
+  };
+
   home.packages = with pkgs; [
     thunderbird
+    karmaviz
+    uniremote        # TV/Roku remote; launcher entry from its desktopItem
+    protonmail-bridge  # same pkg the user service runs; for --cli / `info`
     geforce-now
     wayland-utils
     ydotool
@@ -118,6 +145,7 @@
     drm_info
     dig              # bind's dnsutils output; the system bind has no dig
     tor-browser
+    inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Standalone Wine for running Windows installers (e.g. FitGirl setup.exe)
     # outside Steam's process reaper, which kills Inno Setup's setup.tmp worker
     # when the bootstrapper exits mid-extraction.
@@ -131,6 +159,14 @@
     '')
     (writeShellScriptBin "tv-show" ''
       exec python3 -I ~/nixos/scripts/tv-show.py "$@"
+    '')
+    (writeShellScriptBin "proton-sweep" ''
+      export PATH=${libsecret}/bin:$PATH
+      exec python3 -I ~/nixos/scripts/proton-sweep.py "$@"
+    '')
+    (writeShellScriptBin "proton-triage" ''
+      export PATH=${libsecret}/bin:$PATH
+      exec python3 -I ~/nixos/scripts/proton-triage.py "$@"
     '')
   ];
 }

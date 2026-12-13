@@ -11,8 +11,11 @@
   myConfig.isDesktop = true;
   home.pointerCursor.size = lib.mkForce 24;
 
-  myConfig.themes = [ "wfp" "the-work" "navy-teal" "indigo-rose" "midnight-rose" "olive-plum" ];
+  myConfig.themes = [ "wfp" "the-work" "indigo-rose" "midnight-rose" "olive-plum" ];
 
   # No password to protect. Mod+Escape's hyprlock still unlocks with Enter.
   myConfig.idleLock = false;
+
+  # Its home is a fresh tmpfs per login, so every guest gets the tour once.
+  hrzn.welcome.autostart = true;
 }

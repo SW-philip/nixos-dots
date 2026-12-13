@@ -5,7 +5,8 @@
 slow to spawn per fade). `out` signals it to fade a layer-shell overlay in and
 `in` to fade it out; exclusive zone -1 puts it over waybar, which eww can't do.
 Each command returns once its fade has finished painting. A watchdog fades back
-out if `in` never arrives.
+out if `in` never arrives. `out <ms>` makes that one dip quicker (fade and hold
+both scale), for small changes such as a bar redraw.
 """
 import os
 import signal
@@ -16,6 +17,7 @@ from pathlib import Path
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
 PID_FILE = RUNTIME / "theme-fade.pid"
 STATE_FILE = RUNTIME / "theme-fade.state"
+SPEED_FILE = RUNTIME / "theme-fade.ms"  # `out <ms>` leaves the length here for the daemon
 DURATION = float(os.environ.get("THEME_FADE_MS", "450")) / 1000
 # dark beat between the change and the fade back up: the "screen off" moment
 HOLD = float(os.environ.get("THEME_FADE_HOLD_MS", "250")) / 1000
@@ -32,13 +34,14 @@ def daemon():
     wins = []
     # t0 None = clock starts on the next painted frame: a new layer surface takes a
     # few hundred ms to map, and starting at the signal would spend the fade unseen
-    st = {"target": 0.0, "from": 0.0, "t0": None, "wd": 0, "hold": 0, "done": False}
+    st = {"target": 0.0, "from": 0.0, "t0": None, "wd": 0, "hold": 0, "done": False,
+          "dur": DURATION, "hold_s": HOLD}
     css = Gtk.CssProvider()
 
     def opacity():
         if st["t0"] is None:
             return st["from"], 0.0
-        k = min(1.0, (time.monotonic() - st["t0"]) / DURATION)
+        k = min(1.0, (time.monotonic() - st["t0"]) / st["dur"])
         e = k * k * (3 - 2 * k)
         return st["from"] + (st["target"] - st["from"]) * e, k
 
@@ -105,11 +108,18 @@ def daemon():
             st["wd"] = 0
         cancel_hold()
         STATE_FILE.write_text("fading")
-        st["hold"] = GLib.timeout_add(int(HOLD * 1000), lift)
+        st["hold"] = GLib.timeout_add(int(st["hold_s"] * 1000), lift)
         return GLib.SOURCE_REMOVE
 
     def fade_in():
         cancel_hold()
+        try:
+            ms = float(SPEED_FILE.read_text())
+            SPEED_FILE.unlink()
+        except (OSError, ValueError):
+            ms = DURATION * 1000
+        st["dur"] = max(ms, 1) / 1000
+        st["hold_s"] = HOLD * st["dur"] / DURATION
         show()
         retarget(1.0)
         if st["wd"]:
@@ -141,13 +151,19 @@ def main():
         daemon()
         return 0
     if cmd not in ("out", "in"):
-        print("usage: theme-fade daemon|out|in", file=sys.stderr)
+        print("usage: theme-fade daemon|out [ms]|in", file=sys.stderr)
         return 2
+    if cmd == "out" and len(sys.argv) > 2:
+        try:
+            SPEED_FILE.write_text(str(float(sys.argv[2])))
+        except (OSError, ValueError):
+            pass
     want = "black" if cmd == "out" else "clear"
     try:
         STATE_FILE.write_text("fading")
         os.kill(int(PID_FILE.read_text()), signal.SIGUSR1 if cmd == "out" else signal.SIGUSR2)
     except (OSError, ValueError):
+        SPEED_FILE.unlink(missing_ok=True)  # no daemon read it; don't speed up the next dip
         return 0
     deadline = time.monotonic() + HOLD + DURATION + 1.0
     while time.monotonic() < deadline:

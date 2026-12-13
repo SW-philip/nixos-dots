@@ -80,8 +80,9 @@ in
   # which injects a phantom nameless bar past the `b != {}` filter in default.nix.
   programs.waybar.settings = lib.mkMerge [
     (lib.mkIf isDesktop {
-      leftBar."custom/niri-workspace"  = mkModule "DP-3";
-      rightBar."custom/niri-workspace" = mkModule "DP-2";
+      # filled in at launch (home/waybar/default.nix)
+      leftBar."custom/niri-workspace"  = mkModule "@MONITOR_LEFT@";
+      rightBar."custom/niri-workspace" = mkModule "@MONITOR_RIGHT@";
       tvTopBar."custom/niri-workspace" = mkModule "HDMI-A-1";
     })
     (lib.mkIf (!isDesktop) {

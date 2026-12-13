@@ -22,6 +22,13 @@ exit 0
 SHIM
   chmod +x "$T/shim/$s"
 done
+# tailscale: print $TS_JSON (unset = daemon not answering)
+cat > "$T/shim/tailscale" <<'SHIM'
+#!/usr/bin/env bash
+[[ -n "${TS_JSON:-}" ]] || exit 1
+echo "$TS_JSON"
+SHIM
+chmod +x "$T/shim/tailscale"
 # picker: record stdin, answer with $PICK (empty = cancel)
 cat > "$T/shim/picker" <<'SHIM'
 #!/usr/bin/env bash
@@ -33,6 +40,13 @@ chmod +x "$T/shim/picker"
 export PATH="$T/shim:$PATH" FAKE_LOG="$T/log"
 export APP_LAUNCH_REGISTRY="$T/registry.json" APP_LAUNCH_FLEET="$T/fleet.json"
 export APP_LAUNCH_STATE="$T/state" APP_LAUNCH_PICKER="$T/shim/picker"
+export APP_LAUNCH_INVENTORY="$T/inventory.json"
+cat > "$T/inventory.json" <<JSON
+{"desktop":{"ts":"swphil"},"surface":{"ts":"swsurface"}}
+JSON
+ts_desktop() { # $1 = desktop Online flag
+  printf '{"BackendState":"Running","Self":{"HostName":"SWsurface","Online":true},"Peer":{"k":{"HostName":"SWphil","Online":%s}}}' "$1"
+}
 
 registry() { # $1 = self
   cat > "$T/registry.json" <<JSON
@@ -64,6 +78,11 @@ assert_eq "last choice first, here runs local" $'picker\ndesktop\nhere\nlocalapp
 fleet false
 rc=$(run demo)
 assert_eq "down host hidden, no picker" "localapp --local" "$(log)"
+rc=$(TS_JSON=$(ts_desktop false) run demo)
+assert_eq "down in snapshot and tailscale: hidden" "localapp --local" "$(log)"
+# a stale snapshot (taken mid network blip) must not hide a host tailscale sees online
+rc=$(TS_JSON=$(ts_desktop true) PICK=here run demo)
+assert_eq "stale down overridden by live tailscale" $'picker\nhere\ndesktop\nlocalapp --local' "$(log)"
 fleet true
 
 # arguments (a URL or file from xdg-open) always run locally, never ask
@@ -133,7 +152,7 @@ registry surface
 cat > "$T/fleet.json" <<JSON
 {"hosts":[{"host":"desktop","up":true,"ssh_ok":false},{"host":"surface","up":true,"ssh_ok":true}]}
 JSON
-rc=$(PICK=desktop run demo)
+rc=$(TS_JSON=$(ts_desktop true) PICK=desktop run demo)
 assert_eq "up but ssh not ok is hidden" "localapp --local" "$(log)"
 
 exit "$fail"

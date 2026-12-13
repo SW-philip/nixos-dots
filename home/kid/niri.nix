@@ -54,9 +54,9 @@ let
         gaps 8
         border {
             width 4
-            active-color "${moon.ROOT}"
-            inactive-color "${moon.BAR}"
-            urgent-color "${moon.FORTE}"
+            active-color "${moon.SUN}"
+            inactive-color "${moon.HORIZON}"
+            urgent-color "${moon.FLARE}"
         }
         focus-ring { off; }
         preset-column-widths {

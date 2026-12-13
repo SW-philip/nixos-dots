@@ -7,9 +7,9 @@ from theme_lib.colormath import _hex_to_hsl, _hsl_to_hex
 from theme_lib.legibility import legibility_problems
 from theme_lib.palette_files import SEED_KEYS
 
-ACCENT_SEEDS = tuple(k for k in SEED_KEYS if k != "HALL")
-_SWATCH_SLOTS = ("HALL", "STAGE", "WING", "TONIC", "MEDIANT", "DOMINANT",
-                 "SUBDOMINANT", "SUPERTONIC", "SUBMEDIANT", "SCORE")
+ACCENT_SEEDS = tuple(k for k in SEED_KEYS if k != "NIGHT")
+_SWATCH_SLOTS = ("NIGHT", "DUSK", "FADE", "MARS", "VENUS", "NEPTUNE",
+                 "URANUS", "JUPITER", "SATURN", "LIGHT")
 
 
 def read_seeds(sh_path: Path) -> dict:
@@ -26,8 +26,8 @@ def read_seeds(sh_path: Path) -> dict:
 
 # Themes generated before seeds were recorded: reuse their final accents, which
 # is the closest thing they have to the colours they were built from.
-_PALETTE_SEED_SLOTS = {"HALL": "HALL", "TONIC": "ROOT", "MEDIANT": "FIFTH",
-                       "DOMINANT": "SOTTO", "SUBDOMINANT": "SEVENTH"}
+_PALETTE_SEED_SLOTS = {"NIGHT": "NIGHT", "MARS": "SUN", "VENUS": "MOON",
+                       "NEPTUNE": "METEOR", "URANUS": "STAR"}
 
 
 def palette_seeds(sh_path: Path) -> dict:
@@ -46,8 +46,8 @@ def dark_seeds(seeds: dict, ground_l: float = 0.09, ground_sat: float = 0.30,
                accent_sat_max: float = 0.70) -> dict:
     # Accent lightness is left alone on purpose: derive_full_palette raises it
     # until each accent clears its floor on every real (now dark) surface.
-    h, s, _ = _hex_to_hsl(seeds["HALL"])
-    out = {"HALL": _hsl_to_hex(h, min(s, ground_sat), ground_l)}
+    h, s, _ = _hex_to_hsl(seeds["NIGHT"])
+    out = {"NIGHT": _hsl_to_hex(h, min(s, ground_sat), ground_l)}
     for key in ACCENT_SEEDS:
         ah, asat, al = _hex_to_hsl(seeds[key])
         out[key] = seeds[key] if asat <= accent_sat_max else _hsl_to_hex(ah, accent_sat_max, al)
@@ -57,7 +57,7 @@ def dark_seeds(seeds: dict, ground_l: float = 0.09, ground_sat: float = 0.30,
 def light_seeds(seeds: dict, ground_l: float = 0.94, ground_sat: float = 0.30,
                 accent_sat_max: float = 0.70) -> dict:
     # Mirror of dark_seeds: accent lightness is left for derive_full_palette,
-    # which darkens each accent until it clears the contrast floor on the light HALL.
+    # which darkens each accent until it clears the contrast floor on the light NIGHT.
     return dark_seeds(seeds, ground_l=ground_l, ground_sat=ground_sat,
                       accent_sat_max=accent_sat_max)
 
@@ -70,7 +70,7 @@ def variant_seeds(seeds: dict, mode: str, **knobs) -> dict:
     raise ValueError(f"unknown mode {mode!r}: want 'dark' or 'light'")
 
 
-DERIVED_ACCENTS = ("SUPERTONIC", "SUBMEDIANT")
+DERIVED_ACCENTS = ("JUPITER", "SATURN")
 
 
 def apply_overrides(colors: dict, pairs: list[str], allowed: tuple = SEED_KEYS) -> dict:
@@ -100,11 +100,11 @@ def swatch(p: dict) -> str:
 
 
 _PAIR_RE = re.compile(r'^  PAIR\s*=\s*"[^"]*";\n', re.MULTILINE)
-_TEMPO_RE = re.compile(r'^(  TEMPO\s*=\s*"[^"]*";\n)', re.MULTILINE)
+_TEMPO_RE = re.compile(r'^(  ARC\s*=\s*"[^"]*";\n)', re.MULTILINE)
 
 
 def set_pair(theme_dir: Path, other_slug: str) -> bool:
-    """Write PAIR = "<other>" into the theme's palette .nix (after TEMPO).
+    """Write PAIR = "<other>" into the theme's palette .nix (after ARC).
     Returns True if the file changed."""
     nix = Path(theme_dir) / f"palette-{Path(theme_dir).name}.nix"
     text = nix.read_text()
@@ -114,7 +114,7 @@ def set_pair(theme_dir: Path, other_slug: str) -> bool:
     else:
         new, n = _TEMPO_RE.subn(lambda m: m.group(1) + line, text, count=1)
         if n != 1:
-            raise ValueError(f"{nix}: no TEMPO line to anchor PAIR after")
+            raise ValueError(f"{nix}: no ARC line to anchor PAIR after")
     if new == text:
         return False
     nix.write_text(new)

@@ -124,10 +124,11 @@ let
       update-command = "${pkgs.swaynotificationcenter}/bin/swaync-client -D";
     }
     {
-      label = "󰒲  Screen Lock";
+      # An inhibitor: stopping hypridle would also drop lock-before-sleep.
+      label = "󰅶  Stay Awake";
       type = "toggle";
-      command = "systemctl --user is-active --quiet hypridle.service && systemctl --user stop hypridle.service || systemctl --user start hypridle.service";
-      update-command = "systemctl --user is-active --quiet hypridle.service && echo true || echo false";
+      command = "desktop-prefs awake toggle";
+      update-command = "systemctl --user is-active --quiet stay-awake.service && echo true || echo false";
     }
     {
       label = "󰌌  NiriBridge";
@@ -178,7 +179,7 @@ let
   # VPN is referenced by absolute path, matching how netstatus.nix itself calls
   # vpn-toggle.sh. Wi-Fi and Bluetooth's update-commands both read hardware
   # power state directly (nmcli/busctl) rather than shelling out to a script —
-  # same inline shape as the Screen Lock/Auto-Rotate update-commands above.
+  # same inline shape as the Stay Awake/Auto-Rotate update-commands above.
   #
   # swaync runs every action through `Shell.parse_argv("/bin/sh -c \"%s\"")`
   # (functions.vala execute_command), so each string here must be a bare POSIX
@@ -219,6 +220,13 @@ let
   # These senders play their own sounds, so the generic ones skip them.
   notifySoundOnce = pkgs.writeShellScript "notify-sound-once" ''
     [ -e "''${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] && exit 0
+    # swaync runs scripts during DND too; DND should mean no sound.
+    [ "$(${pkgs.coreutils}/bin/timeout 1 ${pkgs.swaynotificationcenter}/bin/swaync-client -D 2>/dev/null)" = true ] && exit 0
+    # swaync runs scripts for muted apps too (list: scripts/desktop-prefs.py)
+    if [ "''${SWAYNC_URGENCY:-}" != Critical ] && [ -n "''${SWAYNC_APP_NAME:-}" ]; then
+      ${pkgs.gnugrep}/bin/grep -qxF -- "$SWAYNC_APP_NAME" \
+        "''${XDG_STATE_HOME:-$HOME/.local/state}/desktop-prefs-muted" 2>/dev/null && exit 0
+    fi
     stamp="''${XDG_RUNTIME_DIR:-/tmp}/notify-sound.stamp"
     exec 9>"$stamp.lock"
     ${pkgs.util-linux}/bin/flock 9
@@ -301,6 +309,17 @@ let
 in
 {
   services.swaync.enable = true;
+  # D-Bus activation (a late notify-send) after logout would start swaync with
+  # niri gone: it fails "Failed to open display" and Restart= loops it into the
+  # start limit. A failed ExecCondition skips the start without counting as one.
+  systemd.user.services.swaync.Service.ExecCondition =
+    "${pkgs.systemd}/bin/systemctl --user is-active --quiet graphical-session.target";
+  # niri only: under Pinnacle, cairn owns org.freedesktop.Notifications, and a
+  # D-Bus activation of swaync there must be skipped, not race it for the name.
+  # mkForce: home-manager's swaync module sets it as a string, and already
+  # orders the unit After=/PartOf= graphical-session.target.
+  systemd.user.services.swaync.Unit.ConditionEnvironment =
+    lib.mkForce [ "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP=niri" ];
   xdg.configFile."swaync/config.json" = lib.mkForce { source = swayncConfig; force = true; };
 
   # notify-send sends no icon, so swaync falls back to the missing-image glyph;

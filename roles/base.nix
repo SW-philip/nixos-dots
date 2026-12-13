@@ -6,6 +6,7 @@
     ../modules/host-options.nix
     ./secure-boot.nix
     ./niri.nix
+    ./pinnacle.nix
     ./sops-shared.nix
     ../modules/greetd.nix
     ../modules/health-root.nix
@@ -40,6 +41,15 @@
   ############################################################
   documentation.doc.enable = false;
 
+  # Types several apps claim (home/shared-apps): keep the first pick stable. A
+  # choice in Settings lands in ~/.config/mimeapps.list, which outranks this.
+  xdg.mime.defaultApplications =
+    lib.genAttrs [
+      "video/mp4" "video/x-matroska" "video/webm" "video/quicktime" "video/x-msvideo" "video/mpeg"
+      "audio/mpeg" "audio/flac" "audio/ogg" "audio/mp4" "audio/x-wav" "audio/opus" "audio/aac"
+    ] (_: "mpv.desktop")
+    // { "text/plain" = "nvim.desktop"; "application/pdf" = "draw.desktop"; };
+
   i18n = {
     extraLocaleSettings.LC_ALL = "en_US.UTF-8";
     inputMethod.enable = false;
@@ -53,7 +63,6 @@
   ############################################################
   # Networking / SSH
   ############################################################
-  networking.networkmanager.enable = true;
   systemd.services.NetworkManager-wait-online.enable = false;
 
   # Wifi radio off while any ethernet is connected, back on when the last one
@@ -127,15 +136,16 @@
 
 
 
+  # Compression ratios without sudo.
+  programs.compsize.enable = true;
+
   ############################################################
   # Base system packages
   ############################################################
   environment.systemPackages = with pkgs; [
     pciutils
     usbutils
-    sbctl
     sysstat
-    lm_sensors
     brightnessctl
     smartmontools
     waypipe          # remote end of `on`: a non-interactive ssh only sees the system profile
@@ -220,6 +230,12 @@
   # Weaker than mkDefault: nixpkgs' sunshine module sets mkDefault true, and a tie is a conflict.
   services.avahi.enable = lib.mkOverride 1100 false;
 
+  # goodnight runs these instead of their timers (modules/goodnight-jobs.nix)
+  goodnight.jobs = {
+    nix-optimise.every = "day";
+    nh-clean.every = "week";
+  };
+
   nix.optimise.automatic = true;
 
   programs.nh = {
@@ -242,6 +258,29 @@
   # No blanket NOPASSWD: sudo asks for the password (nh prompts through
   # /run/wrappers/bin/sudo). Narrow NOPASSWD rules live next to the service
   # they serve (tailscale.nix, protonvpn.nix).
+
+  # Each workstation's sqlch-http-bridge (a home-manager unit) reads its peer's
+  # now-playing over the tailnet.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ ports.sqlch-http-bridge ];
+  # The bridge drives playback and hands it between hosts, and a TCP listener
+  # can't tell which local account is calling. Only the owner's sockets may
+  # open a connection to it, here (loopback) or on a peer (tailnet), so the
+  # other accounts on a workstation (kid, ghost, guest) can't.
+  # `ct state new`: the owner check only ever sees connection attempts, which
+  # always have a socket; kernel-sent packets (RSTs) have none.
+  networking.nftables.tables.sqlch-bridge-owner = {
+    family = "inet";
+    content = ''
+      chain output {
+        type filter hook output priority filter; policy accept;
+        tcp dport ${toString ports.sqlch-http-bridge} ct state new meta skuid != ${config.myConfig.user} reject with tcp reset
+      }
+    '';
+  };
+  # The build-time `nft -c` runs in a sandbox with no such account.
+  networking.nftables.preCheckRuleset = ''
+    sed -i 's/skuid != ${config.myConfig.user}/skuid != nobody/g' ruleset.conf
+  '';
 
 
   ############################################################

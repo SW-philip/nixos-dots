@@ -49,11 +49,11 @@ if [[ -t 1 && -z "${NO_COLOR:-}" && -r "$PALETTE" ]]; then
   # shellcheck disable=SC1090
   source "$PALETTE"
   ansi() { local h=${1#\#}; printf '\033[38;2;%d;%d;%dm' "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"; }
-  G0=${ROOT#\#} G1=${FIFTH#\#}
-  ACC=$(ansi "$ROOT") OK=$(ansi "$FIFTH") WARN=$(ansi "$FERMATA") BAD=$(ansi "$FORTE") DIM=$(ansi "$REST") RS=$'\033[0m'
+  G0=${SUN#\#} G1=${MOON#\#}
+  ACC=$(ansi "$SUN") OK=$(ansi "$MOON") WARN=$(ansi "$AURORA") BAD=$(ansi "$FLARE") DIM=$(ansi "$HAZE") RS=$'\033[0m'
 fi
 
-grad() {   # step n -> escape for that step of the ROOT..FIFTH gradient; empty when uncoloured
+grad() {   # step n -> escape for that step of the SUN..MOON gradient; empty when uncoloured
   [[ -n "$G0" ]] || return 0
   local i=$1 n=$2 c ch=() k a b
   for k in 0 2 4; do

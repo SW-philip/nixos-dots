@@ -1,0 +1,283 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 0659f83..502a21a 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -18,3 +18,4 @@ pub mod touchpad;
+ pub mod transport;
+ pub mod uinput;
+ pub mod verify_input;
++pub mod wl_outputs;
+diff --git a/src/niri.rs b/src/niri.rs
+index 5065ea4..2fe3767 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -4,7 +4,7 @@ use std::{
+     env,
+     io::{BufRead, BufReader, Read, Write},
+     os::{fd::AsRawFd, unix::net::UnixStream},
+-    path::Path,
++    path::{Path, PathBuf},
+     time::Duration,
+ };
+ 
+@@ -60,10 +60,32 @@ pub fn query(request: &str) -> Result<Value> {
+     query_at(Path::new(&path), request)
+ }
+ 
++/// A NIRI_SOCKET left over from an earlier niri login (a surviving terminal) points nowhere.
++fn niri_socket() -> Option<PathBuf> {
++    env::var_os("NIRI_SOCKET").map(PathBuf::from).filter(|path| path.exists())
++}
++
++fn is_niri() -> bool {
++    niri_socket().is_some()
++}
++
++/// Niri's IPC socket, or the Wayland socket under any other compositor.
++fn compositor_socket() -> Result<PathBuf> {
++    if let Some(path) = niri_socket() {
++        return Ok(path);
++    }
++    let display = PathBuf::from(env::var_os("WAYLAND_DISPLAY").context("WAYLAND_DISPLAY is not set")?);
++    if display.is_absolute() {
++        return Ok(display);
++    }
++    let runtime = env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
++    Ok(Path::new(&runtime).join(display))
++}
++
+ /// Identify the current compositor through its Unix socket, rather than a process-name search.
+ pub(crate) fn compositor_pid() -> Result<libc::pid_t> {
+-    let path = env::var_os("NIRI_SOCKET").context("NIRI_SOCKET is not set")?;
+-    let stream = UnixStream::connect(path).context("Cannot connect to the Niri session")?;
++    let stream = UnixStream::connect(compositor_socket()?)
++        .context("Cannot connect to the compositor")?;
+     let mut credentials = libc::ucred {
+         pid: 0,
+         uid: 0,
+@@ -114,7 +136,19 @@ fn decode_reply(reply: &str) -> Result<Value> {
+     bail!("Niri rejected the request")
+ }
+ 
++/// A round-trip through the compositor, after which it has handled earlier events.
++pub(crate) fn round_trip() -> Result<()> {
++    if is_niri() {
++        query("Version").map(drop)
++    } else {
++        crate::wl_outputs::round_trip()
++    }
++}
++
+ pub fn outputs() -> Result<BTreeMap<String, Output>> {
++    if !is_niri() {
++        return crate::wl_outputs::outputs();
++    }
+     let reply = query("Outputs")?;
+     let outputs = reply.get("Outputs").context("Niri returned no outputs")?;
+     Ok(serde_json::from_value(outputs.clone())?)
+diff --git a/src/uinput.rs b/src/uinput.rs
+index 9d2aee0..72e89a0 100644
+--- a/src/uinput.rs
++++ b/src/uinput.rs
+@@ -61,18 +61,18 @@ pub(crate) fn wait_for_niri(device: &mut VirtualDevice) -> Result<()> {
+             .map(|entry| std::path::Path::new("/dev/input").join(entry.file_name()))
+             .collect();
+         let opened = std::fs::read_dir(format!("/proc/{pid}/fd"))
+-            .context("Cannot verify whether Niri opened the virtual input device")?
++            .context("Cannot verify whether the compositor opened the virtual input device")?
+             .filter_map(Result::ok)
+             .filter_map(|entry| std::fs::read_link(entry.path()).ok())
+             .any(|path| nodes.contains(&path));
+         if opened {
+-            // Round-trip through Niri after hotplug processing, before permitting injection.
+-            crate::niri::query("Version")?;
++            // Round-trip through the compositor after hotplug processing, before permitting injection.
++            crate::niri::round_trip()?;
+             break;
+         }
+         ensure!(
+             std::time::Instant::now() < deadline,
+-            "Niri did not open the virtual input device in time"
++            "The compositor did not open the virtual input device in time"
+         );
+         std::thread::sleep(std::time::Duration::from_millis(10));
+     }
+diff --git a/src/wl_outputs.rs b/src/wl_outputs.rs
+new file mode 100644
+index 0000000..334ce6c
+--- /dev/null
++++ b/src/wl_outputs.rs
+@@ -0,0 +1,173 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Output geometry from plain Wayland (wl_output + xdg-output), for compositors without Niri's IPC.
++use std::collections::BTreeMap;
++
++use anyhow::{Context, Result};
++use wayland_client::{
++    Connection, Dispatch, QueueHandle, WEnum, delegate_noop,
++    globals::{GlobalListContents, registry_queue_init},
++    protocol::{wl_output, wl_registry},
++};
++use wayland_protocols::xdg::xdg_output::zv1::client::{
++    zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1,
++};
++
++use crate::niri::{LogicalOutput, Output, Transform};
++
++#[derive(Default)]
++struct Head {
++    name: Option<String>,
++    position: (i32, i32),
++    size: (i32, i32),
++    // wl_output only reports integer scales; nothing here needs the fractional one.
++    scale: i32,
++    transform: Option<Transform>,
++}
++
++#[derive(Default)]
++struct State {
++    heads: Vec<Head>,
++}
++
++delegate_noop!(State: ignore ZxdgOutputManagerV1);
++
++impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
++    fn event(
++        _: &mut Self,
++        _: &wl_registry::WlRegistry,
++        _: wl_registry::Event,
++        _: &GlobalListContents,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
++}
++
++impl Dispatch<wl_output::WlOutput, usize> for State {
++    fn event(
++        state: &mut Self,
++        _: &wl_output::WlOutput,
++        event: wl_output::Event,
++        index: &usize,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        let head = &mut state.heads[*index];
++        match event {
++            wl_output::Event::Geometry {
++                transform: WEnum::Value(transform),
++                ..
++            } => head.transform = Some(convert(transform)),
++            wl_output::Event::Scale { factor } => head.scale = factor,
++            wl_output::Event::Name { name } => head.name = Some(name),
++            _ => {}
++        }
++    }
++}
++
++impl Dispatch<zxdg_output_v1::ZxdgOutputV1, usize> for State {
++    fn event(
++        state: &mut Self,
++        _: &zxdg_output_v1::ZxdgOutputV1,
++        event: zxdg_output_v1::Event,
++        index: &usize,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        let head = &mut state.heads[*index];
++        match event {
++            zxdg_output_v1::Event::LogicalPosition { x, y } => head.position = (x, y),
++            zxdg_output_v1::Event::LogicalSize { width, height } => head.size = (width, height),
++            _ => {}
++        }
++    }
++}
++
++fn convert(transform: wl_output::Transform) -> Transform {
++    use wl_output::Transform as W;
++    match transform {
++        W::_90 => Transform::Rotate90,
++        W::_180 => Transform::Rotate180,
++        W::_270 => Transform::Rotate270,
++        W::Flipped => Transform::Flipped,
++        W::Flipped90 => Transform::Flipped90,
++        W::Flipped180 => Transform::Flipped180,
++        W::Flipped270 => Transform::Flipped270,
++        _ => Transform::Normal,
++    }
++}
++
++impl Head {
++    fn into_output(self) -> Option<(String, Output)> {
++        let name = self.name?;
++        let (x, y) = self.position;
++        let (width, height) = self.size;
++        let logical = (width > 0 && height > 0).then(|| LogicalOutput {
++            x,
++            y,
++            width: width as u32,
++            height: height as u32,
++            scale: f64::from(self.scale.max(1)),
++            transform: self.transform.unwrap_or(Transform::Normal),
++        });
++        let output = Output {
++            name: name.clone(),
++            logical,
++            current_mode: None,
++            modes: Vec::new(),
++        };
++        Some((name, output))
++    }
++}
++
++pub fn outputs() -> Result<BTreeMap<String, Output>> {
++    let conn = Connection::connect_to_env().context("Cannot connect to the Wayland session")?;
++    let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
++    let qh = queue.handle();
++    let manager: ZxdgOutputManagerV1 = globals
++        .bind(&qh, 2..=3, ())
++        .context("The compositor does not offer xdg-output")?;
++    let mut state = State::default();
++    for global in globals.contents().clone_list() {
++        if global.interface != "wl_output" {
++            continue;
++        }
++        let index = state.heads.len();
++        state.heads.push(Head::default());
++        // Version 4 for the name event.
++        let output: wl_output::WlOutput =
++            globals.registry().bind(global.name, global.version.min(4), &qh, index);
++        manager.get_xdg_output(&output, &qh, index);
++    }
++    queue.roundtrip(&mut state)?;
++    Ok(state.heads.into_iter().filter_map(Head::into_output).collect())
++}
++
++/// A blocking round-trip through the compositor's event loop.
++pub fn round_trip() -> Result<()> {
++    Connection::connect_to_env()
++        .context("Cannot connect to the Wayland session")?
++        .roundtrip()?;
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn skips_unnamed_heads() {
++        assert!(Head::default().into_output().is_none());
++    }
++
++    #[test]
++    fn an_output_without_a_logical_size_has_no_geometry() {
++        let (_, output) = Head {
++            name: Some("DP-1".into()),
++            ..Head::default()
++        }
++        .into_output()
++        .unwrap();
++        assert!(output.logical.is_none());
++    }
++}

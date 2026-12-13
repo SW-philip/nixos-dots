@@ -28,6 +28,7 @@ rows() {
 case "${1:-}" in
   --help) echo "usage: settings-network [--list]"; exit 0 ;;
   --list) export SETTINGS_LIST=1; rows | run_menu "Network" ;;
+  --do) shift; "$@" ;;  # one function, for the settings window
   "") rows | run_menu "Network" ;;
   *) echo "usage: settings-network [--list]" >&2; exit 2 ;;
 esac

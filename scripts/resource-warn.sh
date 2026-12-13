@@ -26,7 +26,7 @@ warn() {
   if (( now - last >= COOLDOWN )); then
     echo "$now" > "$state/$1"
     notify-send -a monitor -u normal "$2" "$3" 2>/dev/null || true
-    pw-play "$WARN_WAV" >/dev/null 2>&1 || true
+    [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] || pw-play "$WARN_WAV" >/dev/null 2>&1 || true
   fi
 }
 

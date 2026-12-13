@@ -35,7 +35,7 @@ class Palette:
         return self._colors
 
 
-SPARKLE_ACCENTS = ("ROOT", "FIFTH", "SOTTO", "SEVENTH", "PIANO")
+SPARKLE_ACCENTS = ("SUN", "MOON", "METEOR", "STAR", "SPOT")
 _MARKUP_RE = re.compile(r"(<[^>]*>|&#?\w+;)")
 
 

@@ -24,6 +24,7 @@ let
       url = "mirror://kernel/linux/kernel/v${lib.versions.major version}.x/linux-${version}.tar.xz";
       sha256 = "sha256-hzY8JPEOBjIes2J2VSEJTpRHH2v/i84taz5A858ASVM=";
     };
+    structuredExtraConfig = import ./trim.nix { inherit lib; };
     ignoreConfigErrors = true;
   };
 

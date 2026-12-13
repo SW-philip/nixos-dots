@@ -4,11 +4,11 @@ from lix_logout import commands
 
 
 def test_lock_command():
-    assert commands.command_for("lock") == ["bash", "-c", "pidof hyprlock || hyprlock"]
+    assert commands.command_for("lock") == ["lock-screen"]
 
 
 def test_logout_command():
-    assert commands.command_for("logout") == ["niri", "msg", "action", "quit", "-s"]
+    assert commands.command_for("logout") == ["systemctl", "--user", "stop", "graphical-session.target"]
 
 
 def test_reboot_command():

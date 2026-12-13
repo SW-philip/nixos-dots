@@ -31,9 +31,11 @@ let
   mkRofiColors      = import ../rofi/colors.nix;
   mkSqueekboardCss  = import ./squeekboard.nix;
   mkLixLogoutCSS    = import ../lix-logout/style.nix;
+  mkSettingsCSS     = import ../settings-window/style.nix;
   mkUniremoteCss    = import ../uniremote/style.nix;
   mkZedTheme        = import ../zed/theme.nix;
   mkHyprlock        = import ../hyprlock/config.nix;
+  mkGtklockCss      = import ../gtklock/style.nix;
   mkFastfetchConfig = import ../fastfetch/config.nix;
   mkFastfetchLogo   = import ../fastfetch/logo.nix;
   mkNixMark         = import ../nix-mark/mark.nix;
@@ -41,6 +43,7 @@ let
   # ── Utility scripts ────────────────────────────────────────────────────────
   # surface (8 GB) keeps the still pit
   s = import ./scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };
+  mon = import ../../lib/monitors.nix { inherit pkgs; };
 
   # Desktop audio routing follows the display (see kanshi profiles below).
   # tvCriteria is the TV's EDID identity from `niri msg outputs` — matching the
@@ -80,26 +83,30 @@ let
         cp ${../eww/emit_colors.py} emit_colors.py
         cp ${../../scripts/theme_lib/colormath.py} colormath.py
         ${pkgs.python3}/bin/python3 emit_colors.py \
-          "${t.palette.STAGE}" "${t.palette.SCORE}" "${t.palette.REST}" "${t.palette.LYRIC}" \
-          "${t.palette.MUTE}" "${t.palette.SOTTO}" "${t.palette.FIFTH}" "${t.palette.FERMATA}" \
-          "${t.palette.PIANO}" "${t.palette.SEVENTH}" "${t.palette.FORTE}" "${t.palette.ROOT}" \
-          "${t.palette.STAFF}" "${t.palette.WING}" "${t.palette.STAFF_A_DROP}" > $out
+          "${t.palette.DUSK}" "${t.palette.LIGHT}" "${t.palette.HAZE}" "${t.palette.DAWN}" \
+          "${t.palette.GLOAM}" "${t.palette.METEOR}" "${t.palette.MOON}" "${t.palette.AURORA}" \
+          "${t.palette.SPOT}" "${t.palette.STAR}" "${t.palette.FLARE}" "${t.palette.SUN}" \
+          "${t.palette.UMBRA_RGB}" "${t.palette.FADE}" "${t.palette.UMBRA_A_DROP}" > $out
       '';
-      niriKdl        = pkgs.writeText "niri-config-${slug}.kdl"         (import ./config.kdl.nix { p = t.palette; inherit l; cursorSize = if config.myConfig.hiDpi then 48 else 24; isDesktop = config.myConfig.isDesktop; hasTouch = config.myConfig.hasTouch; toggleOskBin = "${s.toggleOsk}/bin/toggle-osk"; launcherBin = "${s.launcher}/bin/launcher"; inherit sidebarToggleBin lockScreenBin; });
+      niriKdl        = pkgs.writeText "niri-config-${slug}.kdl"         (import ./config.kdl.nix { p = t.palette; inherit l mon; cursorSize = if config.myConfig.hiDpi then 48 else 24; isDesktop = config.myConfig.isDesktop; hasTouch = config.myConfig.hasTouch; toggleOskBin = "${s.toggleOsk}/bin/toggle-osk"; launcherBin = "${s.launcher}/bin/launcher"; workspaceStepBin = "${s.workspaceStep}/bin/niri-workspace-step"; inherit sidebarToggleBin lockScreenBin; });
       waybarCss      = pkgs.writeText "waybar-style-${slug}.css"        (import ../waybar/style.nix { p = t.palette; inherit l; });
       waybarSh       = pkgs.writeText "waybar-palette-${slug}.sh"       t.shContent;
       nemoCss        = pkgs.writeText "nemo-gtk3-${slug}.css"           (import ../nemo/gtk3.css.nix t.palette);
       squeekboardCss = pkgs.writeText "squeekboard-gtk-${slug}.css"     (mkSqueekboardCss { p = t.palette; });
       rofiColors     = pkgs.writeText "rofi-colors-${slug}.rasi"        (mkRofiColors    { p = t.palette; inherit lib; });
+      pinnacleLua    = pkgs.writeText "pinnacle-palette-${slug}.lua"    (import ../pinnacle/palette.lua.nix { p = t.palette; inherit lib; });
       lixLogoutCss   = pkgs.writeText "lix-logout-style-${slug}.css"    (mkLixLogoutCSS  { p = t.palette; inherit l; });
+      settingsCss    = pkgs.writeText "settings-window-style-${slug}.css" (mkSettingsCSS { p = t.palette; inherit l; });
       uniremoteCss   = pkgs.writeText "uniremote-style-${slug}.css"     (mkUniremoteCss  { p = t.palette; });
       ghostty        = pkgs.writeText "ghostty-config-${slug}"          (mkGhosttyConfig { p = t.palette; });
       ghosttyCss     = pkgs.writeText "ghostty-gtk-${slug}.css"         (mkGhosttyCss    { p = t.palette; });
       tmuxTheme      = pkgs.writeText "tmux-theme-${slug}.conf"         (import ../tmux/theme.nix { p = t.palette; });
       digikamColors  = pkgs.writeText "digikam-${slug}.colors"          (import ../digikam/colors.nix { p = t.palette; });
       hyprlockConf   = pkgs.writeText "hyprlock-${slug}.conf"           (mkHyprlock      { p = t.palette; inherit l config lib; });
+      gtklockCss     = pkgs.writeText "gtklock-${slug}.css"             (mkGtklockCss    { p = t.palette; home = config.home.homeDirectory; });
       firefoxCss     = pkgs.writeText "firefox-chrome-${slug}.css"      (import ../firefox/userChrome.css.nix  t.palette);
       userContentCss = pkgs.writeText "firefox-content-${slug}.css"     (import ../firefox/userContent.css.nix t.palette);
+      floorpCss      = pkgs.writeText "floorp-chrome-${slug}.css"       (import ../floorp/userChrome.css.nix   t.palette);
       pandora        = pkgs.writeText "pandora-${slug}.kdl"             (mkPandoraCfg pandoraWallpaper);
       inherit wallpaperFallback wallpaperLiveDir;
       fastfetchLogo   = mkFastfetchLogo   { inherit t pkgs lib; };
@@ -113,16 +120,16 @@ let
     }
   ) themes;
 
+  # pandora matches connector names only, and either desktop monitor can sit on
+  # any DP port (lib/monitors.nix); both get the same settings.
   mkPandoraCfg = wallpaper:
     if config.myConfig.isDesktop then ''
-      output "DP-3" {
-          image "${wallpaper}"
-          mode "scroll-vertical"
-      }
-      output "DP-2" {
-          image "${wallpaper}"
-          mode "scroll-vertical"
-      }
+      ${lib.concatMapStrings (port: ''
+        output "${port}" {
+            image "${wallpaper}"
+            mode "scroll-vertical"
+        }
+      '') [ "DP-1" "DP-2" "DP-3" ]}
       animation {}
     '' else ''
       output "eDP-1" {
@@ -148,13 +155,16 @@ let
       nemoCss            = copy ".config/gtk-3.0/gtk.css";
       squeekboardCss     = copy ".config/squeekboard-gtk/gtk-3.0/gtk.css";
       rofiColors         = copy ".config/rofi/colors.rasi";
+      pinnacleLua        = copy ".local/share/pinnacle-theme/palette.lua";
       lixLogoutCss       = copy ".config/lix-logout/style.css";
+      settingsCss        = copy ".config/settings-window/style.css";
       uniremoteCss       = copy ".config/uniremote/style.css";
       ghostty            = copy ".config/ghostty/config";
       ghosttyCss         = copy ".config/ghostty/ghostty.css";
       tmuxTheme          = copy ".config/tmux/theme.conf";
       digikamColors      = copy ".local/share/digikam/colorschemes/drmis.colors";
       hyprlockConf       = copy ".config/hypr/hyprlock.conf";
+      gtklockCss         = copy ".config/gtklock/style.css";
       fastfetchLogo      = link ".local/share/fastfetch/logo.png";
       nixMark            = link ".local/state/nix-mark-img";
       fastfetchConfig    = copy ".config/fastfetch/config.jsonc";
@@ -164,9 +174,9 @@ let
     };
 
   # themeConfigs keys that are not table-deployed: drmis reads them directly
-  # (firefox's two files go per profile) or they are baked elsewhere (pandora).
+  # (the Gecko browsers' files go per profile) or they are baked elsewhere (pandora).
   themeDataKeys = [
-    "firefoxCss" "userContentCss" "pandora"
+    "firefoxCss" "floorpCss" "userContentCss" "pandora"
     "wallpaperFallback" "wallpaperLiveDir" "isLight" "pair"
   ];
 
@@ -224,22 +234,22 @@ let
   '';
 
   # What a restricted account gets on its PATH: the authoring commands (pick,
-  # regen, get) all need ~/nixos.
+  # regen, get) all need ~/nixos. Stepping stays inside the restricted theme map.
   drmisCmd = if !restricted then drmis else pkgs.writeShellScriptBin "drmis" ''
     case "''${1:-}" in
-      set|let) exec ${drmis}/bin/drmis "$@" ;;
-      *) echo "drmis: this account has 'drmis set <theme>' and 'drmis let' only. Themes: ${toString only}" >&2
+      set|let|next|prev|toggle|mode|list|--list) exec ${drmis}/bin/drmis "$@" ;;
+      *) echo "drmis: this account has set, let, next, prev, toggle, mode and list only. Themes: ${toString only}" >&2
          exit 2 ;;
     esac
   '';
 
-  # A fresh restricted home has no theme state, and `drmis let` exits 1 on an
-  # unknown (empty) slug: start it on the first allowed theme.
-  seedTheme = lib.optionalString restricted ''
+  # A fresh home has no state file, and `drmis let` fails on an empty theme.
+  # Restricted accounts are also pulled back inside their list.
+  seedTheme = ''
     _st="$HOME/.local/state/theme"
-    case " ${toString only} " in
-      *" $(cat "$_st" 2>/dev/null) "*) ;;
-      *) mkdir -p "''${_st%/*}"; printf '%s' ${lib.head only} > "$_st" ;;
+    case "$(cat "$_st" 2>/dev/null)" in
+      ${if restricted then lib.concatStringsSep "|" only else "?*"}) ;;
+      *) mkdir -p "''${_st%/*}"; printf '%s' ${if restricted then lib.head only else "wfp"} > "$_st" ;;
     esac
   '';
 
@@ -249,7 +259,9 @@ in
   myConfig.sidebarToggleScript = sidebarToggleBin;
   myConfig.drmisBin = "${drmisCmd}/bin/drmis";
 
-  home.activation.applyTheme = lib.hm.dag.entryAfter ["writeBoundary"] (seedTheme + ''
+  # After linkGeneration: an account may link ~/.local/state/theme somewhere that persists
+  # (profiles/ghost/common.nix), and the seed must write through that link, not beat it.
+  home.activation.applyTheme = lib.hm.dag.entryAfter ["writeBoundary" "linkGeneration"] (seedTheme + ''
     $DRY_RUN_CMD ${drmis}/bin/drmis let
     ${pkgs.niri}/bin/niri msg action load-config-file 2>/dev/null || true
   '');
@@ -259,7 +271,7 @@ in
   # Desktop auto-login (hosts/desktop/config.nix) drops a flag file; lock once
   # on that first session so streaming/auto-login never leaves it unlocked.
   systemd.user.services.autologin-lock = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Lock the auto-logged-in session";
     };
     Service = {
@@ -319,10 +331,10 @@ in
   };
 
   systemd.user.services.wallpaper-pit = {
-    Unit = {
+    # niri-only: it's the overview backdrop there; under Pinnacle it's a plain background
+    # layer that maps ~3s after a reload, on top of the Snowcap wallpaper.
+    Unit = config.lib.niri.unit { wayland = true; } {
       Description = "overview pit backdrop (pit-fall, or swaybg)";
-      After = [ "graphical-session.target" ];
-      PartOf = [ "graphical-session.target" ];
       # drmis restarts this on every theme switch; systemd's default
       # 5-starts/10s crash-loop guard has nothing to protect here and
       # otherwise wedges the wallpaper (silently, since drmis discards
@@ -342,7 +354,7 @@ in
   home.packages = [
     pkgs.swaybg pkgs.rofi menu s.toggleDisplayMode s.surfaceMode drmisCmd s.mprisWatch s.toggleOsk s.launcher
     pkgs.satty pkgs.losslesscut-bin s.shootAnnotate s.screenRecordToggle
-  ];
+  ] ++ lib.optional config.myConfig.isDesktop mon.port;
 
   xdg.configFile."rofi/config.rasi"   = { source = rofiConfig; force = true; };
 
@@ -365,50 +377,50 @@ in
       { profile = {
           name = "desktop-dual";
           outputs = [
-            { criteria = "DP-3"; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
-            { criteria = "DP-2"; status = "enable"; mode = "1920x1080@60.000"; position = "1536,0"; scale = 1.25; }
+            { criteria = mon.left.id; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
+            { criteria = mon.right.id; status = "enable"; mode = "1920x1080@60.000"; position = "1536,0"; scale = 1.25; }
           ];
-          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} DP-3" ];
+          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} left" ];
         };
       }
       { profile = {
           name = "desktop-solo";
           outputs = [
-            { criteria = "DP-3"; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
-            { criteria = "DP-2"; status = "disable"; }
+            { criteria = mon.left.id; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
+            { criteria = mon.right.id; status = "disable"; }
           ];
-          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} DP-3" ];
+          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} left" ];
         };
       }
       { profile = {
           name = "desktop-single";
           outputs = [
-            { criteria = "DP-3"; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
+            { criteria = mon.left.id; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
           ];
-          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} DP-3" ];
+          exec = [ "${s.setWaybarMode} dual" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} left" ];
         };
       }
       { profile = {
           name = "desktop-single-dp2";
           outputs = [
-            { criteria = "DP-3"; status = "disable"; }
-            { criteria = "DP-2"; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
+            { criteria = mon.left.id; status = "disable"; }
+            { criteria = mon.right.id; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.25; }
           ];
-          exec = [ "${s.setWaybarMode} single-dp2" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} DP-2" ];
+          exec = [ "${s.setWaybarMode} single-dp2" "${s.setDefaultSink} ${spdifSink}" "${s.setBridgeEdge} right" ];
         };
       }
       { profile = {
           name = "desktop-stream";
-          # Sunshine's prep-cmd switches here while Moonlight streams DP-2 to the
+          # Sunshine's prep-cmd switches here while Moonlight streams the right monitor to the
           # TV (modules/sunshine.nix). The 1080p capture is blown up to a 65" panel
           # viewed from a couch, so it gets a bigger scale than the desk profiles.
           outputs = [
-            { criteria = "DP-3"; status = "disable"; }
-            { criteria = "DP-2"; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.75; }
+            { criteria = mon.left.id; status = "disable"; }
+            { criteria = mon.right.id; status = "enable"; mode = "1920x1080@60.000"; position = "0,0"; scale = 1.75; }
           ];
           # No setDefaultSink: Sunshine owns the default sink for the stream, and
           # forcing the undriven S/PDIF port here stalls the graph clock.
-          exec = [ "${s.setWaybarMode} single-dp2" "${s.setBridgeEdge} DP-2" ];
+          exec = [ "${s.setWaybarMode} single-dp2" "${s.setBridgeEdge} right" ];
         };
       }
       { profile = {

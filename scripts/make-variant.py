@@ -55,7 +55,7 @@ def make_one(slug: str, args, quiet: bool = False) -> list[str]:
         src_seeds, from_palette = read_seeds(sh), False
     except ValueError:
         src_seeds, from_palette = palette_seeds(sh), True
-    if _theme_mode(src_seeds["HALL"]) == args.mode:
+    if _theme_mode(src_seeds["NIGHT"]) == args.mode:
         sys.exit(f"make-variant: {slug} is already {args.mode}; use --mode "
                  f"{'dark' if args.mode == 'light' else 'light'}")
     knobs = {"ground_l": args.ground_l, "ground_sat": args.ground_sat,
@@ -126,8 +126,8 @@ def main():
     ap.add_argument("--seed", action="append", default=[], metavar="KEY=#hex",
                     help="override one seed after the mode remap (repeatable)")
     ap.add_argument("--accent", action="append", default=[], metavar="KEY=#hex",
-                    help="set SUPERTONIC or SUBMEDIANT after derivation (they are otherwise "
-                         "near-siblings of SUBDOMINANT and the warm seed); repeatable")
+                    help="set JUPITER or SATURN after derivation (they are otherwise "
+                         "near-siblings of URANUS and the warm seed); repeatable")
     ap.add_argument("--no-harmonize", action="store_true",
                     help="keep accent hues where the seeds put them (no rainbow spreading)")
     ap.add_argument("--dry-run", action="store_true")

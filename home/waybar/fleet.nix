@@ -8,8 +8,15 @@ let
     ${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main -s RTMIN+11 waybar.service || true
   '';
 
-  # Close the quivr window if one is open, else open it.
+  # Close the quivr window if one is open, else open it. Under Pinnacle (the rail's
+  # fleet popover) there's no niri socket: ask the compositor through its Lua client.
   toggleScript = pkgs.writeShellScriptBin "waybar-fleet-toggle" ''
+    if [ -z "''${NIRI_SOCKET:-}" ] && [ "''${XDG_CURRENT_DESKTOP:-}" = pinnacle ]; then
+      closed=$(/run/current-system/sw/bin/pinnacle client -e 'for _, w in ipairs(require("pinnacle.window").get_all()) do
+        if w:app_id() == "dev.prepko.quivr" then w:close(); print("closed"); return end end' 2>/dev/null)
+      case $closed in *closed*) exit 0 ;; esac
+      exec ${pkgs.ghostty}/bin/ghostty --class=dev.prepko.quivr -e quivr
+    fi
     id=$(${pkgs.niri}/bin/niri msg -j windows | ${pkgs.jq}/bin/jq -r 'map(select(.app_id == "dev.prepko.quivr")) | .[0].id // empty')
     if [ -n "$id" ]; then
       exec ${pkgs.niri}/bin/niri msg action close-window --id "$id"

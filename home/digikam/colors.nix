@@ -6,21 +6,21 @@
 # match home/zed/theme.nix.
 { p }:
 let
-  roles = { bg, alt, fg ? p.SCORE }: ''
+  roles = { bg, alt, fg ? p.LIGHT }: ''
     BackgroundNormal=${bg}
     BackgroundAlternate=${alt}
     ForegroundNormal=${fg}
-    ForegroundInactive=${p.REST}
-    ForegroundActive=${p.ROOT}
-    ForegroundLink=${p.ROOT}
-    ForegroundVisited=${p.FIFTH}
-    ForegroundNegative=${p.FORTE}
-    ForegroundNeutral=${p.PIANO}
-    ForegroundPositive=${p.SEVENTH}
-    DecorationFocus=${p.LEDGER or p.ROOT}
-    DecorationHover=${p.ROOT}
+    ForegroundInactive=${p.HAZE}
+    ForegroundActive=${p.SUN}
+    ForegroundLink=${p.SUN}
+    ForegroundVisited=${p.MOON}
+    ForegroundNegative=${p.FLARE}
+    ForegroundNeutral=${p.SPOT}
+    ForegroundPositive=${p.STAR}
+    DecorationFocus=${p.CORONA or p.SUN}
+    DecorationHover=${p.SUN}
   '';
-  window = roles { bg = p.STAGE; alt = p.DIM; };
+  window = roles { bg = p.DUSK; alt = p.MURK; };
 in
 ''
   [General]
@@ -29,20 +29,20 @@ in
   [Colors:Window]
   ${window}
   [Colors:View]
-  ${roles { bg = p.HALL; alt = p.DIM; }}
+  ${roles { bg = p.NIGHT; alt = p.MURK; }}
   [Colors:Button]
-  ${roles { bg = p.WING; alt = p.STAGE; }}
+  ${roles { bg = p.FADE; alt = p.DUSK; }}
   [Colors:Header]
   ${window}
   [Colors:Header][Inactive]
   ${window}
   [Colors:Selection]
-  ${roles { bg = p.ROOT; alt = p.ROOT; fg = p.HALL; }}
+  ${roles { bg = p.SUN; alt = p.SUN; fg = p.NIGHT; }}
   [Colors:Tooltip]
-  ${roles { bg = p.WING; alt = p.STAGE; }}
+  ${roles { bg = p.FADE; alt = p.DUSK; }}
   [WM]
-  activeBackground=${p.STAGE}
-  activeForeground=${p.SCORE}
-  inactiveBackground=${p.HALL}
-  inactiveForeground=${p.REST}
+  activeBackground=${p.DUSK}
+  activeForeground=${p.LIGHT}
+  inactiveBackground=${p.NIGHT}
+  inactiveForeground=${p.HAZE}
 ''

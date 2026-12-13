@@ -8,7 +8,7 @@ PALETTE_FILE="$HOME/.config/waybar/palette.sh"
 if [[ -f "$PALETTE_FILE" ]]; then
     source "$PALETTE_FILE"
 else
-    REST="#6e6a86"; BAR="#6e6a86"; ROOT="#c4a7e7"; PIANO="#f6c177"
+    HAZE="#6e6a86"; HORIZON="#6e6a86"; SUN="#c4a7e7"; SPOT="#f6c177"
 fi
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/waybar-lib.sh"
@@ -100,16 +100,16 @@ elif [[ -f "$SNARK_FILE" ]]; then
         "$SNARK_FILE" | shuf -n1 || echo "System operational.")
 fi
 
-TOOLTIP="<span foreground='${REST}'>Status:</span> ${status}"
+TOOLTIP="<span foreground='${HAZE}'>Status:</span> ${status}"
 [[ -n "$PERCENT" ]] && TOOLTIP+="
-<span foreground='${REST}'>Charge:</span> ${PERCENT}%"
+<span foreground='${HAZE}'>Charge:</span> ${PERCENT}%"
 [[ -n "$ETA" ]]  && TOOLTIP+="
-<span foreground='${REST}'>${ETA_LABEL}</span> <span foreground='${PIANO}'>${ETA}</span>"
+<span foreground='${HAZE}'>${ETA_LABEL}</span> <span foreground='${SPOT}'>${ETA}</span>"
 [[ -n "$DRAW" ]] && TOOLTIP+="
-<span foreground='${REST}'>Draw:</span> ${DRAW}"
+<span foreground='${HAZE}'>Draw:</span> ${DRAW}"
 TOOLTIP+="
-<span foreground='${REST}'>────────────────────</span>
-<span foreground='${ROOT}'>${snark}</span>"
+<span foreground='${HAZE}'>────────────────────</span>
+<span foreground='${SUN}'>${snark}</span>"
 TOOLTIP=$(waybar_unsnark "$TOOLTIP")
 
 jq -nc \

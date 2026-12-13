@@ -22,20 +22,20 @@ class ReadSeeds(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             sh = Path(d) / "palette-x.sh"
             sh.write_text(
-                '#!/usr/bin/env bash\nexport HALL="#000000"\n'
-                'export SEED_HALL="#ff6d1f"\nexport SEED_TONIC="#6f42ff"\n'
-                'export SEED_MEDIANT="#ff0586"\nexport SEED_DOMINANT="#24ff8c"\n'
-                'export SEED_SUBDOMINANT="#ffb219"\n'
+                '#!/usr/bin/env bash\nexport NIGHT="#000000"\n'
+                'export SEED_NIGHT="#ff6d1f"\nexport SEED_MARS="#6f42ff"\n'
+                'export SEED_VENUS="#ff0586"\nexport SEED_NEPTUNE="#24ff8c"\n'
+                'export SEED_URANUS="#ffb219"\n'
             )
             self.assertEqual(variant.read_seeds(sh), {
-                "HALL": "#ff6d1f", "TONIC": "#6f42ff", "MEDIANT": "#ff0586",
-                "DOMINANT": "#24ff8c", "SUBDOMINANT": "#ffb219"})
+                "NIGHT": "#ff6d1f", "MARS": "#6f42ff", "VENUS": "#ff0586",
+                "NEPTUNE": "#24ff8c", "URANUS": "#ffb219"})
 
     def test_missing_seed_names_it(self):
         with tempfile.TemporaryDirectory() as d:
             sh = Path(d) / "palette-x.sh"
-            sh.write_text('export SEED_HALL="#ff6d1f"\n')
-            with self.assertRaisesRegex(ValueError, "SEED_TONIC"):
+            sh.write_text('export SEED_NIGHT="#ff6d1f"\n')
+            with self.assertRaisesRegex(ValueError, "SEED_MARS"):
                 variant.read_seeds(sh)
 
 
@@ -43,69 +43,69 @@ class PaletteSeeds(unittest.TestCase):
     def test_falls_back_to_the_final_accents(self):
         with tempfile.TemporaryDirectory() as d:
             sh = Path(d) / "palette-x.sh"
-            sh.write_text('export HALL="#101010"\nexport ROOT="#d8451e"\nexport FIFTH="#8c8c3a"\n'
-                          'export SOTTO="#d9a23c"\nexport SEVENTH="#9a6b86"\nexport SCORE="#eeeeee"\n')
+            sh.write_text('export NIGHT="#101010"\nexport SUN="#d8451e"\nexport MOON="#8c8c3a"\n'
+                          'export METEOR="#d9a23c"\nexport STAR="#9a6b86"\nexport LIGHT="#eeeeee"\n')
             self.assertEqual(variant.palette_seeds(sh), {
-                "HALL": "#101010", "TONIC": "#d8451e", "MEDIANT": "#8c8c3a",
-                "DOMINANT": "#d9a23c", "SUBDOMINANT": "#9a6b86"})
+                "NIGHT": "#101010", "MARS": "#d8451e", "VENUS": "#8c8c3a",
+                "NEPTUNE": "#d9a23c", "URANUS": "#9a6b86"})
 
     def test_missing_export_is_named(self):
         with tempfile.TemporaryDirectory() as d:
             sh = Path(d) / "palette-x.sh"
-            sh.write_text('export HALL="#101010"\n')
-            with self.assertRaisesRegex(ValueError, "ROOT"):
+            sh.write_text('export NIGHT="#101010"\n')
+            with self.assertRaisesRegex(ValueError, "SUN"):
                 variant.palette_seeds(sh)
 
 
 class DarkSeeds(unittest.TestCase):
-    SEEDS: ClassVar[dict] = {"HALL": "#ff6d1f", "TONIC": "#6f42ff", "MEDIANT": "#ff0586",
-                             "DOMINANT": "#24ff8c", "SUBDOMINANT": "#ffb219"}
+    SEEDS: ClassVar[dict] = {"NIGHT": "#ff6d1f", "MARS": "#6f42ff", "VENUS": "#ff0586",
+                             "NEPTUNE": "#24ff8c", "URANUS": "#ffb219"}
 
     def test_ground_goes_dark_and_keeps_its_hue(self):
         out = variant.dark_seeds(self.SEEDS)
-        h0, _, _ = _hex_to_hsl(self.SEEDS["HALL"])
-        h, s, l = _hex_to_hsl(out["HALL"])
+        h0, _, _ = _hex_to_hsl(self.SEEDS["NIGHT"])
+        h, s, l = _hex_to_hsl(out["NIGHT"])
         self.assertAlmostEqual(l, 0.09, delta=0.01)
         self.assertLessEqual(s, 0.30 + 0.02)
         self.assertTrue(_hue_close(h, h0))
 
     def test_neon_accent_saturation_is_capped_hue_and_lightness_kept(self):
         out = variant.dark_seeds(self.SEEDS)
-        h0, _, l0 = _hex_to_hsl(self.SEEDS["DOMINANT"])
-        h, s, l = _hex_to_hsl(out["DOMINANT"])
+        h0, _, l0 = _hex_to_hsl(self.SEEDS["NEPTUNE"])
+        h, s, l = _hex_to_hsl(out["NEPTUNE"])
         self.assertLessEqual(s, 0.70 + 0.02)
         self.assertTrue(_hue_close(h, h0))
         self.assertAlmostEqual(l, l0, delta=0.02)
 
     def test_already_muted_accent_is_unchanged(self):
-        seeds = dict(self.SEEDS, TONIC="#7d6bb0")  # sat well under the cap
-        self.assertEqual(variant.dark_seeds(seeds)["TONIC"], "#7d6bb0")
+        seeds = dict(self.SEEDS, MARS="#7d6bb0")  # sat well under the cap
+        self.assertEqual(variant.dark_seeds(seeds)["MARS"], "#7d6bb0")
 
     def test_knobs_are_honoured(self):
         out = variant.dark_seeds(self.SEEDS, ground_l=0.14, ground_sat=0.10, accent_sat_max=0.50)
-        _, gs, gl = _hex_to_hsl(out["HALL"])
+        _, gs, gl = _hex_to_hsl(out["NIGHT"])
         self.assertAlmostEqual(gl, 0.14, delta=0.01)
         self.assertLessEqual(gs, 0.10 + 0.02)
-        self.assertLessEqual(_hex_to_hsl(out["MEDIANT"])[1], 0.50 + 0.02)
+        self.assertLessEqual(_hex_to_hsl(out["VENUS"])[1], 0.50 + 0.02)
 
 
 class LightSeeds(unittest.TestCase):
-    DARK: ClassVar[dict] = {"HALL": "#1d1415", "TONIC": "#d8451e", "MEDIANT": "#8c8c3a",
-                            "DOMINANT": "#d9a23c", "SUBDOMINANT": "#9a6b86"}
+    DARK: ClassVar[dict] = {"NIGHT": "#1d1415", "MARS": "#d8451e", "VENUS": "#8c8c3a",
+                            "NEPTUNE": "#d9a23c", "URANUS": "#9a6b86"}
 
     def test_ground_goes_light_and_keeps_its_hue(self):
         out = variant.light_seeds(self.DARK)
-        h0, _, _ = _hex_to_hsl(self.DARK["HALL"])
-        h, s, l = _hex_to_hsl(out["HALL"])
+        h0, _, _ = _hex_to_hsl(self.DARK["NIGHT"])
+        h, s, l = _hex_to_hsl(out["NIGHT"])
         self.assertAlmostEqual(l, 0.94, delta=0.01)
         self.assertLessEqual(s, 0.30 + 0.02)
         self.assertTrue(_hue_close(h, h0))
 
     def test_accent_saturation_is_capped_hue_kept(self):
-        seeds = dict(self.DARK, TONIC="#ff0586")
+        seeds = dict(self.DARK, MARS="#ff0586")
         out = variant.light_seeds(seeds)
-        h0, _, _ = _hex_to_hsl(seeds["TONIC"])
-        h, s, _ = _hex_to_hsl(out["TONIC"])
+        h0, _, _ = _hex_to_hsl(seeds["MARS"])
+        h, s, _ = _hex_to_hsl(out["MARS"])
         self.assertLessEqual(s, 0.70 + 0.02)
         self.assertTrue(_hue_close(h, h0))
 
@@ -118,11 +118,11 @@ class LightSeeds(unittest.TestCase):
 
 class WriteNixIsLight(unittest.TestCase):
     def _palette(self, hall):
-        from theme_lib.musical import to_musical
+        from theme_lib.sky import to_sky
         from theme_lib.palette import derive_full_palette
-        seeds = {"HALL": hall, "TONIC": "#d8451e", "MEDIANT": "#6a7a2a",
-                 "DOMINANT": "#c28a1c", "SUBDOMINANT": "#8a5a78"}
-        return to_musical(derive_full_palette(seeds, harmonize=False))
+        seeds = {"NIGHT": hall, "MARS": "#d8451e", "VENUS": "#6a7a2a",
+                 "NEPTUNE": "#c28a1c", "URANUS": "#8a5a78"}
+        return to_sky(derive_full_palette(seeds, harmonize=False))
 
     def _written(self, hall):
         from theme_lib.palette_files import write_nix
@@ -139,12 +139,12 @@ class WriteNixIsLight(unittest.TestCase):
 
 
 class SetPair(unittest.TestCase):
-    NIX = '{\n  TEMPO   = "12px";\n  MEASURE = "x";\n}\n'
+    NIX = '{\n  ARC   = "12px";\n  HALO = "x";\n}\n'
 
     def _theme(self, root, family, slug, extra=""):
         d = root / family / slug
         d.mkdir(parents=True)
-        (d / f"palette-{slug}.nix").write_text(self.NIX.replace('TEMPO   = "12px";\n', 'TEMPO   = "12px";\n' + extra))
+        (d / f"palette-{slug}.nix").write_text(self.NIX.replace('ARC   = "12px";\n', 'ARC   = "12px";\n' + extra))
         return d
 
     def test_inserts_after_tempo_and_is_idempotent(self):
@@ -152,7 +152,7 @@ class SetPair(unittest.TestCase):
             d = self._theme(Path(t), "Dark", "a")
             self.assertTrue(variant.set_pair(d, "a-light"))
             txt = (d / "palette-a.nix").read_text()
-            self.assertIn('TEMPO   = "12px";\n  PAIR    = "a-light";\n', txt)
+            self.assertIn('ARC   = "12px";\n  PAIR    = "a-light";\n', txt)
             self.assertFalse(variant.set_pair(d, "a-light"))
             self.assertEqual(txt, (d / "palette-a.nix").read_text())
 
@@ -178,31 +178,31 @@ class ApplyOverrides(unittest.TestCase):
     SEEDS = DarkSeeds.SEEDS
 
     def test_replaces_only_the_named_seed(self):
-        out = variant.apply_overrides(self.SEEDS, ["DOMINANT=#C9806A"])
-        self.assertEqual(out["DOMINANT"], "#c9806a")
-        self.assertEqual(out["TONIC"], self.SEEDS["TONIC"])
+        out = variant.apply_overrides(self.SEEDS, ["NEPTUNE=#C9806A"])
+        self.assertEqual(out["NEPTUNE"], "#c9806a")
+        self.assertEqual(out["MARS"], self.SEEDS["MARS"])
 
     def test_derived_slots_only_when_allowed(self):
-        out = variant.apply_overrides({"SUPERTONIC": "#000000"}, ["SUPERTONIC=#B4B98A"],
+        out = variant.apply_overrides({"JUPITER": "#000000"}, ["JUPITER=#B4B98A"],
                                       allowed=variant.DERIVED_ACCENTS)
-        self.assertEqual(out["SUPERTONIC"], "#b4b98a")
+        self.assertEqual(out["JUPITER"], "#b4b98a")
         with self.assertRaises(ValueError):
-            variant.apply_overrides(self.SEEDS, ["SUPERTONIC=#b4b98a"])
+            variant.apply_overrides(self.SEEDS, ["JUPITER=#b4b98a"])
 
     def test_rejects_unknown_key_and_bad_hex(self):
-        for bad in ("NOPE=#112233", "TONIC=112233", "TONIC=#12"):
+        for bad in ("NOPE=#112233", "MARS=112233", "MARS=#12"):
             with self.assertRaises(ValueError):
                 variant.apply_overrides(self.SEEDS, [bad])
 
 
 class Harmonize(unittest.TestCase):
-    SEEDS: ClassVar[dict] = {"HALL": "#1d1415", "TONIC": "#d8451e", "MEDIANT": "#8c8c3a",
-                             "DOMINANT": "#d9a23c", "SUBDOMINANT": "#9a6b86"}
+    SEEDS: ClassVar[dict] = {"NIGHT": "#1d1415", "MARS": "#d8451e", "VENUS": "#8c8c3a",
+                             "NEPTUNE": "#d9a23c", "URANUS": "#9a6b86"}
 
     def test_off_keeps_seed_hues(self):
         from theme_lib.palette import derive_full_palette
         out = derive_full_palette(dict(self.SEEDS), harmonize=False)
-        for key in ("TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT"):
+        for key in ("MARS", "VENUS", "NEPTUNE", "URANUS"):
             self.assertTrue(_hue_close(_hex_to_hsl(out[key])[0], _hex_to_hsl(self.SEEDS[key])[0], 0.02), key)
 
     def test_default_is_unchanged(self):
@@ -212,31 +212,31 @@ class Harmonize(unittest.TestCase):
 
 
 class CheckPalette(unittest.TestCase):
-    CLEAN: ClassVar[dict] = {"HALL": "#14100c", "SCORE": "#f2e8dc", "TONIC": "#e08a3c",
-                             "MEDIANT": "#7ab6e0", "DOMINANT": "#8fd48f", "SUBDOMINANT": "#d46a9a",
-                             "SUPERTONIC": "#b79be0", "SUBMEDIANT": "#e0c24a"}
+    CLEAN: ClassVar[dict] = {"NIGHT": "#14100c", "LIGHT": "#f2e8dc", "MARS": "#e08a3c",
+                             "VENUS": "#7ab6e0", "NEPTUNE": "#8fd48f", "URANUS": "#d46a9a",
+                             "JUPITER": "#b79be0", "SATURN": "#e0c24a"}
 
     def test_clean_palette_reports_nothing(self):
         self.assertEqual(variant.check_palette(self.CLEAN), [])
 
     def test_low_contrast_accent_is_named(self):
-        p = dict(self.CLEAN, DOMINANT="#1d1812")
+        p = dict(self.CLEAN, NEPTUNE="#1d1812")
         msgs = variant.check_palette(p)
-        self.assertTrue(any("DOMINANT" in m and "contrast" in m for m in msgs), msgs)
+        self.assertTrue(any("NEPTUNE" in m and "contrast" in m for m in msgs), msgs)
 
     def test_indistinct_accent_pair_is_named(self):
-        p = dict(self.CLEAN, MEDIANT="#e08c3e")  # near-identical to TONIC
+        p = dict(self.CLEAN, VENUS="#e08c3e")  # near-identical to MARS
         msgs = variant.check_palette(p)
-        self.assertTrue(any("TONIC" in m and "MEDIANT" in m and "ΔE" in m for m in msgs), msgs)
+        self.assertTrue(any("MARS" in m and "VENUS" in m and "ΔE" in m for m in msgs), msgs)
 
     def test_weak_ink_is_named(self):
-        msgs = variant.check_palette(dict(self.CLEAN, SCORE="#4a4036"))
-        self.assertTrue(any("SCORE" in m for m in msgs), msgs)
+        msgs = variant.check_palette(dict(self.CLEAN, LIGHT="#4a4036"))
+        self.assertTrue(any("LIGHT" in m for m in msgs), msgs)
 
 
 class Swatch(unittest.TestCase):
     def test_one_truecolor_block_per_slot(self):
-        s = variant.swatch(CheckPalette.CLEAN | {"STAGE": "#1d1812", "WING": "#2b231b"})
+        s = variant.swatch(CheckPalette.CLEAN | {"DUSK": "#1d1812", "FADE": "#2b231b"})
         self.assertEqual(s.count("\033[48;2;"), 10)
         self.assertNotIn("\n", s)
 

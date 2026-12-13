@@ -6,9 +6,9 @@ rec {
     # the overview pit; the `card` awww daemon draws the real wallpaper inside the workspaces
     img="$HOME/.local/state/wallpaper-pit.png"
     ${lib.optionalString animatePit ''
-      # pit-fall animates the loose shards; a still swaybg pit if it can't start
+      # pit-fall lets squares fade, dissolve and fall; a still swaybg pit if it can't start
       if [ -e "$img" ] && [ -e "''${img%.png}.json" ]; then
-        ${pkgs.pit-fall}/bin/pit-fall "$img" "''${img%.png}.json" && exit 0
+        ${pkgs.pit-fall}/bin/pit-fall "''${img%.png}.json" && exit 0
         echo "pit-fall failed; falling back to swaybg" >&2
       fi
     ''}
@@ -20,6 +20,12 @@ rec {
     name = "wallpaper-follow";
     runtimeInputs = with pkgs; [ awww niri jq coreutils ];
     text = builtins.readFile ../../scripts/wallpaper-follow.sh;
+  };
+
+  workspaceStep = pkgs.writeShellApplication {
+    name = "niri-workspace-step";
+    runtimeInputs = with pkgs; [ niri jq ];
+    text = builtins.readFile ../../scripts/niri-workspace-step.sh;
   };
 
   toggleDisplayMode = pkgs.writeShellScriptBin "toggle-display-mode" ''
@@ -175,6 +181,13 @@ rec {
     exec 9>"$run/surface-cover.lock"
     flock 9
     if grep -qlF "Type Cover Keyboard" /sys/class/input/*/name 2>/dev/null; then cover=1; else cover=0; fi
+    # Pinnacle has no tablet shell: only the keyboard follows the cover. No state
+    # file either, or the launcher would open niri's tile grid.
+    if [ "''${XDG_CURRENT_DESKTOP:-}" = pinnacle ]; then
+      rm -f "$state"
+      if [ "$cover" = 1 ]; then verb=stop; else verb=start; fi
+      exec $SC --user $verb squeekboard.service 9>&-
+    fi
     if [ "$cover" = 1 ] || [ "$(cat "$run/surface-mode" 2>/dev/null)" = desktop ]; then want=attached
     else want=detached; fi
     prev=$(cat "$state" 2>/dev/null || true)
@@ -287,11 +300,16 @@ rec {
   # home-manager-managed), so stop → edit → validate → start rather than
   # racing the daemon's own rewrites. Idempotent; leaves the service stopped if
   # it wasn't running (the next start reads the updated file).
+  # $1: left|right (resolved to today's connector, see lib/monitors.nix) or a
+  # connector name such as HDMI-A-1.
   setBridgeEdge = pkgs.writeShellScript "niri-bridge-edge" ''
-    export PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.niri-bridge ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.niri-bridge (import ../../lib/monitors.nix { inherit pkgs; }).port ]}:$PATH"
     cfg="$HOME/.config/niri-bridge/config.toml"
     sysctl=/run/current-system/sw/bin/systemctl
     [ -f "$cfg" ] || exit 0
+    case "$1" in
+      left|right) port=$(monitor-port "$1") || exit 0; set -- "$port" ;;
+    esac
     grep -qE "^[[:space:]]*output[[:space:]]*=[[:space:]]*\"$1\"" "$cfg" && exit 0
 
     was_active=0

@@ -9,7 +9,7 @@ in
 {
   # Tunables (curve, hold time, ...) are AB_* env vars with defaults in the script.
   systemd.user.services.autobrightness = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
       Description = "Ambient-light auto brightness (fixed curve, no learning)";
     };
     Service = {

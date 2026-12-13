@@ -35,7 +35,8 @@ in
   # renders retro's Moonlight tiles from its logospng/. COLORFUL resolves
   # every logo/device/video/colour through CollectionData.qml's aliases
   # map, so our non-standard shortnames just get aliased onto its own;
-  # ps3, wiiu, xbox and cloud have no upstream entry, so they're added.
+  # wiiu, xbox, pc, steam and cloud have no upstream entry, so
+  # they're added.
   xdg.configFile."pegasus-frontend/themes/colorful".source =
     let
       upstream = pkgs.fetchFromGitHub {
@@ -72,9 +73,10 @@ in
         magick -size 2160x2160 xc:none \( $logo -fill white -colorize 100 -resize 1500x900 \) \
           -gravity center -composite $img/devices/$name.png
       done <<EOF
-      ps3 ${gameOS}/assets/images/logospng/ps3.png
       wiiu ${gameOS}/assets/images/logospng/wiiu.png
       xbox ${gameOS}/assets/images/logospng/xbox.png
+      pc ${gameOS}/assets/images/logospng/windows.png
+      steam ${gameOS}/assets/images/logospng/steam.png
       cloud ${./logos/cloud.png}
       EOF
     '';

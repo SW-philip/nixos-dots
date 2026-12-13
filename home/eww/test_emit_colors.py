@@ -8,14 +8,14 @@ SCRIPT = HERE / "emit_colors.py"
 # For the test, expose theme_lib's copy under that name.
 ENV_PATH = str(HERE.parents[1] / "scripts" / "theme_lib")
 
-# navy-teal: STAGE SCORE REST LYRIC MUTE SOTTO FIFTH FERMATA PIANO SEVENTH FORTE ROOT STAFF WING STAFF_A_DROP
+# navy-teal: DUSK LIGHT HAZE DAWN GLOAM METEOR MOON AURORA SPOT STAR FLARE SUN UMBRA_RGB FADE UMBRA_A_DROP
 NAVY_TEAL = ["#2a3d5b", "#eae9e9", "#ac93ad", "#cec6cb", "#313d63", "#c58c9a",
              "#6775b6", "#4683aa", "#c58c9a", "#b96fb9", "#46a1aa", "#46a1aa", "0,0,0",
              "#355779", "0.55"]
 
-# Frightened-Rabbit/the-work: pre-fix its $crit (== $bar-hot == PIANO) sat 0.0 ΔE
-# from $warn (also PIANO). The decoupled $crit pick must clear ΔE 25 vs both
-# $fg (SCORE) and $warn (PIANO).
+# Frightened-Rabbit/the-work: pre-fix its $crit (== $bar-hot == SPOT) sat 0.0 ΔE
+# from $warn (also SPOT). The decoupled $crit pick must clear ΔE 25 vs both
+# $fg (LIGHT) and $warn (SPOT).
 THE_WORK = ["#2c3b4c", "#eae9e9", "#a792a8", "#ccc5c9", "#333e54", "#e8cb91",
             "#637fc2", "#e2a887", "#e8cb91", "#e28d87", "#e28d87", "#c15190", "0,0,0",
             "#385569", "0.5"]
@@ -85,7 +85,7 @@ def test_crit_is_decoupled_from_bar_hot_on_the_work():
     _s.path.insert(0, ENV_PATH)
     de = importlib.import_module("colormath").delta_e_cie76
     out = _emit_vars(THE_WORK)
-    # $bar-hot stays the raw bar pick (PIANO); $crit is picked away from it.
+    # $bar-hot stays the raw bar pick (SPOT); $crit is picked away from it.
     assert out["crit"] != out["bar-hot"]
     assert de(out["crit"], out["fg"]) >= 25, de(out["crit"], out["fg"])
     assert de(out["crit"], out["warn"]) >= 25, de(out["crit"], out["warn"])
@@ -108,8 +108,8 @@ def test_monochrome_palette_warns_not_crashes():
 
 def test_bg_and_module_bg_use_swapped_roles():
     out = _emit_vars(NAVY_TEAL)
-    assert out["bg"] == "#355779"         # WING — shell/container tone
-    assert out["module-bg"] == "#2a3d5b"  # STAGE — recessed chip/card tone
+    assert out["bg"] == "#355779"         # FADE — shell/container tone
+    assert out["module-bg"] == "#2a3d5b"  # DUSK — recessed chip/card tone
 
 
 def test_shadow_threads_staff_a_drop_arg():

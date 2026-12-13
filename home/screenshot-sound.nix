@@ -13,8 +13,14 @@ let
       done
     '';
   };
+  # Pinnacle has no event stream; its screenshot binds (config/binds.lua) call this.
+  shutter = pkgs.writeShellScriptBin "shutter-sound" ''
+    exec ${pkgs.pipewire}/bin/pw-play ${../assets/sounds/shutter.wav} >/dev/null 2>&1
+  '';
 in
 {
+  home.packages = [ shutter ];
+
   systemd.user.services.screenshot-sound = {
     Unit = config.lib.niri.unit { wayland = true; } {
       Description = "Play a shutter sound when niri captures a screenshot";

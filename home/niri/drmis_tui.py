@@ -152,7 +152,7 @@ def do_regen(args):
         regen_wallpapers(family, force)
 
 
-SWATCH_KEYS = ("HALL", "STAGE", "WING", "FORTE", "PIANO", "SOTTO", "SEVENTH", "FIFTH", "ROOT")
+SWATCH_KEYS = ("NIGHT", "DUSK", "FADE", "FLARE", "SPOT", "METEOR", "STAR", "MOON", "SUN")
 
 
 PICK_SECTIONS = [

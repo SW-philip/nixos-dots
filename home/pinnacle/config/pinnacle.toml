@@ -1,0 +1,2 @@
+# Pinnacle runs this at startup and on reload; paths are relative to this directory.
+run = ["lua", "init.lua"]

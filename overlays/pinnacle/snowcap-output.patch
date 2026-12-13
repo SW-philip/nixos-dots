@@ -1,0 +1,122 @@
+diff --git a/snowcap/api/lua/snowcap/layer.lua b/snowcap/api/lua/snowcap/layer.lua
+index ef1842de..6e1f98d7 100644
+--- a/snowcap/api/lua/snowcap/layer.lua
++++ b/snowcap/api/lua/snowcap/layer.lua
+@@ -96,6 +96,7 @@ end
+ ---@field keyboard_interactivity snowcap.layer.KeyboardInteractivity
+ ---@field exclusive_zone snowcap.layer.ExclusiveZone
+ ---@field layer snowcap.layer.ZLayer
++---@field output string? Name of the output to place the layer on (e.g. "DP-2")
+ 
+ ---@param args snowcap.layer.LayerArgs
+ ---@return snowcap.layer.LayerHandle|nil handle A handle to the layer surface, or nil if an error occurred.
+@@ -114,6 +115,7 @@ function layer.new_widget(args)
+         anchor = args.anchor,
+         keyboard_interactivity = args.keyboard_interactivity,
+         widget_def = widget.widget_def_into_api(widget_def),
++        output_name = args.output,
+     }
+ 
+     local response, err = client:snowcap_layer_v1_LayerService_NewLayer(request)
+diff --git a/snowcap/api/protobuf/snowcap/layer/v1/layer.proto b/snowcap/api/protobuf/snowcap/layer/v1/layer.proto
+index 1a47091b..0ba553b0 100644
+--- a/snowcap/api/protobuf/snowcap/layer/v1/layer.proto
++++ b/snowcap/api/protobuf/snowcap/layer/v1/layer.proto
+@@ -40,6 +40,8 @@ message NewLayerRequest {
+   KeyboardInteractivity keyboard_interactivity = 3;
+   int32 exclusive_zone = 4;
+   Layer layer = 5;
++  // Name of the output to place the layer on; unset = compositor's choice, unknown = NOT_FOUND.
++  optional string output_name = 6;
+ }
+ 
+ message NewLayerResponse {
+diff --git a/snowcap/api/rust/src/surface/layer.rs b/snowcap/api/rust/src/surface/layer.rs
+index f25c7c66..924ae78f 100644
+--- a/snowcap/api/rust/src/surface/layer.rs
++++ b/snowcap/api/rust/src/surface/layer.rs
+@@ -193,6 +193,7 @@ where
+                 as i32,
+             exclusive_zone: exclusive_zone.into(),
+             layer: layer::v1::Layer::from(layer) as i32,
++            output_name: None,
+         })
+         .block_on_tokio()?;
+ 
+diff --git a/snowcap/src/api/layer/v0alpha1.rs b/snowcap/src/api/layer/v0alpha1.rs
+index 30168c0a..3f8aeec2 100644
+--- a/snowcap/src/api/layer/v0alpha1.rs
++++ b/snowcap/src/api/layer/v0alpha1.rs
+@@ -91,6 +91,7 @@ impl layer_service_server::LayerService for super::LayerService {
+                 anchor,
+                 exclusive_zone,
+                 keyboard_interactivity,
++                None,
+                 f,
+             );
+ 
+diff --git a/snowcap/src/api/layer/v1.rs b/snowcap/src/api/layer/v1.rs
+index a921932a..285d9e52 100644
+--- a/snowcap/src/api/layer/v1.rs
++++ b/snowcap/src/api/layer/v1.rs
+@@ -35,6 +35,7 @@ impl layer_service_server::LayerService for super::LayerService {
+         let exclusive_zone = request.exclusive_zone;
+         let keyboard_interactivity = request.keyboard_interactivity();
+         let layer = request.layer();
++        let output_name = request.output_name.clone();
+ 
+         let Some(widget_def) = request.widget_def else {
+             return Err(Status::invalid_argument("no widget def"));
+@@ -81,6 +82,23 @@ impl layer_service_server::LayerService for super::LayerService {
+                 return Err(Status::invalid_argument("widget def was null"));
+             };
+ 
++            let output = match output_name {
++                Some(name) => Some(
++                    state
++                        .output_state
++                        .outputs()
++                        .find(|output| {
++                            state
++                                .output_state
++                                .info(output)
++                                .and_then(|info| info.name)
++                                .is_some_and(|n| n == name)
++                        })
++                        .ok_or_else(|| Status::not_found(format!("no output named {name}")))?,
++                ),
++                None => None,
++            };
++
+             let layer = SnowcapLayer::new(
+                 state,
+                 None,
+@@ -88,6 +106,7 @@ impl layer_service_server::LayerService for super::LayerService {
+                 anchor,
+                 exclusive_zone,
+                 keyboard_interactivity,
++                output,
+                 f,
+             );
+ 
+diff --git a/snowcap/src/layer.rs b/snowcap/src/layer.rs
+index 597edd31..48269219 100644
+--- a/snowcap/src/layer.rs
++++ b/snowcap/src/layer.rs
+@@ -119,6 +119,7 @@ impl SnowcapLayer {
+         anchor: Anchor,
+         exclusive_zone: ExclusiveZone,
+         keyboard_interactivity: wlr_layer::KeyboardInteractivity,
++        output: Option<WlOutput>,
+         widgets: ViewFn,
+     ) -> Self {
+         let surface = SnowcapSurface::new(state, widgets, false);
+@@ -128,7 +129,7 @@ impl SnowcapLayer {
+             surface.wl_surface.clone(),
+             layer,
+             Some("snowcap"),
+-            None,
++            output.as_ref(),
+         );
+ 
+         layer.set_size(1, 1);

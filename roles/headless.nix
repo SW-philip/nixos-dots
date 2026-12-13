@@ -20,17 +20,17 @@ in
   security.sudo.wheelNeedsPassword = false;
 
   # No home-manager here, so no themed ff: stock fastfetch under the usual name.
-  environment.systemPackages = [ pkgs.fastfetch pkgs.ghostty.terminfo pkgs.lm_sensors ];  # lm_sensors: health-check CPU & Thermals
+  environment.systemPackages = [ pkgs.fastfetch pkgs.ghostty.terminfo ];
   environment.shellAliases.ff = "fastfetch";
 
-  networking.networkmanager.enable = true;
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
   services.tailscale.enable = true;
   networking.firewall.checkReversePath = "loose";
 
   # Logs in RAM (SD card on the pi, idle fleet-status chatter on retro's SSD);
-  # each host sets its own RuntimeMaxUse.
+  # each host sets its own RuntimeMaxUse. extraConfig, not `settings` (roles/base.nix):
+  # 26.05 has no journald.settings. drop when: retro and pi move to 26.11.
   services.journald.extraConfig = ''
     Storage=volatile
   '';

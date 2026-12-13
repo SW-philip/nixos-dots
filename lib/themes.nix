@@ -19,7 +19,7 @@ let
                   in if files ? ${f} then "${dir}/${f}" else null;
 
       p = import "${dir}/${nixName}";
-      isLight = p.isLight or ((p.TEMPO or "12px") == "13px");
+      isLight = p.isLight or ((p.ARC or "12px") == "13px");
     in
       # the folder is the mode: a light palette in Dark/ (or the reverse) is a filing mistake
       assert lib.assertMsg (isLight == (family == "Light"))

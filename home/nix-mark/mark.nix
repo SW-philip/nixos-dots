@@ -1,11 +1,10 @@
-# nix-flake mark — recoloured to a flat REST silhouette per-theme and
+# nix-flake mark — recoloured to a flat HAZE silhouette per-theme and
 # rasterised to PNG by rsvg-convert. Shared by the lock screen (hyprlock)
 # and the logout popup (lix-logout); the greeter recolours the same source
-# SVG itself (different user, no ~/.local/state at boot). Mirrors
-# home/fastfetch/logo.nix, minus its two-tone accent treatment.
+# SVG itself (different user, no ~/.local/state at boot).
 { t, pkgs, lib }:
 let
-  rest = t.palette.REST;
+  rest = t.palette.HAZE;
 in pkgs.runCommand "nix-mark-${t.slug}.png" {
   nativeBuildInputs = [ pkgs.librsvg ];
 } ''

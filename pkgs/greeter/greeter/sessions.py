@@ -37,3 +37,14 @@ def list_sessions(dirs: list[str] | None = None, default: str = "niri") -> list[
     sessions = list(found.values())
     sessions.sort(key=lambda s: (s["id"] != default, s["name"].lower()))
     return sessions
+
+
+def pinned_index(sessions: list[dict], pins: dict[str, str], user: str) -> int | None:
+    """Index of the one session `user` may start, or None when they may pick."""
+    want = pins.get(user)
+    if want is None:
+        return None
+    for i, sess in enumerate(sessions):
+        if sess["id"] == want:
+            return i
+    raise LookupError(f"{user} is pinned to session {want!r}, which isn't installed")

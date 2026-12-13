@@ -75,7 +75,7 @@ in
   # Packages
   ############################################################
   environment.systemPackages = with pkgs; [
-    nvtopPackages.nvidia
+    nvtop
   ];
 
   ############################################################
@@ -111,6 +111,7 @@ in
   # Keep these addresses reserved in the router's DHCP table.
   networking.firewall.extraInputRules = ''
     iifname "enp4s0" ip saddr { 10.0.0.142, 10.0.0.66, 10.0.0.183 } tcp dport ${toString ports.jellyfin} accept
+    iifname "enp4s0" udp sport 1900 accept  # uniremote SSDP replies (see hosts/surface/config.nix)
   '';
 
   ############################################################

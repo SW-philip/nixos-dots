@@ -30,6 +30,9 @@ from typing import Dict, List, Optional, Tuple
 
 import requests
 
+import weather_mood as mood  # sibling module; the scripts dir is on sys.path[0]
+import weather_radar_mpv as radar
+
 # ──────────────────────────────────────────────────────────────────────
 # Configuration
 # ──────────────────────────────────────────────────────────────────────
@@ -44,6 +47,7 @@ STATE = STATE_FILE.read_text().strip()   # "default" | "forecast"
 
 FORECAST_CACHE_FILE = CACHE_DIR / "weather_forecast_cache.json"
 FORECAST_CACHE_TTL  = 3600  # seconds; refresh hourly
+AIR_CACHE_FILE      = CACHE_DIR / "weather_air_cache.json"
 
 PALETTE_FILE    = HOME / ".config/waybar/palette.sh"
 LOCATION_CONFIG = HOME / ".config/waybar/weather_location.json"
@@ -84,7 +88,7 @@ def load_palette(path: pathlib.Path) -> Dict[str, str]:
                 )
         # Replace any still-unresolved $VAR references with a safe fallback color
         # so they never produce invalid pango markup
-        ink_fallback = palette.get("INK") or palette.get("SCORE") or palette.get("REST") or "#e0def4"
+        ink_fallback = palette.get("INK") or palette.get("LIGHT") or palette.get("HAZE") or "#e0def4"
         ink_fallback = re.sub(r"\$\w+", "#e0def4", ink_fallback)
         for k in list(palette.keys()):
             if "$" in palette[k]:
@@ -96,26 +100,148 @@ def load_palette(path: pathlib.Path) -> Dict[str, str]:
 PALETTE = load_palette(PALETTE_FILE)
 INK     = PALETTE.get("INK", "#e0def4")
 
+# ──────────────────────────────────────────────────────────────────────
+# Rail glow: Snowcap has no text shadow, so the Pinnacle weather card shows
+# sunny text as a PNG with its halo baked in (home/pinnacle/config/rail/view.lua,
+# picture). Colours come from the Pinnacle theme, not waybar's palette.sh.
+# ──────────────────────────────────────────────────────────────────────
+GLOW_DIR          = CACHE_DIR / "weather-glow"
+RAIL_PALETTE_FILE = HOME / ".local/share/pinnacle-theme/palette.lua"
+SKY_OVERRIDE_FILE = CACHE_DIR / "weather-sky-override"
+HOUR_TILE, DAY_TILE = (72, 100), (272, 28)  # a little over the slot; the rail crops
+NOTABLE_OVERRIDE_FILE = CACHE_DIR / "weather-notable-override"
+
+def rail_palette() -> Dict[str, str]:
+    try:
+        return dict(re.findall(r'(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', RAIL_PALETTE_FILE.read_text()))
+    except OSError:
+        return {}
+
+def font_file(pattern: str) -> Optional[str]:
+    try:
+        out = subprocess.run(["fc-match", "-f", "%{file}", pattern],
+                             capture_output=True, text=True, timeout=5, check=False).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out or None
+
+def save_png(img, out: pathlib.Path) -> None:
+    GLOW_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    img.save(tmp, "PNG")
+    tmp.replace(out)
+    for old in GLOW_DIR.glob("*.png"):
+        if old != out and time.time() - old.stat().st_mtime > 86400:
+            old.unlink(missing_ok=True)
+
+def glow_png(text: str, pattern: str, variation: Optional[str], px: int,
+             fg: str, halo: str, blur: int = 6) -> Optional[dict]:
+    """{path, width, height} of `text` in `fg` over a blurred `halo`, or None."""
+    try:
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+    except ImportError:
+        return None
+    path = font_file(pattern)
+    if not path:
+        return None
+    import hashlib
+    key = hashlib.sha1(repr((text, path, variation, px, fg, halo, blur)).encode()).hexdigest()[:16]
+    out = GLOW_DIR / f"{key}.png"
+    if not out.exists():
+        font = ImageFont.truetype(path, px)
+        if variation:
+            try:
+                font.set_variation_by_name(variation)
+            except (OSError, ValueError):
+                pass
+        left, top, right, bottom = font.getbbox(text)
+        pad = blur * 2
+        size = (right - left + 2 * pad, bottom - top + 2 * pad)
+        origin = (pad - left, pad - top)
+        mask = Image.new("L", size, 0)
+        ImageDraw.Draw(mask).text(origin, text, font=font, fill=255)
+        # two blurs: a wide soft haze plus a tight bright rim
+        wide = mask.filter(ImageFilter.GaussianBlur(blur))
+        tight = mask.filter(ImageFilter.GaussianBlur(blur / 3))
+        alpha = ImageChops.lighter(wide.point(lambda v: min(255, v * 2)), tight.point(lambda v: v * 0.8))
+        img = Image.new("RGBA", size, halo)
+        img.putalpha(alpha.point(lambda v: v * 0.85))
+        ink = Image.new("RGBA", size, fg)
+        ink.putalpha(mask)
+        img.alpha_composite(ink)
+        save_png(img, out)
+    w, h = Image.open(out).size
+    return {"path": str(out), "width": w, "height": h}
+
+def hero_glow(glyph: str, value: str, accent_key: str, heat_key: str) -> Optional[dict]:
+    """The hero's glyph glowing in the time-of-day accent, the number in its
+    heat colour; None if anything's missing (the rail then draws plain text)."""
+    p = rail_palette()
+    accent, heat, light = p.get(accent_key), p.get(heat_key), p.get("LIGHT")
+    if not (accent and heat and light):
+        return None
+    try:
+        g = glow_png(glyph, "JetBrainsMono Nerd Font", None, 20, accent, accent, blur=5)
+        v = glow_png(value, "Josefin Sans:weight=600", "SemiBold", 32, light, heat)
+    except Exception:
+        return None
+    return {"glyph": g, "value": v} if g and v else None
+
+def sky_overlay(family: str, intensity: str, **tile) -> Optional[str]:
+    """Path of the sky overlay in the live palette, or None. tile: overlay_png's
+    size and variant, for a forecast slot rather than the Now box."""
+    colour = mood.overlay_colour(family, rail_palette())
+    if not colour:
+        return None
+    suffix = "-{}x{}-{}".format(*tile["size"], tile["variant"]) if tile else ""
+    out = GLOW_DIR / f"sky-{family}-{intensity}-{colour[1:]}{suffix}.png"
+    try:
+        if out.exists():
+            os.utime(out)  # save_png prunes day-old files
+        else:
+            GLOW_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp")
+            tmp.write_bytes(mood.overlay_png(family, intensity, colour, small=bool(tile), **tile))
+            tmp.replace(out)
+    except (OSError, ValueError):
+        return None
+    return str(out)
+
+def rail_sky(family: str, intensity: str) -> Optional[Dict[str, str]]:
+    """What the rail draws around the icon (it makes the picture at its own
+    height: weather_mood.py rail), or None for a clear sky."""
+    drawn = mood.tile_sky(family, intensity)
+    colour = drawn and mood.overlay_colour(drawn[0], rail_palette())
+    if not colour:
+        return None
+    return {"family": family, "intensity": intensity, "colour": colour,
+            "dir": str(GLOW_DIR), "python": sys.executable,
+            "script": str(pathlib.Path(__file__).with_name("weather_mood.py"))}
+
+def tile_overlay(family: str, intensity: str, size, variant: int) -> Optional[str]:
+    drawn = mood.tile_sky(family, intensity)
+    return sky_overlay(*drawn, size=size, variant=variant) if drawn else None
+
 def condition_color(family: str) -> str:
     """Rosé Pine Moon color representing the weather condition (for bar text)."""
     return {
-        "sun":   "#f6c177",  # PIANO    — sunny
-        "cloud": "#908caa",  # REST  — overcast/grey
-        "fog":   "#6e6a86",  # BAR   — foggy
-        "rain":  "#9ccfd8",  # FIFTH    — rainy blue
-        "snow":  "#e0def4",  # SCORE    — near-white snow
-        "storm": "#eb6f92",  # FORTE    — severe/alert red
-    }.get(family, "#c4c0d8")  # REST fallback
+        "sun":   "#f6c177",  # SPOT    — sunny
+        "cloud": "#908caa",  # HAZE  — overcast/grey
+        "fog":   "#6e6a86",  # HORIZON   — foggy
+        "rain":  "#9ccfd8",  # MOON    — rainy blue
+        "snow":  "#e0def4",  # LIGHT    — near-white snow
+        "storm": "#eb6f92",  # FLARE    — severe/alert red
+    }.get(family, "#c4c0d8")  # HAZE fallback
 
 def temp_color(t: float) -> str:
     """Rosé Pine Moon heat-scale for °F temperatures."""
-    if t < 20:  return "#9ccfd8"  # FIFTH      — icy
+    if t < 20:  return "#9ccfd8"  # MOON      — icy
     if t < 40:  return "#7ab3c0"  # tint foam — cold
-    if t < 55:  return "#908caa"  # REST    — cool
-    if t < 70:  return "#e0def4"  # SCORE      — comfortable
-    if t < 85:  return "#f6c177"  # PIANO      — warm
-    if t < 95:  return "#f0a020"  # FERMATA   — hot
-    return "#eb6f92"               # FORTE      — scorching
+    if t < 55:  return "#908caa"  # HAZE    — cool
+    if t < 70:  return "#e0def4"  # LIGHT      — comfortable
+    if t < 85:  return "#f6c177"  # SPOT      — warm
+    if t < 95:  return "#f0a020"  # AURORA   — hot
+    return "#eb6f92"               # FLARE      — scorching
 
 # ──────────────────────────────────────────────────────────────────────
 # Snark
@@ -150,14 +276,16 @@ WEATHER_FAMILY = {
 }
 
 GLYPHS = {
-    "sun":     {"light": "󰖙", "medium": "󰖙", "heavy": "󰖙"},
-    "rain":    {"light": "󰖖", "medium": "󰖗", "heavy": "󰖘"},
-    "snow":    {"light": "󰖘", "heavy": "󰼶"},
-    "cloud":   {"light": "󰖐", "medium": "󰖑", "heavy": "󰖝"},
-    "fog":     {"light": "󰖑", "heavy": "󰖝"},
-    "storm":   {"heavy": "󰖓"},
-    "unknown": {"medium": "󰔟"},
+    "sun":     {"light": chr(0xF0599), "medium": chr(0xF0599), "heavy": chr(0xF0599)},
+    "rain":    {"light": chr(0xF0597), "medium": chr(0xF0597), "heavy": chr(0xF0596)},
+    "snow":    {"light": chr(0xF0598), "heavy": chr(0xF0F36)},
+    "cloud":   {"light": chr(0xF0595), "medium": chr(0xF0590), "heavy": chr(0xF0590)},
+    "fog":     {"light": chr(0xF0591), "heavy": chr(0xF0591)},
+    "storm":   {"heavy": chr(0xF0593)},
+    "unknown": {"medium": chr(0xF051F)},
 }
+# After dark the sun and the sun-behind-cloud become moons (rail Ahead + hero).
+NIGHT_GLYPHS = {chr(0xF0599): chr(0xF0594), chr(0xF0595): chr(0xF0F31)}
 
 FORECAST_EMOJI = {
     "clear": "☀️", "clouds": "☁️", "rain": "🌧️",
@@ -192,23 +320,94 @@ def glyph_color(family, intensity):
 def sanitize(text):
     return re.sub(r"[\x00-\x09\x0B-\x1F\x7F]", "", unicodedata.normalize("NFC", text))
 
-def wrap_json(text, tooltip, cls):
-    return json.dumps({"text": text, "tooltip": tooltip, "class": cls}, ensure_ascii=False)
+def wrap_json(text, tooltip, cls, **extra):
+    return json.dumps({"text": text, "tooltip": tooltip, "class": cls, **extra}, ensure_ascii=False)
 
-def load_forecast_cache() -> Optional[dict]:
+def sky(w) -> Tuple[str, str, str]:
+    """(family, intensity, glyph) for a current-weather or forecast entry."""
+    family = WEATHER_FAMILY.get(w["weather"][0]["main"].lower(), "unknown")
+    intensity = {
+        "cloud": cloud_intensity,
+        "rain":  rain_intensity,
+        "snow":  snow_intensity,
+        "fog":   visibility_intensity,
+    }.get(family, lambda _: "medium")(w)
+    glyph_set = GLYPHS.get(family, GLYPHS["unknown"])
+    return family, intensity, glyph_set.get(intensity) or next(iter(glyph_set.values()))
+
+def get_forecast(lat: float, lon: float, timeout: float) -> Optional[dict]:
+    """The 5-day/3-hour forecast, cached for an hour per location."""
+    return cached_get(FORECAST_CACHE_FILE, "https://api.openweathermap.org/data/2.5/forecast",
+                      lat, lon, timeout, ok=lambda r: "list" in r)
+
+
+def cached_get(path: pathlib.Path, url: str, lat: float, lon: float, timeout: float,
+               ok=lambda r: True) -> Optional[dict]:
+    """GET url, cached for FORECAST_CACHE_TTL per location in path."""
+    where = [round(lat, 3), round(lon, 3)]
     try:
-        data = json.loads(FORECAST_CACHE_FILE.read_text())
-        if time.time() - data.get("ts", 0) < FORECAST_CACHE_TTL:
+        data = json.loads(path.read_text())
+        if time.time() - data.get("ts", 0) < FORECAST_CACHE_TTL and data.get("where") == where:
             return data["payload"]
     except Exception:
         pass
-    return None
-
-def save_forecast_cache(payload: dict) -> None:
+    resp = requests.get(url, params={"lat": lat, "lon": lon, "appid": API_KEY, "units": UNITS},
+                        timeout=timeout).json()
+    if not ok(resp):
+        return None
     try:
-        FORECAST_CACHE_FILE.write_text(json.dumps({"ts": time.time(), "payload": payload}))
+        path.write_text(json.dumps({"ts": time.time(), "where": where, "payload": resp}))
     except Exception:
         pass
+    return resp
+
+
+AQI_LABEL = {1: "Good", 2: "Fair", 3: "Moderate", 4: "Poor", 5: "Very poor"}
+
+
+def air_quality(lat: float, lon: float) -> Optional[str]:
+    try:
+        resp = cached_get(AIR_CACHE_FILE, "https://api.openweathermap.org/data/2.5/air_pollution",
+                          lat, lon, 4, ok=lambda r: bool(r.get("list")))
+        aqi = resp["list"][0]["main"]["aqi"]
+        return f"{AQI_LABEL.get(aqi, '?')} ({aqi})"
+    except Exception:
+        return None
+
+
+def precip_outlook(fc_data: dict) -> str:
+    """When the next rain/snow is due, from the forecast's chance of precipitation."""
+    def kind(e):
+        fam = WEATHER_FAMILY.get(e["weather"][0]["main"].lower(), "")
+        return {"snow": "Snow", "storm": "Storms"}.get(fam, "Rain")
+    entries = fc_data.get("list", [])
+    for threshold, word in ((0.5, "likely"), (0.3, "possible")):
+        for e in entries:
+            if e.get("pop", 0) >= threshold:
+                at = datetime.fromtimestamp(e["dt"])
+                when = at.strftime("%a %-I%p").replace("AM", "am").replace("PM", "pm")
+                if at.date() == datetime.now().date():
+                    when = "today " + at.strftime("%-I%p").lower()
+                return f"{kind(e)} {word} {when} ({round(e['pop'] * 100)}%)"
+    days = len({datetime.fromtimestamp(e["dt"]).date() for e in entries})
+    return f"Dry for the next {days} days" if days else ""
+
+
+def days_ahead(fc_data: dict, count: int = 3) -> List[Tuple[datetime, list]]:
+    """[(local date, [(local_dt, entry), ...])] for the next `count` days after today."""
+    by_day: Dict[str, list] = defaultdict(list)
+    for entry in fc_data.get("list", []):
+        local_dt = datetime.fromtimestamp(entry["dt"], timezone.utc).astimezone()
+        by_day[local_dt.strftime("%Y-%m-%d")].append((local_dt, entry))
+    today = datetime.now().astimezone().date()
+    out = []
+    for day_key in sorted(by_day):
+        if date_type.fromisoformat(day_key) <= today:
+            continue
+        out.append((datetime.strptime(day_key, "%Y-%m-%d"), by_day[day_key]))
+        if len(out) >= count:
+            break
+    return out
 
 # ──────────────────────────────────────────────────────────────────────
 # Location config
@@ -288,6 +487,14 @@ def menu_confirm(prompt: str) -> bool:
 # ──────────────────────────────────────────────────────────────────────
 ADD_NEW = "+ Add new location"
 
+def refresh_radar() -> None:
+    """The radar caches per location (weather_radar_mpv.py): fetch the new one now."""
+    try:
+        subprocess.run(["systemctl", "--user", "start", "--no-block", "radar-cache.service"],
+                       capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
 def handle_right_click(cfg: dict) -> None:
     saved_names = [l["name"] for l in cfg["SAVED_LOCATIONS"]]
     options = saved_names + [ADD_NEW]
@@ -302,6 +509,7 @@ def handle_right_click(cfg: dict) -> None:
 
     cfg["USE_LOCATION"] = chosen
     save_location_config(cfg)
+    refresh_radar()
 
 def add_location(cfg: dict) -> None:
     name = menu_input("Location name:")
@@ -327,13 +535,34 @@ def add_location(cfg: dict) -> None:
         cfg["USE_LOCATION"] = name
 
     save_location_config(cfg)
+    refresh_radar()
+
+def radar_block(lat: float, lon: float) -> Optional[dict]:
+    """The rail's Radar tab: this location's cached frames, oldest first."""
+    try:
+        frames = sorted(radar.View(lat, lon).dir.glob("frame_*.png"))[-radar.FRAMES_API:]
+    except OSError:
+        return None
+    if not frames:
+        refresh_radar()  # a new location's cache; the tab shows up on the next run
+        return None
+    def at(f: pathlib.Path) -> str:
+        return datetime.fromtimestamp(int(f.stem.split("_")[1])).strftime("%-I:%M%p").lower()
+    return {"type": "radar", "size": radar.VIEW,
+            "frames": [{"path": str(f), "at": at(f)} for f in frames]}
 
 # ──────────────────────────────────────────────────────────────────────
 # Main
 # ──────────────────────────────────────────────────────────────────────
 def main() -> None:
     global STATE
-    if "--mode" in sys.argv:
+    # --rail: the Pinnacle rail's feed. Always current conditions (its popover
+    # carries the days, so waybar's forecast toggle doesn't apply), and the snark
+    # sits after a rule like the other modules' tooltips.
+    rail = "--rail" in sys.argv
+    if rail:
+        STATE = "default"
+    elif "--mode" in sys.argv:
         idx = sys.argv.index("--mode")
         if idx + 1 < len(sys.argv):
             STATE = sys.argv[idx + 1]
@@ -368,12 +597,12 @@ def main() -> None:
         sys.exit(0)
 
     # ── Rosé Pine semantic color ladder (loaded from palette.sh) ──────────
-    RP_MUTED  = PALETTE.get("REST", PALETTE.get("BAR",  "#908caa"))   # label text
-    RP_SUBTLE = PALETTE.get("REST", "#908caa")   # secondary / description
-    RP_TEXT   = PALETTE.get("SCORE",   "#e0def4")   # primary values
-    RP_FOAM   = PALETTE.get("FIFTH",   "#9ccfd8")   # sky / time accent
-    RP_IRIS   = PALETTE.get("ROOT",   "#c4a7e7")   # personality / snark
-    RP_GOLD   = PALETTE.get("PIANO",   "#f6c177")   # alert / warm accent
+    RP_MUTED  = PALETTE.get("HAZE", PALETTE.get("HORIZON",  "#908caa"))   # label text
+    RP_SUBTLE = PALETTE.get("HAZE", "#908caa")   # secondary / description
+    RP_TEXT   = PALETTE.get("LIGHT",   "#e0def4")   # primary values
+    RP_FOAM   = PALETTE.get("MOON",   "#9ccfd8")   # sky / time accent
+    RP_IRIS   = PALETTE.get("SUN",   "#c4a7e7")   # personality / snark
+    RP_GOLD   = PALETTE.get("SPOT",   "#f6c177")   # alert / warm accent
     DIVIDER   = f'<span foreground="{RP_MUTED}">────────────────────</span>'
 
     def sec(label: str) -> str:
@@ -383,18 +612,7 @@ def main() -> None:
     # Forecast mode
     if STATE == "forecast":
         try:
-            forecast_resp = requests.get(
-                "https://api.openweathermap.org/data/2.5/forecast",
-                params={"lat": lat, "lon": lon, "appid": API_KEY, "units": UNITS},
-                timeout=8,
-            ).json()
-
-            # Build a dict: local_date -> list of (local_dt, entry)
-            by_day: Dict[str, list] = defaultdict(list)
-            for entry in forecast_resp.get("list", []):
-                local_dt = datetime.fromtimestamp(entry["dt"], timezone.utc).astimezone()
-                day_key = local_dt.strftime("%Y-%m-%d")
-                by_day[day_key].append((local_dt, entry))
+            fc_data = get_forecast(lat, lon, 8) or {}
 
             TARGET_HOURS = [6, 12, 18]
             HOUR_LABELS  = ["6am", "noon", "6pm"]
@@ -404,15 +622,9 @@ def main() -> None:
 
             tooltip_lines = []
             bar_days = []
-            today = datetime.now().astimezone().date()
-            days_collected = 0
 
-            for day_key in sorted(by_day.keys()):
-                day_date = date_type.fromisoformat(day_key)
-                if day_date <= today:
-                    continue
-                entries = by_day[day_key]
-                label = datetime.strptime(day_key, "%Y-%m-%d").strftime("%A")
+            for day, entries in days_ahead(fc_data):
+                label = day.strftime("%A")
                 if tooltip_lines:
                     tooltip_lines.append(DIVIDER)
                 tooltip_lines.append(f"<b>{label}</b>")
@@ -428,9 +640,6 @@ def main() -> None:
                 noon_temp = round(noon_entry["main"]["temp"])
                 emoji = FORECAST_EMOJI.get(noon_entry["weather"][0]["main"].lower(), "❓")
                 bar_days.append(f"<span foreground='{RP_TEXT}'>{label}</span> {emoji}<span foreground='{temp_color(noon_temp)}'>{noon_temp}°</span>")
-                days_collected += 1
-                if days_collected >= 3:
-                    break
 
             if not tooltip_lines:
                 print(wrap_json("—", "Forecast unavailable", "weather error"))
@@ -459,7 +668,6 @@ def main() -> None:
     vis_mi      = round(weather_resp.get("visibility", 0) / 1609.34, 1)
     sunrise_ts  = weather_resp["sys"]["sunrise"]
     sunset_ts   = weather_resp["sys"]["sunset"]
-    raw_main    = weather_resp["weather"][0]["main"].lower()
     description = weather_resp["weather"][0]["description"]
 
     compass     = ["N","NE","E","SE","S","SW","W","NW"]
@@ -467,16 +675,17 @@ def main() -> None:
     sunrise_str = datetime.fromtimestamp(sunrise_ts).strftime("%-I:%M %p")
     sunset_str  = datetime.fromtimestamp(sunset_ts).strftime("%-I:%M %p")
 
-    family    = WEATHER_FAMILY.get(raw_main, "unknown")
-    intensity = {
-        "cloud": cloud_intensity,
-        "rain":  rain_intensity,
-        "snow":  snow_intensity,
-        "fog":   visibility_intensity,
-    }.get(family, lambda _: "medium")(weather_resp)
-
-    glyph_set = GLYPHS.get(family, GLYPHS["unknown"])
-    glyph     = glyph_set.get(intensity) or next(iter(glyph_set.values()))
+    # Preview a sky's look: `echo Thunderstorm > ~/.cache/weather-sky-override`
+    # (an OpenWeather "main": Clear, Clouds, Mist, Rain…); delete it to stop.
+    # Several words: the first is Now, and the Ahead slots cycle through them.
+    forced = []
+    try:
+        forced = SKY_OVERRIDE_FILE.read_text().split()
+    except OSError:
+        pass
+    if forced:
+        weather_resp["weather"][0]["main"] = forced[0]
+    family, intensity, glyph = sky(weather_resp)
     colour    = glyph_color(family, intensity)
     glyph_span = f'<span foreground="{colour}">{glyph}</span>'
 
@@ -504,17 +713,9 @@ def main() -> None:
     ]
 
     # ── Mini forecast ──────────────────────────────────────────────────
+    fc_data = None
     try:
-        fc_data = load_forecast_cache()
-        if fc_data is None:
-            fc_resp = requests.get(
-                "https://api.openweathermap.org/data/2.5/forecast",
-                params={"lat": lat, "lon": lon, "appid": API_KEY, "units": UNITS},
-                timeout=6,
-            ).json()
-            if "list" in fc_resp:
-                save_forecast_cache(fc_resp)
-                fc_data = fc_resp
+        fc_data = get_forecast(lat, lon, 6)
         if fc_data:
             now_utc = datetime.now(timezone.utc)
             slots = []
@@ -542,7 +743,115 @@ def main() -> None:
     tooltip = sanitize("\n".join(tooltip_lines))
     css_class = f"weather {family} {family}-{intensity}"
 
-    print(wrap_json(text, tooltip, css_class))
+    if not rail:
+        print(wrap_json(text, tooltip, css_class))
+        return
+
+    # The rail draws this natively (home/pinnacle/config/rail/view.lua, panel):
+    # plain text, coloured by role there, so no Pango here.
+    wind_val = f"{wind} mph {wind_dir}" + (f", gusts {gust}" if gust > wind else "")
+    now_ts = time.time()
+    phase = mood.phase(now_ts, sunrise_ts, sunset_ts)
+    if forced:
+        phase = "day"  # previews show the sky, not the clock
+    hero_glyph = NIGHT_GLYPHS.get(glyph, glyph) if phase == "night" else glyph
+    aqi_text = air_quality(lat, lon)
+    aqi_num = int(m.group(1)) if aqi_text and (m := re.search(r"\((\d+)\)", aqi_text)) else None
+    fc_data = fc_data or {}
+    upcoming = [{"dt": e["dt"], "pop": e.get("pop", 0), "family": sky(e)[0]}
+                for e in fc_data.get("list", [])]
+    precip = None if family in ("rain", "snow", "storm") else mood.next_precip(upcoming, now_ts)
+    # Preview the badges: `echo '{"gust": 30, "aqi": 4}' > ~/.cache/weather-notable-override`
+    # (any notable_now reading; precip as ["rain", 40]); delete it to stop.
+    try:
+        notable_override = json.loads(NOTABLE_OVERRIDE_FILE.read_text())
+    except (OSError, ValueError):
+        notable_override = None
+    notable = mood.notable_now(**mood.apply_override(
+        {"wind": wind, "gust": gust, "aqi": aqi_num, "vis_mi": vis_mi, "hi": temp_max,
+         "lo": temp_min, "temp": temp, "feels": feels, "precip": precip}, notable_override))
+    accent_key, heat_key = mood.PHASE_KEY[phase], mood.heat_key(temp)
+    hero = {"type": "hero", "glyph": hero_glyph, "title": city, "value": f"{temp}°",
+            "lines": [f"{description.capitalize()} · feels {feels}°", f"▲ {temp_max}°   ▼ {temp_min}°"],
+            "badges": [{k: v for k, v in b.items() if k in ("text", "key")} for b in notable]}
+    for b in notable:
+        if "line" in b:
+            hero["mark_line"] = b["line"]
+    if glow := hero_glow(hero_glyph, hero["value"], accent_key, heat_key):
+        hero["glow"] = glow
+    lit = {b["cell"] for b in notable if "cell" in b}
+
+    def cell(label, value):
+        return [label, value, True] if label in lit else [label, value]
+
+    now = [
+        hero,
+        {"type": "section", "label": "Conditions"},
+        {"type": "grid", "cells": [cell("Humidity", f"{humidity}%"), cell("Wind", wind_val),
+                                   cell("Pressure", f"{pressure} hPa"), cell("Clouds", f"{clouds}%"),
+                                   cell("Visibility", f"{vis_mi} mi")]
+                                  + ([cell("Air", aqi_text)] if aqi_text else [])},
+        {"type": "section", "label": "Sun"},
+        {"type": "grid", "cells": [["Sunrise", sunrise_str], ["Sunset", sunset_str]]},
+    ]
+    if snark:
+        now += [{"type": "rule"}, {"type": "note", "text": snark}]
+
+    ahead = []
+    try:
+        rise_t = datetime.fromtimestamp(sunrise_ts).time()
+        set_t = datetime.fromtimestamp(sunset_ts).time()
+        hours = [e for e in fc_data.get("list", []) if e["dt"] > now_ts][:4]
+        def slot_sky(e, i):
+            if forced:
+                e = {**e, "weather": [{**e["weather"][0], "main": forced[i % len(forced)]}]}
+            return sky(e)
+
+        if hours:
+            slots, skies = [], []
+            for i, e in enumerate(hours):
+                at = datetime.fromtimestamp(e["dt"])
+                fam, intens, g = slot_sky(e, i)
+                skies.append(tile_overlay(fam, intens, HOUR_TILE, i))
+                night = not (rise_t <= at.time() <= set_t)
+                slots.append((at.strftime("%-I%p").lower(), NIGHT_GLYPHS.get(g, g) if night else g,
+                              fam, night, e["main"]["temp"], e.get("pop", 0)))
+            block = mood.hours_block(slots)
+            for slot, path in zip(block["slots"], skies):
+                slot["sky"] = path
+            ahead += [{"type": "section", "label": "Next hours"}, block]
+        rows, skies = [], []
+        for i, (day, entries) in enumerate(days_ahead(fc_data, 5)):
+            temps = [e["main"]["temp"] for _, e in entries]
+            _, noon = min(entries, key=lambda x: abs(x[0].hour - 12))
+            fam, intens, g = slot_sky(noon, i)
+            skies.append(tile_overlay(fam, intens, DAY_TILE, i + len(hours)))
+            rows.append((day.strftime("%a"), g, fam, min(temps), max(temps),
+                         max(e.get("pop", 0) for _, e in entries),
+                         max(e.get("wind", {}).get("gust", 0) for _, e in entries)))
+        if rows:
+            block = mood.days_block(rows, today_hi=temp_max)
+            for row, path in zip(block["rows"], skies):
+                row["sky"] = path
+            ahead += [{"type": "section", "label": "Days"}, block]
+        outlook = precip_outlook(fc_data)
+        if outlook.startswith("Dry"):
+            ahead += [{"type": "rule"}, {"type": "note", "text": outlook}]
+        elif outlook:
+            ahead += [{"type": "rule"}, {"type": "badges", "items": [{"text": outlook, "key": mood.RAIN_KEY}]}]
+    except Exception:
+        pass
+
+    tabs = [{"name": "Now", "blocks": now}]
+    if ahead:
+        tabs.append({"name": "Ahead", "blocks": ahead})
+    radar_tab = radar_block(lat, lon)
+    if radar_tab:
+        tabs.append({"name": "Radar", "blocks": [radar_tab]})
+    popover = {"tabs": tabs}
+    frame_mood = {"accent": accent_key, "heat": heat_key, "overlay": sky_overlay(family, intensity),
+                  "frame": mood.frame_key(family), "sky": rail_sky(family, intensity)}
+    print(wrap_json(text, tooltip, css_class, popover=popover, mood=frame_mood))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 # fleet.sh: waybar feed for the fleet glyph, read from the fleet-status snapshot.
 # Per-host state mirrors scripts/ff-fleet.sh; test_fleet.sh checks the two agree.
 #   fleet.sh            one JSON line: text, class, tooltip
+#   fleet.sh --rail     the same, plus a `popover` table for the Pinnacle rail
 #   fleet.sh --states   "<host>\t<ok|warn|bad>" per host (test hook)
 set -euo pipefail
 
@@ -13,7 +14,7 @@ source "${FLEET_PALETTE:-$HOME/.config/waybar/palette.sh}" 2>/dev/null || true
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/waybar-lib.sh"
 
-OK=${ROOT:-}; WARN=${FERMATA:-}; BAD=${FORTE:-}; DIM=${REST:-}; ACCENT=${ROOT:-}
+OK=${SUN:-}; WARN=${AURORA:-}; BAD=${FLARE:-}; DIM=${HAZE:-}; ACCENT=${SUN:-}
 GLYPH='<span font_family="Hack Nerd Font Mono">󰒋</span>'
 # the count slot is always rendered (an invisible 0 when nothing needs attention) so the bar never jitters
 # the proportional bar font makes the %-8s columns ragged
@@ -34,14 +35,29 @@ age() {   # seconds -> 45s | 12m | 3h | 2d
   else                        echo "$(( (s + 43200) / 86400 ))d"
   fi
 }
-emit() { jq -nc --arg text "$1" --arg class "$2" --arg tooltip "$3" '{text:$text, class:$class, tooltip:$tooltip}'; }
+RAIL=0; if [[ ${1:-} == --rail ]]; then RAIL=1; fi
+# rail popover blocks (home/pinnacle/config/rail/view.lua); POP stays empty off the rail
+POP=""
+emit() {
+  if [[ -n "$POP" ]]; then
+    jq -nc --arg text "$1" --arg class "$2" --arg tooltip "$3" --argjson pop "$POP" \
+      '{text:$text, class:$class, tooltip:$tooltip, popover:{tabs:[{name:"Fleet", blocks:$pop}]}}'
+  else
+    jq -nc --arg text "$1" --arg class "$2" --arg tooltip "$3" '{text:$text, class:$class, tooltip:$tooltip}'
+  fi
+}
+note_pop() { jq -nc --arg t "$1" '[{type:"note", text:$t}]'; }
+# rail roles for a host mark: theme roles, or a palette key (warn matches waybar's AURORA)
+role_of() { case $1 in ok) echo "text" ;; warn) echo "AURORA" ;; bad) echo "alert" ;; *) echo "dim" ;; esac; }
 
 if [[ ! -r "$SNAP" ]]; then
   [[ ${1:-} == --states ]] && exit 0
+  if (( RAIL )); then POP=$(note_pop "No snapshot yet: fleet-status hasn't run."); fi
   emit "$IDLE" nosnap "$(col "$DIM" "no snapshot yet")"; exit 0
 fi
 if ! jq -e '.hosts' "$SNAP" >/dev/null 2>&1; then
   [[ ${1:-} == --states ]] && exit 0
+  if (( RAIL )); then POP=$(note_pop "The fleet-status snapshot can't be read."); fi
   emit "$IDLE" nosnap "$(col "$DIM" "unreadable snapshot")"; exit 0
 fi
 
@@ -84,7 +100,7 @@ fi
 gen=$(jq -r '.generated_at // 0' "$SNAP")
 stale=0; if (( NOW - gen > STALE_S )); then stale=1; fi
 
-worst=ok; bad_n=0; any_down=0; any_diverged=0; tip=""
+worst=ok; bad_n=0; any_down=0; any_diverged=0; tip=""; hosts_json=()
 for row in "${rows[@]}"; do
   classify "$row"
   name=$(jq -r .host <<<"$row")
@@ -95,6 +111,10 @@ for row in "${rows[@]}"; do
   line=$(printf '%s %-8s %-8s %s' "$(mark_of "$cls")" "$name" "${short:-—}" "$label")
   if [[ -n "$when" ]]; then line+=" · $when"; fi
   tip+="$MONO_OPEN$(col "$(colour_of "$cls")" "$line")$MONO_CLOSE"$'\n'
+  if (( RAIL )); then
+    hosts_json+=("$(jq -nc --arg h "$name" --arg m "$(mark_of "$cls")" --arg l "$label" --arg w "$when" \
+      --arg r "$(role_of "$cls")" '[$h, $m, $l, $w, $r]')")
+  fi
 done
 
 if (( stale )); then class=stale; bucket=stale
@@ -110,4 +130,16 @@ if snark_quiet; then tip=${tip%$'\n'}; else tip+="$(col "$ACCENT" "$(waybar_snar
 
 text=$IDLE
 if (( bad_n > 0 )); then text="$GLYPH $bad_n"; fi
+if (( RAIL )); then
+  stale_note=""; if (( stale )); then stale_note="Snapshot $(age $((NOW - gen))) old"; fi
+  snark=""; if ! snark_quiet; then snark=$(waybar_snark fleet "$bucket" "the fleet has no comment."); fi
+  POP=$(printf '%s\n' "${hosts_json[@]}" | jq -sc --arg stale "$stale_note" --arg snark "$snark" '
+    [{type:"table", label_width:72, rows:.}]
+    + (if $stale != "" then [{type:"note", text:$stale}] else [] end)
+    + (if $snark != "" then [{type:"rule"}, {type:"note", text:$snark}] else [] end)')
+fi
+if [[ -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/demo-mode" ]]; then
+  tip="hidden in demo mode"
+  if (( RAIL )); then POP=$(note_pop "Hidden in demo mode"); fi
+fi
 emit "$text" "$class" "$tip"

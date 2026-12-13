@@ -7,23 +7,23 @@ let
   # shallow recessed tray; a pressed / :checked cap drops into it (bg goes
   # a shade darker, accent text carries the state since a black inset
   # shadow is near-invisible on a dark cap). Every tint is an alpha over
-  # SCORE (light edge) or STAFF (shadow) so palette swaps need no per-theme
+  # LIGHT (light edge) or UMBRA_RGB (shadow) so palette swaps need no per-theme
   # logic. The old "hem kit" emboss was cut: on a near-black ground its
   # only visible inset was a bright white top rim — that rim is what made
   # every plate read as a glossy bubble.
-  keyline = "alpha(${p.SCORE}, 0.15)";
-  capDrop = "0 2px 3px rgba(${p.STAFF}, ${p.STAFF_A_DROP})";
-  tray    = "inset 0 2px 4px rgba(${p.STAFF}, ${p.STAFF_A_INSET_BOT})";
-  capDown = "inset 0 1px 3px rgba(${p.STAFF}, ${p.STAFF_A_HOVER})";
+  keyline = "alpha(${p.LIGHT}, 0.15)";
+  capDrop = "0 2px 3px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_DROP})";
+  tray    = "inset 0 2px 4px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_INSET_BOT})";
+  capDown = "inset 0 1px 3px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_HOVER})";
 
-  # Control-center shell: soft grey, mildly translucent. WING is the
+  # Control-center shell: soft grey, mildly translucent. FADE is the
   # palette's first step off the floor — a muted raised tone on every theme
   # here; 0.88 lets a hint of desktop through without the panel dissolving
   # into the (same-palette) wallpaper.
-  shellBg = "alpha(${p.WING}, 0.88)";
+  shellBg = "alpha(${p.FADE}, 0.88)";
 
-  # SCORE keyline shared with waybar / .notification borders.
-  thread = "alpha(${p.SCORE}, 0.55)";
+  # LIGHT keyline shared with waybar / .notification borders.
+  thread = "alpha(${p.LIGHT}, 0.55)";
 
   # Corner rounding — local, and a few px softer than the shared layout
   # scale, so the panel reads friendlier than the bar without moving niri
@@ -58,11 +58,11 @@ in
   .notification-row:focus,
   .notification-row:hover { background: none; }
 
-  /* Content card — flat STAGE cutout, hairline edge, one soft drop. Written at
+  /* Content card — flat DUSK cutout, hairline edge, one soft drop. Written at
      the packaged sheet's own selector depth (see prefixes in the let block)
      so it wins on load order without !important. */
   ${nCard} {
-    background-color: ${p.STAGE};
+    background-color: ${p.DUSK};
     border: 1px solid ${keyline};
     border-radius: ${rCard}px;
     padding: 0;
@@ -89,41 +89,41 @@ in
     padding: 4px;
     background: transparent;
     border: none;
-    color: ${p.SCORE};
+    color: ${p.LIGHT};
     border-radius: ${rKey}px;
   }
   .notification-default-action:hover,
   .notification-action:hover {
-    background: ${p.WING};
-    color: ${p.SCORE};
+    background: ${p.FADE};
+    color: ${p.LIGHT};
   }
 
   .close-button {
     background: transparent;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     border: none;
     border-radius: ${rKey}px;
     padding: 2px;
   }
   .close-button:hover {
-    color: ${p.FORTE};
-    background: ${p.WING};
+    color: ${p.FLARE};
+    background: ${p.FADE};
   }
 
   ${nBox} .summary {
     font-size: 12px;
-    color: ${p.SCORE};
+    color: ${p.LIGHT};
     text-shadow: none;
   }
   ${nBox} .time {
     font-size: 10px;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     text-shadow: none;
     margin-right: 24px;
   }
   ${nBox} .body {
     font-size: 12px;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     text-shadow: none;
   }
 
@@ -132,21 +132,21 @@ in
   }
 
   ${nRow} .notification.critical {
-    background-color: rgba(${p.FORTE_RGB}, 0.18);
-    border-color: alpha(${p.FORTE}, 0.6);
-    box-shadow: 0 0 0 1px rgba(${p.FORTE_RGB}, 0.5), ${capDrop};
+    background-color: rgba(${p.FLARE_RGB}, 0.18);
+    border-color: alpha(${p.FLARE}, 0.6);
+    box-shadow: 0 0 0 1px rgba(${p.FLARE_RGB}, 0.5), ${capDrop};
   }
   ${nRow} .notification.critical .notification-default-action .notification-content .text-box .summary {
-    color: ${p.FORTE};
+    color: ${p.FLARE};
   }
 
   /* Inline reply (Claude Code & chat apps that request it), notification
      action buttons, and progress bars — matched to the keycap language, each
      selector written at the packaged sheet's depth so load order carries it. */
   ${nReply} .inline-reply-entry {
-    background: ${p.DIM};
-    color: ${p.SCORE};
-    caret-color: ${p.ROOT};
+    background: ${p.MURK};
+    color: ${p.LIGHT};
+    caret-color: ${p.SUN};
     border: 1px solid ${keyline};
     border-radius: ${rKey}px;
     padding: 4px 8px;
@@ -154,8 +154,8 @@ in
   ${nReply} .inline-reply-button,
   ${nCard} .notification-action > button,
   ${nCard} .notification-alt-actions button {
-    background: ${p.WING};
-    color: ${p.LYRIC};
+    background: ${p.FADE};
+    color: ${p.DAWN};
     border: 1px solid ${keyline};
     border-radius: ${rKey}px;
     box-shadow: ${capDrop};
@@ -164,12 +164,12 @@ in
   ${nReply} .inline-reply-button:hover,
   ${nCard} .notification-action > button:hover,
   ${nCard} .notification-alt-actions button:hover {
-    background: ${p.STAGE};
-    color: ${p.SCORE};
+    background: ${p.DUSK};
+    color: ${p.LIGHT};
   }
   ${nReply} .inline-reply-button:disabled {
-    background: ${p.DIM};
-    color: ${p.REST};
+    background: ${p.MURK};
+    color: ${p.HAZE};
     box-shadow: none;
   }
   .notification-content progressbar,
@@ -179,14 +179,14 @@ in
     border-radius: 999px;
   }
   .notification-content progressbar trough {
-    background: ${p.DIM};
+    background: ${p.MURK};
     border: 1px solid ${keyline};
   }
-  .notification-content progressbar progress { background: ${p.ROOT}; }
+  .notification-content progressbar progress { background: ${p.SUN}; }
 
   /* Empty state — the "no notifications" placeholder. */
   .control-center .control-center-list-placeholder {
-    color: ${p.REST};
+    color: ${p.HAZE};
     font-size: 11px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -203,7 +203,7 @@ in
     background-repeat: repeat;
     border: 1px solid ${thread};
     border-radius: ${rShell}px;
-    box-shadow: 3px 4px 0 0 rgba(${p.STAFF}, ${p.STAFF_A_DROP});
+    box-shadow: 3px 4px 0 0 rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_DROP});
   }
 
   .control-center-list { background: transparent; }
@@ -211,7 +211,7 @@ in
   .control-center-list .notification { margin: 0; }
 
   #label-count {
-    color: ${p.FORTE};
+    color: ${p.FLARE};
   }
 
   /* ── Section breaks ──────────────────────────────────────────────────
@@ -224,7 +224,7 @@ in
   .widget-label {
     background: none;
     border: none;
-    border-top: 1px solid alpha(${p.SCORE}, 0.13);
+    border-top: 1px solid alpha(${p.LIGHT}, 0.13);
     border-radius: 0;
     box-shadow: none;
     margin: 20px 12px 8px;
@@ -238,7 +238,7 @@ in
   }
   .widget-title > label,
   .widget-label > label {
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -246,11 +246,11 @@ in
   }
   .widget-title > label { font-size: 11px; }
   .widget-title > button {
-    background-color: ${p.WING};
+    background-color: ${p.FADE};
     border: 1px solid ${keyline};
     border-radius: ${rKey}px;
     box-shadow: ${capDrop};
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     padding: 3px 10px;
     font-size: 10px;
     letter-spacing: 0.06em;
@@ -258,18 +258,18 @@ in
     min-height: 0;
   }
   .widget-title > button:hover {
-    background-color: ${p.WING};
-    color: ${p.SCORE};
+    background-color: ${p.FADE};
+    color: ${p.LIGHT};
   }
   .widget-title > button:disabled {
-    color: ${p.REST};
+    color: ${p.HAZE};
     box-shadow: none;
   }
 
   /* ── Sliders — Volume / Brightness, two flat keycap cards ──────────── */
   .widget-volume,
   .widget-backlight {
-    background-color: ${p.STAGE};
+    background-color: ${p.DUSK};
     border: 1px solid ${keyline};
     border-radius: ${rCard}px;
     box-shadow: ${capDrop};
@@ -281,12 +281,12 @@ in
 
   .widget-volume label,
   .widget-backlight label {
-    color: ${p.SCORE};
+    color: ${p.LIGHT};
   }
 
   /* Slider track + knob — palette-themed (GTK ships a bright blue here).
-     Recessed DIM trough (same well as the session tray), ROOT accent fill,
-     a proud SCORE knob on the keycap drop shadow. */
+     Recessed MURK trough (same well as the session tray), SUN accent fill,
+     a proud LIGHT knob on the keycap drop shadow. */
   .widget-volume scale,
   .widget-backlight scale {
     padding: 0;
@@ -294,7 +294,7 @@ in
   }
   .widget-volume scale trough,
   .widget-backlight scale trough {
-    background-color: ${p.DIM};
+    background-color: ${p.MURK};
     border: 1px solid ${keyline};
     border-radius: 999px;
     min-height: 6px;
@@ -302,17 +302,17 @@ in
   }
   .widget-volume scale highlight,
   .widget-backlight scale highlight {
-    background-color: ${p.ROOT};
+    background-color: ${p.SUN};
     border-radius: 999px;
     min-height: 6px;
   }
   .widget-volume scale:disabled highlight,
   .widget-backlight scale:disabled highlight {
-    background-color: ${p.LYRIC};
+    background-color: ${p.DAWN};
   }
   .widget-volume scale slider,
   .widget-backlight scale slider {
-    background-color: ${p.SCORE};
+    background-color: ${p.LIGHT};
     border: 1px solid ${keyline};
     border-radius: 999px;
     box-shadow: ${capDrop};
@@ -324,33 +324,33 @@ in
   /* ── Session-toggle row — keycaps sunk into a recessed tray ───────── */
   .widget-menubar.session {
     margin: 4px 12px 4px;
-    background-color: ${p.DIM};
+    background-color: ${p.MURK};
     border: 1px solid ${keyline};
     border-radius: ${rCard}px;
     box-shadow: ${tray};
     padding: 6px 8px;
   }
   .widget-menubar.session .menu-button-bar button {
-    background-color: ${p.WING};
+    background-color: ${p.FADE};
     border: 1px solid ${keyline};
     border-radius: ${rKey}px;
     box-shadow: ${capDrop};
     margin: 2px;
     padding: 6px;
     font-size: 16px;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
   }
   .widget-menubar.session .menu-button-bar button:checked {
-    background-color: ${p.DIM};
+    background-color: ${p.MURK};
     box-shadow: ${capDown};
-    color: ${p.ROOT};
+    color: ${p.SUN};
   }
 
   /* ── Connectivity / System / Appearance — always-visible cards ─────
      Same keycap language as the volume/backlight card: flat plate, native
      2-per-row flowbox, :checked cap drops into the recess. */
   .widget-buttons-grid {
-    background-color: ${p.STAGE};
+    background-color: ${p.DUSK};
     border: 1px solid ${keyline};
     border-radius: ${rCard}px;
     box-shadow: ${capDrop};
@@ -358,19 +358,19 @@ in
     padding: 8px;
   }
   .widget-buttons-grid flowboxchild > button {
-    background-color: ${p.WING};
+    background-color: ${p.FADE};
     border: 1px solid ${keyline};
     border-radius: ${rKey}px;
     box-shadow: ${capDrop};
     margin: 3px;
     padding: 6px 8px;
     font-size: 11px;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
   }
   .widget-buttons-grid flowboxchild > button.toggle:checked {
-    background-color: ${p.DIM};
+    background-color: ${p.MURK};
     box-shadow: ${capDown};
-    color: ${p.ROOT};
+    color: ${p.SUN};
   }
 
   /* ── Grouped / stacked notifications ─────────────────────────────────
@@ -379,11 +379,11 @@ in
   .notification-group { background: none; }
   .notification-group .notification-group-headers .notification-group-header,
   .notification-group .notification-group-headers .notification-group-icon {
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
   }
   .notification-group.collapsed .notification-row .notification,
   .notification-group.collapsed:hover .notification-row:not(:only-child) .notification {
-    background-color: ${p.STAGE};
+    background-color: ${p.DUSK};
   }
 
   /* ── Now Playing ────────────────────────────────────────────────────
@@ -393,7 +393,7 @@ in
      match the packaged depth so no !important is needed. */
   .widget-mpris { padding: 0; }
   .widget-mpris .widget-mpris-player {
-    background-color: ${p.STAGE};
+    background-color: ${p.DUSK};
     border: 1px solid ${keyline};
     border-radius: ${rCard}px;
     box-shadow: ${capDrop};
@@ -414,18 +414,18 @@ in
   }
   .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-title {
     font-size: 12px;
-    color: ${p.SCORE};
+    color: ${p.LIGHT};
   }
   .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-subtitle {
     font-size: 11px;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
   }
   .widget-mpris .widget-mpris-player .mpris-overlay button,
   .widget-mpris > box > button {
     background: transparent;
     border: none;
     box-shadow: none;
-    color: ${p.LYRIC};
+    color: ${p.DAWN};
     border-radius: ${rKey}px;
     min-height: 0;
     min-width: 0;
@@ -433,8 +433,8 @@ in
   }
   .widget-mpris .widget-mpris-player .mpris-overlay button:hover,
   .widget-mpris > box > button:hover {
-    background-color: ${p.WING};
-    color: ${p.SCORE};
+    background-color: ${p.FADE};
+    color: ${p.LIGHT};
   }
-  .widget-mpris > box > button:disabled { color: ${p.REST}; }
+  .widget-mpris > box > button:disabled { color: ${p.HAZE}; }
 ''

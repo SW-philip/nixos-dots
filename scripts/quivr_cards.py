@@ -5,6 +5,7 @@ import threading
 import time
 from collections import deque
 
+from quivr_health import COLOUR, MARK
 from quivr_view import bar, fmt_mem, fmt_rate, fmt_uptime, heat_text, norm
 
 SPARK = "▁▂▃▄▅▆▇█"
@@ -82,15 +83,23 @@ def clip(text, width):
     return text if len(text) <= width else text[:width - 1] + "…"
 
 
-def render_card(name, state, s, hist, c, selected=False):
-    """Four lines, at most CARD_WIDTH visible characters each."""
+def health_line(health, c):
+    if health is None:
+        return []
+    return [f"  {c.fg(COLOUR[health.sev])}{clip(health.note(), CARD_WIDTH - 2)}{c.rs}"]
+
+
+def render_card(name, state, s, hist, c, selected=False, health=None):
+    """Four lines (five with health), at most CARD_WIDTH visible characters each."""
+    note = health_line(health, c)
     marker = f"{c.accent}▸{c.rs} " if selected else "  "
     if state != "up" or s is None:
-        return [f"{marker}{c.dim}○ {clip(name, CARD_WIDTH - 4)}{c.rs}", f"  {c.dim}reconnecting…{c.rs}", "", ""]
+        return [f"{marker}{c.dim}○ {clip(name, CARD_WIDTH - 4)}{c.rs}", f"  {c.dim}reconnecting…{c.rs}", "", ""] + note
     right = f"{c.dim}up {fmt_uptime(s['up'])}{c.rs}"
     shown = clip(name, CARD_WIDTH - 5 - vlen(right))
     label = f"{c.bold}{shown}{c.rs}" if selected else shown
-    left = f"{marker}{c.accent}●{c.rs} {label}"
+    sev = health.sev if health else 0
+    left = f"{marker}{c.fg(COLOUR[sev])}{MARK[sev]}{c.rs} {label}"
     head = left + " " * max(1, CARD_WIDTH - vlen(left) - vlen(right)) + right
 
     cpu_pct = heat_text(f"{s['cpu']:>3}%", s["cpu"] / 100, c)
@@ -110,11 +119,12 @@ def render_card(name, state, s, hist, c, selected=False):
     mem_used = heat_text(f"{mem_pct:>3}%", mem_pct / 100, c)
     mem_text = heat_text(fmt_mem(s["mem_used"], s["mem_total"]), mem_pct / 100, c)
     mem_line = f"  mem {bar(mem_pct, SPARK_WIDTH, c)} {mem_used} {mem_text}"
-    return [head, cpu_line, net_line, mem_line]
+    return [head, cpu_line, net_line, mem_line, *note]
 
 
-def render_frame(rows, now, c, width, selected=None):
-    cards = [render_card(name, state, s, hist, c, selected == i)
+def render_frame(rows, now, c, width, selected=None, health=None, feed=()):
+    health = health or {}
+    cards = [render_card(name, state, s, hist, c, selected == i, health.get(name))
              for i, (name, state, s, hist) in enumerate(rows)]
     per_row = 2 if width >= GRID_MIN_WIDTH else 1
     lines = [f"{c.accent}quivr{c.rs}  {c.dim}{time.strftime('%H:%M:%S', time.localtime(now))}{c.rs}", ""]
@@ -122,6 +132,8 @@ def render_frame(rows, now, c, width, selected=None):
         for parts in zip(*cards[i:i + per_row]):
             lines.append(GAP.join(pad(p, CARD_WIDTH) for p in parts).rstrip())
         lines.append("")
+    if feed:
+        lines += [f"{c.accent}attention{c.rs}", *feed, ""]
     lines += [f"{c.dim}↑↓ select  ⏎ detail  q quit{c.rs}",
               f"{c.accent}1{c.rs} ship  {c.dim}→{c.rs}  {c.accent}2{c.rs} deploy  {c.dim}→{c.rs}  {c.accent}3{c.rs} release"]
     return "\n".join(lines)

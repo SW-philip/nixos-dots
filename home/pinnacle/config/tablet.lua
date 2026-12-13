@@ -1,0 +1,307 @@
+-- Tablet mode: on while the Surface's Type Cover is off. A window takes the
+-- screen to itself, or shares it with one other if both apps are in SHARE; the
+-- rest wait on a "parked" tag until swiped back or the cover returns.
+-- Desk posture (Mod+Shift+grave): cover off but used as a monitor at a desk, so
+-- none of that applies: normal tiling, laptop scale, no rotation. The cover
+-- returning ends it.
+--
+-- Windows move with move_to_tag: set_tags changes the tags without a re-layout.
+
+local M = {}
+
+local OUTPUT = "eDP-1"
+local SCALE = { tablet = 2.4, desk = 2 }
+local PARKED = "parked"
+-- app-id patterns that are useful at half a screen
+local SHARE = { "^com%.mitchellh%.ghostty$", "^nemo$" }
+
+function M.shares(app_id)
+    for _, p in ipairs(SHARE) do
+        if (app_id or ""):find(p) then return true end
+    end
+    return false
+end
+
+-- Pure: focus recency and who is parked where.
+function M.core()
+    local recent = {} -- window ids, most recently used first
+    local parked = {} -- { id, home }, oldest first
+
+    local function drop(list, id, key)
+        for i = #list, 1, -1 do
+            if (key and list[i][key] or list[i]) == id then table.remove(list, i) end
+        end
+    end
+    local c = {}
+    function c.seen(id) drop(recent, id); table.insert(recent, 1, id) end
+    function c.unpark(id) drop(parked, id, "id") end
+    function c.gone(id) drop(recent, id); c.unpark(id) end
+    function c.park(id, home) c.unpark(id); parked[#parked + 1] = { id = id, home = home } end
+
+    -- the ids among `visible` that don't fit; shares(id) says who can pair up
+    function c.overflow(visible, shares)
+        local rank = {}
+        for i, id in ipairs(recent) do rank[id] = i end
+        local ids = { table.unpack(visible) }
+        table.sort(ids, function(a, b) return (rank[a] or math.huge) < (rank[b] or math.huge) end)
+        local fits = 1
+        if ids[2] and shares(ids[1]) and shares(ids[2]) then fits = 2 end
+        return { table.unpack(ids, fits + 1) }
+    end
+
+    function c.parked() return { table.unpack(parked) } end
+
+    -- for a swipe: the one waiting longest, so repeated swipes reach them all
+    function c.recall(tag)
+        for _, p in ipairs(parked) do
+            if p.home == tag then return p.id end
+        end
+        return parked[1] and parked[1].id
+    end
+
+    -- for an emptied screen: the one this tag lost last
+    function c.latest(tag)
+        for i = #parked, 1, -1 do
+            if parked[i].home == tag then return parked[i].id end
+        end
+    end
+
+    function c.dump()
+        local out = {}
+        for _, p in ipairs(parked) do out[#out + 1] = p.id .. " " .. p.home .. "\n" end
+        return table.concat(out)
+    end
+    function c.load(s)
+        for id, home in s:gmatch("(%d+) (%S+)") do c.park(tonumber(id), home) end
+    end
+    return c
+end
+
+-- Pure: the layout tree for n windows.
+function M.tree(n, portrait, gaps)
+    local root = { gaps = gaps, layout_dir = portrait and "column" or "row", label = "tablet", children = {} }
+    for i = 1, n do
+        root.children[i] = { traversal_index = i - 1, gaps = gaps, size_proportion = 1, children = {} }
+    end
+    return root
+end
+
+local on -- cover off; nil until first read, so a fresh config unparks leftovers
+local desk = false
+local listeners = {}
+local core = M.core()
+local recall, toggle_desk
+
+-- handheld tablet: cover off and not at a desk
+function M.on() return on == true and not desk end
+function M.desk() return desk end
+function M.applies(output) return M.on() and output ~= nil and output.name == OUTPUT end
+-- how much bigger the tablet scale makes everything than the desk scale; Horizon sizes
+-- itself by it, so its circles and type stay in proportion
+function M.zoom(output) return M.applies(output) and SCALE.tablet / SCALE.desk or 1 end
+-- f(handheld) now, if the cover has been read, and on every change
+function M.on_change(f) listeners[#listeners + 1] = f end
+function M.recall() if recall then recall() end end
+function M.toggle_desk() if toggle_desk then toggle_desk() end end
+local list, show
+-- { { id, app_id }, ... }, most recently parked first
+function M.parked() return list and list() or {} end
+function M.show(id) if show then show(id) end end
+
+function M.setup(requester)
+    local Output = require("pinnacle.output")
+    local f = io.open("/sys/class/dmi/id/product_name")
+    local product = f and f:read("l") or ""
+    if f then f:close() end
+    if not product:find("^Surface") or not Output.get_by_name(OUTPUT) then return end
+
+    local Window = require("pinnacle.window")
+    local Tag = require("pinnacle.tag")
+    local cqueues = require("cqueues")
+    local loop = require("pinnacle.grpc.client").client.loop
+    local spawn = require("rail.spawn")
+
+    local runtime = os.getenv("XDG_RUNTIME_DIR")
+    local state = runtime and runtime .. "/pinnacle-parked"
+    local saved = state and io.open(state)
+    if saved then core.load(saved:read("a")); saved:close() end
+    local function save()
+        local out = state and io.open(state, "w")
+        if out then out:write(core.dump()); out:close() end
+    end
+    local deskfile = runtime and runtime .. "/pinnacle-desk"
+    local function save_desk()
+        if not deskfile then return end
+        if desk then
+            local out = io.open(deskfile, "w")
+            if out then out:close() end
+        else
+            os.remove(deskfile)
+        end
+    end
+    local kept = deskfile and io.open(deskfile)
+    if kept then kept:close(); desk = true end
+
+    -- added after init.lua's five: a reload replaces old tags in order, keeping their windows
+    local output = Output.get_by_name(OUTPUT)
+    if not Tag.get(PARKED, output) then Tag.add(output, PARKED) end
+
+    local function by_id()
+        local all = {}
+        for _, w in ipairs(Window.get_all()) do all[w.id] = w end
+        return all
+    end
+    local function tagged(w, tag)
+        for _, t in ipairs(w:tags()) do
+            if t.id == tag.id then return true end
+        end
+        return false
+    end
+
+    local unfloated = {} -- sharing apps tiled for the duration (nemo floats at a desk)
+
+    local function here()
+        return Output.get_by_name(OUTPUT):active_tags()[1]
+    end
+    local function parking() return Tag.get(PARKED, Output.get_by_name(OUTPUT)) end
+
+    local function bring(w, tag)
+        core.unpark(w.id)
+        core.seen(w.id)
+        w:move_to_tag(tag)
+        w:set_focused(true)
+    end
+
+    local function settle()
+        if not M.on() then return end
+        local tag = here()
+        local name = tag and tag:name()
+        if not name or name == PARKED then return end
+        local all, visible, shares = by_id(), {}, {}
+        for id, w in pairs(all) do
+            if tagged(w, tag) then
+                local app = w:app_id()
+                if w:floating() and M.shares(app) then
+                    w:set_floating(false)
+                    unfloated[id] = true
+                end
+                -- maximized and fullscreen windows hold the screen too
+                if not w:floating() then visible[#visible + 1] = id; shares[id] = M.shares(app) end
+            end
+        end
+        if #visible == 0 then
+            local w = all[core.latest(name) or false]
+            if w then bring(w, tag); save() end
+            return
+        end
+        local over = core.overflow(visible, function(id) return shares[id] end)
+        local to = parking()
+        for _, id in ipairs(over) do
+            core.park(id, name)
+            all[id]:move_to_tag(to)
+        end
+        if #over > 0 then save() end
+    end
+
+    -- gRPC calls yield, and our own moves fire signals: one settle at a time
+    local busy, again = false, false
+    local function later(delay)
+        if busy then again = true; return end
+        busy = true
+        loop:wrap(function()
+            repeat
+                again = false
+                cqueues.sleep(delay or 0.05)
+                local ok, err = pcall(settle)
+                if not ok then print("tablet: " .. tostring(err)) end
+            until not again
+            busy = false
+        end)
+    end
+
+    recall = function()
+        if not M.on() then return end
+        local tag = here()
+        local id = tag and core.recall(tag:name())
+        if not id then return end
+        local w = by_id()[id]
+        if w then bring(w, tag) else core.unpark(id) end
+        save()
+        later()
+    end
+
+    list = function()
+        local all, out, waiting = by_id(), {}, core.parked()
+        for i = #waiting, 1, -1 do
+            local w = all[waiting[i].id]
+            if w then out[#out + 1] = { id = w.id, app_id = w:app_id() } end
+        end
+        return out
+    end
+
+    show = function(id)
+        local w, tag = by_id()[id], here()
+        if not M.on() or not w or not tag then return end
+        bring(w, tag)
+        save()
+        later()
+    end
+
+    local was -- handheld as last applied; nil until the cover is first read
+    local function refresh()
+        local now = M.on()
+        if now == was then return end
+        was = now
+        local o = Output.get_by_name(OUTPUT)
+        if o then o:set_scale(now and SCALE.tablet or SCALE.desk) end
+        if now then
+            local focused = Window.get_focused()
+            if focused then core.seen(focused.id) end
+            later()
+        else
+            local all = by_id()
+            for _, p in ipairs(core.parked()) do
+                local home = Tag.get(p.home, Output.get_by_name(OUTPUT))
+                if all[p.id] and home then all[p.id]:move_to_tag(home) end
+                core.unpark(p.id)
+            end
+            for id in pairs(unfloated) do
+                if all[id] then all[id]:set_floating(true) end
+                unfloated[id] = nil
+            end
+            save()
+        end
+        if o then requester:request_layout(o) end
+        for _, f2 in ipairs(listeners) do f2(now) end
+    end
+
+    local function read_cover()
+        local covered = os.execute("grep -qsF 'Type Cover Keyboard' /sys/class/input/*/name") == true
+        on = not covered
+        if covered and desk then desk = false; save_desk() end
+        refresh()
+    end
+
+    toggle_desk = function()
+        if on ~= true then return end -- nothing to switch with the cover on
+        desk = not desk
+        save_desk()
+        refresh()
+    end
+
+    Window.connect_signal({
+        focused = function(w) core.seen(w.id); later() end,
+        created = function(w) core.seen(w.id); later(0.2) end,
+        destroyed = function(w) core.gone(w.id); save(); later(0.2) end,
+    })
+    Tag.connect_signal({ active = function() later() end })
+
+    spawn.follow("tablet-cover", "exec stdbuf -oL udevadm monitor --udev --subsystem-match=input", function(line)
+        if not line:match("^UDEV ") then return end
+        cqueues.sleep(0.3) -- the names under /sys lag the event
+        read_cover()
+    end)
+    read_cover()
+end
+
+return M

@@ -9,8 +9,9 @@
 # The package pin (nixpkgs-unstable, v0.10.5) is overlays/go-librespot.nix.
 { pkgs, lib, config, ports, ...}:
 let
+  cfg = config.goLibrespot;
   configFile = (pkgs.formats.yaml { }).generate "go-librespot-config.yml" {
-    device_name = "sqlch";
+    device_name = cfg.deviceName;
     device_type = "computer";
     audio_backend = "pulseaudio"; # PipeWire's pulse socket
     zeroconf_enabled = false;
@@ -19,22 +20,30 @@ let
     server = {
       enabled = true;
       address = "localhost";
-      port = ports.go-librespot;
+      port = cfg.port;
     };
   };
 in
 {
-  xdg.configFile."go-librespot/config.yml".source = configFile;
+  # Kid runs their own (home/kid/music.nix): their account, their port.
+  options.goLibrespot = {
+    port = lib.mkOption { type = lib.types.port; default = ports.go-librespot; };
+    deviceName = lib.mkOption { type = lib.types.str; default = "sqlch"; };
+    description = lib.mkOption { type = lib.types.str; default = "go-librespot Spotify Connect device for sqlch"; };
+  };
 
-  systemd.user.services.go-librespot = {
+  config.xdg.configFile."go-librespot/config.yml".source = configFile;
+
+  config.systemd.user.services.go-librespot = {
     Unit = {
-      Description = "go-librespot Spotify Connect device for sqlch";
+      Description = cfg.description;
       After = [ "graphical-session.target" "pipewire-pulse.service" ];
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
       ExecStart = "${pkgs.go-librespot}/bin/go-librespot --config_dir ${config.xdg.configHome}/go-librespot";
-      Restart = "on-failure";
+      # it exits 0 when the dealer connect fails (network not up yet at login)
+      Restart = "always";
       RestartSec = 5;
     };
     Install.WantedBy = [ "graphical-session.target" ];

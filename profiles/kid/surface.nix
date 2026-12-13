@@ -1,7 +1,4 @@
 { ... }:
 {
-  imports = [
-    ../../home/kid
-    ../surface-tablet.nix
-  ];
+  imports = [ ../../home/kid ];
 }

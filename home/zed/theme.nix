@@ -8,12 +8,12 @@ let
   a30  = col: col + "4d";
   a50  = col: col + "80";
   # extended keys not present in all palettes
-  hoverBg       = p.HOVER_BG       or p.WING;
-  inactiveBorder = p.BAR or p.WING;
-  borderAccent  = p.LEDGER  or p.ROOT;
-  wbBase        = p.PIT        or p.HALL;
-  wbSurface     = p.PIT_SURFACE     or p.STAGE;
-  textSecondary = p.LYRIC or p.REST;
+  hoverBg       = p.HOVER_BG       or p.FADE;
+  inactiveBorder = p.HORIZON or p.FADE;
+  borderAccent  = p.CORONA  or p.SUN;
+  wbBase        = p.PIT        or p.NIGHT;
+  wbSurface     = p.PIT_SURFACE     or p.DUSK;
+  textSecondary = p.DAWN or p.HAZE;
 in {
   "\$schema" = "https://zed.dev/schema/themes/v0.2.0.json";
   name       = t.slug;
@@ -22,159 +22,159 @@ in {
     name       = t.slug;
     appearance = ap;
     style = {
-      background                      = p.HALL;
-      "surface.background"            = p.STAGE;
-      "elevated_surface.background"   = p.WING;
-      "panel.background"              = p.STAGE;
+      background                      = p.NIGHT;
+      "surface.background"            = p.DUSK;
+      "elevated_surface.background"   = p.FADE;
+      "panel.background"              = p.DUSK;
       "tab_bar.background"            = wbSurface;
-      "tab.active_background"         = p.WING;
-      "tab.inactive_background"       = p.STAGE;
+      "tab.active_background"         = p.FADE;
+      "tab.inactive_background"       = p.DUSK;
       "status_bar.background"         = wbBase;
       "title_bar.background"          = wbBase;
-      "title_bar.inactive_background" = p.HALL;
-      "toolbar.background"            = p.STAGE;
-      "drop_target.background"        = a20 p.ROOT;
+      "title_bar.inactive_background" = p.NIGHT;
+      "toolbar.background"            = p.DUSK;
+      "drop_target.background"        = a20 p.SUN;
 
       border                 = inactiveBorder;
-      "border.variant"       = p.WING;
+      "border.variant"       = p.FADE;
       "border.focused"       = borderAccent;
       "border.selected"      = borderAccent;
       "border.transparent"   = "#00000000";
-      "border.disabled"      = p.BAR;
+      "border.disabled"      = p.HORIZON;
       "panel.focused_border" = borderAccent;
       "pane.focused_border"  = borderAccent;
 
-      text               = p.SCORE;
-      "text.muted"       = p.REST;
-      "text.placeholder" = p.BAR;
-      "text.disabled"    = p.BAR;
-      "text.accent"      = p.ROOT;
+      text               = p.LIGHT;
+      "text.muted"       = p.HAZE;
+      "text.placeholder" = p.HORIZON;
+      "text.disabled"    = p.HORIZON;
+      "text.accent"      = p.SUN;
       icon               = textSecondary;
-      "icon.muted"       = p.REST;
-      "icon.disabled"    = p.BAR;
-      "icon.placeholder" = p.BAR;
-      "icon.accent"      = p.ROOT;
+      "icon.muted"       = p.HAZE;
+      "icon.disabled"    = p.HORIZON;
+      "icon.placeholder" = p.HORIZON;
+      "icon.accent"      = p.SUN;
 
       "element.background"       = "#00000000";
       "element.hover"            = hoverBg;
-      "element.selected"         = p.MUTE;
-      "element.active"           = p.MUTE;
-      "element.disabled"         = p.BAR;
+      "element.selected"         = p.GLOAM;
+      "element.active"           = p.GLOAM;
+      "element.disabled"         = p.HORIZON;
       "ghost_element.background" = "#00000000";
       "ghost_element.hover"      = hoverBg;
-      "ghost_element.selected"   = p.MUTE;
-      "ghost_element.active"     = p.MUTE;
-      "ghost_element.disabled"   = p.BAR;
+      "ghost_element.selected"   = p.GLOAM;
+      "ghost_element.active"     = p.GLOAM;
+      "ghost_element.disabled"   = p.HORIZON;
 
-      "editor.background"                          = p.HALL;
-      "editor.foreground"                          = p.SCORE;
-      "editor.gutter.background"                   = p.HALL;
-      "editor.line_number"                         = p.BAR;
-      "editor.active_line_number"                  = p.REST;
-      "editor.active_line.background"              = p.MUTE;
-      "editor.highlighted_line.background"         = p.MUTE;
-      "editor.indent_guide"                        = p.WING;
-      "editor.indent_guide_active"                 = p.BAR;
-      "editor.wrap_guide"                          = p.WING;
-      "editor.active_wrap_guide"                   = p.BAR;
-      "editor.invisible"                           = p.BAR;
-      "editor.document_highlight.read_background"  = a20 p.FIFTH;
-      "editor.document_highlight.write_background" = a20 p.SOTTO;
-      "search.match_background"                    = a30 p.PIANO;
-      "link_text.hover"                            = p.FIFTH;
+      "editor.background"                          = p.NIGHT;
+      "editor.foreground"                          = p.LIGHT;
+      "editor.gutter.background"                   = p.NIGHT;
+      "editor.line_number"                         = p.HORIZON;
+      "editor.active_line_number"                  = p.HAZE;
+      "editor.active_line.background"              = p.GLOAM;
+      "editor.highlighted_line.background"         = p.GLOAM;
+      "editor.indent_guide"                        = p.FADE;
+      "editor.indent_guide_active"                 = p.HORIZON;
+      "editor.wrap_guide"                          = p.FADE;
+      "editor.active_wrap_guide"                   = p.HORIZON;
+      "editor.invisible"                           = p.HORIZON;
+      "editor.document_highlight.read_background"  = a20 p.MOON;
+      "editor.document_highlight.write_background" = a20 p.METEOR;
+      "search.match_background"                    = a30 p.SPOT;
+      "link_text.hover"                            = p.MOON;
 
-      "scrollbar.thumb.background"       = a50 p.REST;
-      "scrollbar.thumb.hover_background" = p.REST;
-      "scrollbar.thumb.border"           = a50 p.REST;
+      "scrollbar.thumb.background"       = a50 p.HAZE;
+      "scrollbar.thumb.hover_background" = p.HAZE;
+      "scrollbar.thumb.border"           = a50 p.HAZE;
       "scrollbar.track.background"       = "#00000000";
-      "scrollbar.track.border"           = p.WING;
+      "scrollbar.track.border"           = p.FADE;
 
-      error      = p.FORTE;  "error.background"   = a10 p.FORTE;  "error.border"   = a30 p.FORTE;
-      warning    = p.PIANO;  "warning.background" = a10 p.PIANO;  "warning.border" = a30 p.PIANO;
-      success    = p.SEVENTH;  "success.background" = a10 p.SEVENTH;  "success.border" = a30 p.SEVENTH;
-      info       = p.FIFTH;  "info.background"    = a10 p.FIFTH;  "info.border"    = a30 p.FIFTH;
-      hint       = p.ROOT;  "hint.background"    = a10 p.ROOT;  "hint.border"    = a30 p.ROOT;
-      predictive = p.BAR; "predictive.background" = a10 p.BAR; "predictive.border" = a30 p.BAR;
+      error      = p.FLARE;  "error.background"   = a10 p.FLARE;  "error.border"   = a30 p.FLARE;
+      warning    = p.SPOT;  "warning.background" = a10 p.SPOT;  "warning.border" = a30 p.SPOT;
+      success    = p.STAR;  "success.background" = a10 p.STAR;  "success.border" = a30 p.STAR;
+      info       = p.MOON;  "info.background"    = a10 p.MOON;  "info.border"    = a30 p.MOON;
+      hint       = p.SUN;  "hint.background"    = a10 p.SUN;  "hint.border"    = a30 p.SUN;
+      predictive = p.HORIZON; "predictive.background" = a10 p.HORIZON; "predictive.border" = a30 p.HORIZON;
 
-      created  = p.SEVENTH;  "created.background"  = a10 p.SEVENTH;  "created.border"  = a30 p.SEVENTH;
-      modified = p.PIANO;  "modified.background" = a10 p.PIANO;  "modified.border" = a30 p.PIANO;
-      deleted  = p.FORTE;  "deleted.background"  = a10 p.FORTE;  "deleted.border"  = a30 p.FORTE;
-      conflict = p.SOTTO;  "conflict.background" = a10 p.SOTTO;  "conflict.border" = a30 p.SOTTO;
-      renamed  = p.FIFTH;  "renamed.background"  = a10 p.FIFTH;  "renamed.border"  = a30 p.FIFTH;
-      ignored  = p.BAR; "ignored.background"  = a10 p.BAR; "ignored.border"  = a30 p.BAR;
-      hidden   = p.BAR; "hidden.background"   = a10 p.BAR; "hidden.border"   = a30 p.BAR;
+      created  = p.STAR;  "created.background"  = a10 p.STAR;  "created.border"  = a30 p.STAR;
+      modified = p.SPOT;  "modified.background" = a10 p.SPOT;  "modified.border" = a30 p.SPOT;
+      deleted  = p.FLARE;  "deleted.background"  = a10 p.FLARE;  "deleted.border"  = a30 p.FLARE;
+      conflict = p.METEOR;  "conflict.background" = a10 p.METEOR;  "conflict.border" = a30 p.METEOR;
+      renamed  = p.MOON;  "renamed.background"  = a10 p.MOON;  "renamed.border"  = a30 p.MOON;
+      ignored  = p.HORIZON; "ignored.background"  = a10 p.HORIZON; "ignored.border"  = a30 p.HORIZON;
+      hidden   = p.HORIZON; "hidden.background"   = a10 p.HORIZON; "hidden.border"   = a30 p.HORIZON;
 
-      "terminal.background"        = p.HALL;
-      "terminal.foreground"        = p.SCORE;
-      "terminal.bright_foreground" = p.SCORE;
-      "terminal.dim_foreground"    = p.REST;
-      "terminal.ansi.black"          = p.WING;
-      "terminal.ansi.red"            = p.FORTE;
-      "terminal.ansi.green"          = p.SEVENTH;
-      "terminal.ansi.yellow"         = p.PIANO;
-      "terminal.ansi.blue"           = p.FIFTH;
-      "terminal.ansi.magenta"        = p.ROOT;
-      "terminal.ansi.cyan"           = p.SOTTO;
-      "terminal.ansi.white"          = p.REST;
-      "terminal.ansi.bright_black"   = p.BAR;
-      "terminal.ansi.bright_red"     = p.FORTE;
-      "terminal.ansi.bright_green"   = p.SEVENTH;
-      "terminal.ansi.bright_yellow"  = p.PIANO;
-      "terminal.ansi.bright_blue"    = p.FIFTH;
-      "terminal.ansi.bright_magenta" = p.ROOT;
-      "terminal.ansi.bright_cyan"    = p.SOTTO;
-      "terminal.ansi.bright_white"   = p.SCORE;
+      "terminal.background"        = p.NIGHT;
+      "terminal.foreground"        = p.LIGHT;
+      "terminal.bright_foreground" = p.LIGHT;
+      "terminal.dim_foreground"    = p.HAZE;
+      "terminal.ansi.black"          = p.FADE;
+      "terminal.ansi.red"            = p.FLARE;
+      "terminal.ansi.green"          = p.STAR;
+      "terminal.ansi.yellow"         = p.SPOT;
+      "terminal.ansi.blue"           = p.MOON;
+      "terminal.ansi.magenta"        = p.SUN;
+      "terminal.ansi.cyan"           = p.METEOR;
+      "terminal.ansi.white"          = p.HAZE;
+      "terminal.ansi.bright_black"   = p.HORIZON;
+      "terminal.ansi.bright_red"     = p.FLARE;
+      "terminal.ansi.bright_green"   = p.STAR;
+      "terminal.ansi.bright_yellow"  = p.SPOT;
+      "terminal.ansi.bright_blue"    = p.MOON;
+      "terminal.ansi.bright_magenta" = p.SUN;
+      "terminal.ansi.bright_cyan"    = p.METEOR;
+      "terminal.ansi.bright_white"   = p.LIGHT;
 
       syntax = {
-        comment            = { color = p.BAR;  font_style = "italic"; };
-        "comment.doc"      = { color = p.REST; font_style = "italic"; };
-        string             = { color = p.PIANO; };
-        "string.escape"    = { color = p.SOTTO; };
-        "string.regex"     = { color = p.FIFTH; };
-        number             = { color = p.SOTTO; };
-        boolean            = { color = p.FORTE; };
-        keyword            = { color = p.SEVENTH; };
-        "keyword.operator" = { color = p.REST; };
-        operator           = { color = p.REST; };
-        function           = { color = p.SOTTO; };
-        "function.builtin" = { color = p.FORTE; };
-        "function.method"  = { color = p.SOTTO; };
-        type               = { color = p.FIFTH; };
-        "type.builtin"     = { color = p.FORTE; };
-        variable           = { color = p.SCORE; };
-        "variable.builtin"    = { color = p.FORTE; };
-        "variable.parameter"  = { color = p.ROOT; };
-        "variable.member"     = { color = p.FIFTH; };
-        constant              = { color = p.PIANO; };
-        "constant.builtin"    = { color = p.FORTE; };
-        property              = { color = p.FIFTH; };
-        attribute             = { color = p.ROOT; };
-        tag                   = { color = p.FORTE; };
-        "tag.attribute"       = { color = p.ROOT; };
-        punctuation             = { color = p.REST; };
-        "punctuation.bracket"   = { color = p.REST; };
-        "punctuation.delimiter" = { color = p.REST; };
-        "punctuation.special"   = { color = p.FIFTH;   };
-        namespace    = { color = p.SEVENTH; };
-        constructor  = { color = p.SOTTO; };
-        label        = { color = p.ROOT; };
-        link_uri     = { color = p.FIFTH; font_style = "underline"; };
-        link_text    = { color = p.ROOT; font_style = "italic"; };
-        title        = { color = p.ROOT; font_weight = 700; };
+        comment            = { color = p.HORIZON;  font_style = "italic"; };
+        "comment.doc"      = { color = p.HAZE; font_style = "italic"; };
+        string             = { color = p.SPOT; };
+        "string.escape"    = { color = p.METEOR; };
+        "string.regex"     = { color = p.MOON; };
+        number             = { color = p.METEOR; };
+        boolean            = { color = p.FLARE; };
+        keyword            = { color = p.STAR; };
+        "keyword.operator" = { color = p.HAZE; };
+        operator           = { color = p.HAZE; };
+        function           = { color = p.METEOR; };
+        "function.builtin" = { color = p.FLARE; };
+        "function.method"  = { color = p.METEOR; };
+        type               = { color = p.MOON; };
+        "type.builtin"     = { color = p.FLARE; };
+        variable           = { color = p.LIGHT; };
+        "variable.builtin"    = { color = p.FLARE; };
+        "variable.parameter"  = { color = p.SUN; };
+        "variable.member"     = { color = p.MOON; };
+        constant              = { color = p.SPOT; };
+        "constant.builtin"    = { color = p.FLARE; };
+        property              = { color = p.MOON; };
+        attribute             = { color = p.SUN; };
+        tag                   = { color = p.FLARE; };
+        "tag.attribute"       = { color = p.SUN; };
+        punctuation             = { color = p.HAZE; };
+        "punctuation.bracket"   = { color = p.HAZE; };
+        "punctuation.delimiter" = { color = p.HAZE; };
+        "punctuation.special"   = { color = p.MOON;   };
+        namespace    = { color = p.STAR; };
+        constructor  = { color = p.METEOR; };
+        label        = { color = p.SUN; };
+        link_uri     = { color = p.MOON; font_style = "underline"; };
+        link_text    = { color = p.SUN; font_style = "italic"; };
+        title        = { color = p.SUN; font_weight = 700; };
         emphasis          = { font_style = "italic"; };
         "emphasis.strong" = { font_weight = 700; };
       };
 
       players = [
-        { cursor = p.ROOT; background = a20 p.ROOT; selection = a20 p.ROOT; }
-        { cursor = p.SOTTO; background = a20 p.SOTTO; selection = a20 p.SOTTO; }
-        { cursor = p.SEVENTH; background = a20 p.SEVENTH; selection = a20 p.SEVENTH; }
-        { cursor = p.PIANO; background = a20 p.PIANO; selection = a20 p.PIANO; }
-        { cursor = p.FIFTH; background = a20 p.FIFTH; selection = a20 p.FIFTH; }
-        { cursor = p.FORTE; background = a20 p.FORTE; selection = a20 p.FORTE; }
+        { cursor = p.SUN; background = a20 p.SUN; selection = a20 p.SUN; }
+        { cursor = p.METEOR; background = a20 p.METEOR; selection = a20 p.METEOR; }
+        { cursor = p.STAR; background = a20 p.STAR; selection = a20 p.STAR; }
+        { cursor = p.SPOT; background = a20 p.SPOT; selection = a20 p.SPOT; }
+        { cursor = p.MOON; background = a20 p.MOON; selection = a20 p.MOON; }
+        { cursor = p.FLARE; background = a20 p.FLARE; selection = a20 p.FLARE; }
       ];
 
-      accents = [ p.ROOT p.FIFTH p.SOTTO p.SEVENTH p.PIANO p.FORTE ];
+      accents = [ p.SUN p.MOON p.METEOR p.STAR p.SPOT p.FLARE ];
     };
   }];
 }

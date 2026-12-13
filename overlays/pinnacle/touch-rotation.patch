@@ -1,0 +1,96 @@
+diff --git a/src/input.rs b/src/input.rs
+index df35a5cd..2887d6b8 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -36,7 +36,7 @@ use smithay::{
+         },
+         touch,
+     },
+-    utils::{Logical, Point, Rectangle, SERIAL_COUNTER},
++    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Transform},
+     wayland::{
+         compositor::{self, RegionAttributes, SurfaceAttributes},
+         keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitorSeat,
+@@ -1280,7 +1280,7 @@ impl State {
+     fn map_region_for_device<D: Device + 'static>(
+         &self,
+         device: &D,
+-    ) -> Option<Rectangle<f64, Logical>> {
++    ) -> Option<(Rectangle<f64, Logical>, Transform)> {
+         // Instead of doing the smart thing like Niri and introducing a custom InputBackend trait
+         // to abstract this we're gonna be lazy and downcast everything
+         if let Some(udev_device) =
+@@ -1310,22 +1310,34 @@ impl State {
+     {
+         let device = event.device();
+ 
+-        let map_region = self.map_region_for_device(&device).or_else(|| {
++        let (map_region, transform) = self.map_region_for_device(&device).or_else(|| {
+             let next_output = self
+                 .pinnacle
+                 .outputs
+                 .iter()
+                 .find(|op| op.with_state(|state| state.enabled_global_id.is_some()))?;
++            // The winit output is flipped for rendering, but its events already
++            // arrive in window coordinates.
++            let transform = if <dyn Any>::is::<WinitVirtualDevice>(&device) {
++                Transform::Normal
++            } else {
++                next_output.current_transform()
++            };
+             self.pinnacle
+                 .space
+                 .output_geometry(next_output)
+-                .map(|geo| geo.to_f64())
++                .map(|geo| (geo.to_f64(), transform))
+         })?;
+ 
+-        let x = event.x_transformed(map_region.size.w as i32) + map_region.loc.x;
+-        let y = event.y_transformed(map_region.size.h as i32) + map_region.loc.y;
++        // The device reports panel coordinates, which don't turn with the output.
++        // Mapping from niri's `compute_absolute_location` (GPL-3.0-or-later).
++        let panel = transform.invert().transform_size(map_region.size);
++        let pos = Point::<f64, Logical>::from((
++            event.x_transformed(panel.w as i32),
++            event.y_transformed(panel.h as i32),
++        ));
+ 
+-        Some(Point::from((x, y)))
++        Some(transform.transform_point_in(pos, &panel) + map_region.loc)
+     }
+ }
+ 
+diff --git a/src/input/libinput.rs b/src/input/libinput.rs
+index ede3f376..ebcb8a72 100644
+--- a/src/input/libinput.rs
++++ b/src/input/libinput.rs
+@@ -3,7 +3,7 @@ use smithay::{
+     desktop::Space,
+     output::{Output, WeakOutput},
+     reexports::input::Device,
+-    utils::{Logical, Rectangle},
++    utils::{Logical, Rectangle, Transform},
+ };
+ 
+ use crate::window::WindowElement;
+@@ -41,13 +41,14 @@ impl LibinputState {
+         &self,
+         device: &Device,
+         space: &Space<WindowElement>,
+-    ) -> Option<Rectangle<f64, Logical>> {
++    ) -> Option<(Rectangle<f64, Logical>, Transform)> {
+         match self.devices.get(device)?.map_target.as_ref()? {
+-            MapTarget::Output(output) => output
+-                .upgrade()
+-                .and_then(|output| space.output_geometry(&output))
+-                .map(|geo| geo.to_f64()),
+-            MapTarget::Region(rect) => Some(*rect),
++            MapTarget::Output(output) => {
++                let output = output.upgrade()?;
++                let geo = space.output_geometry(&output)?;
++                Some((geo.to_f64(), output.current_transform()))
++            }
++            MapTarget::Region(rect) => Some((*rect, Transform::Normal)),
+         }
+     }
+ }

@@ -1,7 +1,7 @@
 # The floor every host imports: the user option, locale, and the ssh and
 # kernel hardening baseline. Workstation-only config stays in roles/base.nix,
 # the headless pair's in roles/headless.nix.
-{ inputs, lib, ports, ... }:
+{ inputs, config, pkgs, lib, ports, ... }:
 {
   imports = [
     inputs.sops-nix.nixosModules.sops
@@ -9,7 +9,13 @@
     ./ssh-known-hosts.nix
     ./goodnight-activate.nix
     ../modules/nixfetch.nix
+    ../modules/hrzn-release.nix
   ];
+
+  options.myConfig.host = lib.mkOption {
+    type        = lib.types.str;
+    description = "Short name of this machine: its flake attr and inventory key. Set in flake.nix.";
+  };
 
   options.myConfig.user = lib.mkOption {
     type        = lib.types.str;
@@ -24,6 +30,11 @@
     time.timeZone = "America/New_York";
     i18n.defaultLocale = "en_US.UTF-8";
     hardware.enableRedistributableFirmware = true;
+    environment.systemPackages = [ pkgs.lm_sensors ];  # health-check CPU & Thermals
+
+    networking.networkmanager.enable = true;
+    goodnight.jobs = lib.mkIf config.services.fstrim.enable { fstrim.every = "week"; };
+
     # No host has a modem; NetworkManager pulls ModemManager in by default.
     networking.modemmanager.enable = false;
 
@@ -48,9 +59,18 @@
       allowedTCPPorts = [ ports.ssh ];
     };
 
+    # Swap to compressed RAM early, one page at a time: there is no seek to save on.
+    zramSwap = {
+      enable = true;
+      algorithm = lib.mkDefault "zstd";
+    };
+
     # Also sets kexec_load_disabled and adds `nohibernate` (no swap-backed resume is configured).
     security.protectKernelImage = true;
+    # rp_filter is left loose on purpose: tailscale and wireguard route asymmetrically.
     boot.kernel.sysctl = {
+      "vm.swappiness" = lib.mkDefault 100;
+      "vm.page-cluster" = lib.mkDefault 0;
       "kernel.kptr_restrict" = 2;
       "kernel.dmesg_restrict" = 1;
       "kernel.unprivileged_bpf_disabled" = 1;

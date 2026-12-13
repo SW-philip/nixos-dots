@@ -14,7 +14,7 @@ assert_eq() {
 }
 
 cat > "$T/palette.sh" <<'EOF'
-FIFTH=OKCOL; FERMATA=WARNCOL; FORTE=BADCOL; REST=DIMCOL; ROOT=ROOTCOL
+MOON=OKCOL; AURORA=WARNCOL; FLARE=BADCOL; HAZE=DIMCOL; SUN=ROOTCOL
 EOF
 cat > "$T/snark.json" <<'EOF'
 {"fleet":{"ok":["snark-ok"],"behind":["snark-behind"],"down":["snark-down"],"stale":["snark-stale"],"diverged":["snark-diverged"]}}

@@ -2,7 +2,7 @@
 let
   user = config.myConfig.user;
   home = "/home/${user}";
-  self = if config.networking.hostName == inventory.desktop.nick then "desktop" else "surface";
+  self = config.myConfig.host;
 
   ids = {
     desktop = "DC4OU4E-7SEHYZG-3PBCEXA-ATTVWHM-RWANARJ-CF6UZDM-IGYOADZ-U6M6RQJ";
@@ -28,7 +28,8 @@ let
       .~lock.*#
     '');
 in
-{
+# Device ids exist for these two only; any other host would sync as one of them.
+lib.mkIf (ids ? ${self}) {
   # syncthing copies these in only at start (syncthing-copy-keys), so a new key needs a restart.
   sops.secrets.syncthing_key  = { sopsFile = ../secrets/shared.yaml; key = "syncthing_${self}_key";  owner = user; restartUnits = [ "syncthing.service" ]; };
   sops.secrets.syncthing_cert = { sopsFile = ../secrets/shared.yaml; key = "syncthing_${self}_cert"; owner = user; restartUnits = [ "syncthing.service" ]; };

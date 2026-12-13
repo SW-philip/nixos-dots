@@ -1,7 +1,7 @@
 { ... }:
 {
   imports = [ ../../roles/impermanence.nix ];
-  rootRollback.device = "/dev/mapper/luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+  rootRollback.device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
 
   environment.persistence."/persist".directories = [
     "/var/lib/jellyfin-whisper"

@@ -1,32 +1,32 @@
 {
   # ── Ground ────────────────────────────────────────────────────
-  HALL  = "#f7f7f4";
-  STAGE = "#e1e3d5";
-  WING  = "#c6ceb2";
-  MUTE  = "#d7d7c8";
-  DIM   = "#d8daca";
+  NIGHT = "#f7f7f4";
+  DUSK  = "#e1e3d5";
+  FADE  = "#c6ceb2";
+  GLOAM = "#d7d7c8";
+  MURK  = "#d8daca";
 
   # ── Ink ───────────────────────────────────────────────────────
-  SCORE = "#191818";
-  LYRIC = "#403c3b";
-  REST  = "#766e67";
+  LIGHT = "#191818";
+  DAWN  = "#403c3b";
+  HAZE  = "#766e67";
 
   # ── Accent ────────────────────────────────────────────────────
-  ROOT    = "#7900b4";
-  FIFTH   = "#830006";
-  SEVENTH = "#345e29";
-  SOTTO   = "#12443d";
+  SUN    = "#7900b4";
+  MOON   = "#830006";
+  STAR   = "#345e29";
+  METEOR = "#12443d";
 
   # ── Signal ────────────────────────────────────────────────────
-  FORTE   = "#7900b4";
-  FERMATA = "#97009b";
-  PIANO   = "#830006";
-  TACET   = "#345e29";
+  FLARE   = "#7900b4";
+  AURORA  = "#97009b";
+  SPOT    = "#830006";
+  ECLIPSE = "#345e29";
 
   # ── Edge ──────────────────────────────────────────────────────
-  BAR    = "#a9a396";
-  LEDGER = "#68009b";
-  SHADOW = "#b29d6d";
+  HORIZON = "#a9a396";
+  CORONA  = "#68009b";
+  UMBRA   = "#b29d6d";
 
   # ── Shell ─────────────────────────────────────────────────────
   PIT         = "#ecece5";
@@ -34,32 +34,32 @@
   PIT_OVERLAY = "#c6ceb2";
 
   # ── Charge ────────────────────────────────────────────────────
-  CHG_FF      = "#345e29";
-  CHG_MF      = "#3f1932";
-  CHG_MP      = "#12443d";
-  CHG_PP      = "#830006";
-  CHG_MORENDO = "#7900b4";
+  CHG_FULL     = "#345e29";
+  CHG_GIBBOUS  = "#3f1932";
+  CHG_HALF     = "#12443d";
+  CHG_CRESCENT = "#830006";
+  CHG_NEW      = "#7900b4";
 
   # ── Meta ──────────────────────────────────────────────────────
-  TEMPO   = "12px";
-  PAIR    = "free-palestine";
+  ARC  = "12px";
+  PAIR = "free-palestine";
   isLight = true;
-  MEASURE = "0 1px 2px rgba(0,0,0,0.80)";
-  STAFF   = "178,157,109";
-  STAFF_A_OUTER     = "0.50";
-  STAFF_A_DROP      = "0.55";
-  STAFF_A_HOVER     = "0.65";
-  STAFF_A_INSET_TOP = "0.08";
-  STAFF_A_INSET_BOT = "0.30";
-  STAFF_A_BORDER    = "0.07";
+  HALO              = "0 1px 2px rgba(0,0,0,0.80)";
+  UMBRA_RGB         = "178,157,109";
+  UMBRA_A_OUTER     = "0.50";
+  UMBRA_A_DROP      = "0.55";
+  UMBRA_A_HOVER     = "0.65";
+  UMBRA_A_INSET_TOP = "0.08";
+  UMBRA_A_INSET_BOT = "0.30";
+  UMBRA_A_BORDER    = "0.07";
 
   # ── Derived ───────────────────────────────────────────────────
-  ROOT_RGB  = "121,0,180";
-  FORTE_RGB = "121,0,180";
-  GRAD_STAGE_HI = "#eaece1";
-  GRAD_STAGE_LO = "#d8daca";
-  GRAD_WING_HI  = "#d0d7bd";
-  GRAD_WING_LO  = "#bcc5a7";
-  GRAD_HALL_HI  = "#ffffff";
-  GRAD_HALL_LO  = "#eeeee9";
+  SUN_RGB       = "121,0,180";
+  FLARE_RGB     = "121,0,180";
+  GRAD_DUSK_HI  = "#eaece1";
+  GRAD_DUSK_LO  = "#d8daca";
+  GRAD_FADE_HI  = "#d0d7bd";
+  GRAD_FADE_LO  = "#bcc5a7";
+  GRAD_NIGHT_HI = "#ffffff";
+  GRAD_NIGHT_LO = "#eeeee9";
 }

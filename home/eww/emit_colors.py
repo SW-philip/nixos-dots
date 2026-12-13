@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """Emit home/eww/colors.scss for one theme.
 
-A fixed REST/FIFTH bar pair goes invisible on the palettes where
+A fixed HAZE/MOON bar pair goes invisible on the palettes where
 harmonize_accents_by_rank collapses the accents (moss-violet, onyx-mauve,
 slate-lavender, ...). Pick both bar ends per theme by CIE76 ΔE instead:
 the normal bar must stand off the .section card fill it actually renders
-on ($module-bg/STAGE), the alert bar must stand off that fill AND the
+on ($module-bg/DUSK), the alert bar must stand off that fill AND the
 normal bar.
 
 $crit doubles as the ≥85 °C readout *text* on the .section card fill
-($module-bg), sitting beside .readout ($fg = SCORE) and .readout.warn
-($warn = PIANO). The bar-fill pick alone never checks it against
-SCORE/PIANO, so $crit gets its own pick — restricted to hot_pool members
+($module-bg), sitting beside .readout ($fg = LIGHT) and .readout.warn
+($warn = SPOT). The bar-fill pick alone never checks it against
+LIGHT/SPOT, so $crit gets its own pick — restricted to hot_pool members
 already visible as a bar — that maximises distance from both
 neighbouring readout colours.
 
-$bg is WING passed straight through, unprocessed — the shell/container
-tone (.panel, .ledger-bar). $module-bg is STAGE passed
+$bg is FADE passed straight through, unprocessed — the shell/container
+tone (.panel, .ledger-bar). $module-bg is DUSK passed
 straight through — the recessed chip/card tone (.chip, .section). This
 mirrors waybar's own .module fill (home/waybar/style.nix): container in
-WING, chip cut into it in STAGE, tolerating STAGE/WING closeness via
+FADE, chip cut into it in DUSK, tolerating DUSK/FADE closeness via
 hairline/hover rather than picking for guaranteed distinctness.
 """
 import sys
@@ -37,8 +37,8 @@ def pick(bg, rest, norm_pool, hot_pool, score_ink, piano):
     score = min(delta_e_cie76(hot, bg), delta_e_cie76(hot, norm))
 
     # $crit as readout text: pick among hot_pool members that already clear the
-    # bar objective, then maximise distance from BOTH normal ($fg/SCORE) and
-    # warn ($warn/PIANO) readout text. Fall back to the bar fill on a palette so
+    # bar objective, then maximise distance from BOTH normal ($fg/LIGHT) and
+    # warn ($warn/SPOT) readout text. Fall back to the bar fill on a palette so
     # monochrome that nothing clears.
     bar_visible = [
         t for t in hot_pool
@@ -70,8 +70,8 @@ def main(argv):
     checks = [
         ("bar-hot vs bg/bar-norm", de),
         ("bar-norm vs bg", delta_e_cie76(bar_norm, stage)),
-        ("crit vs fg/SCORE", delta_e_cie76(crit, score_ink)),
-        ("crit vs warn/PIANO", delta_e_cie76(crit, piano)),
+        ("crit vs fg/LIGHT", delta_e_cie76(crit, score_ink)),
+        ("crit vs warn/SPOT", delta_e_cie76(crit, piano)),
     ]
     warn = ""
     for label, d in checks:

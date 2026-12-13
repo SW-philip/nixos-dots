@@ -5,7 +5,7 @@
   myln = {
     # Vulkan llama-cpp is binary-cached; the old CUDA build recompiled on every bump.
     enable = true;
-    user = "prepko";
+    user = config.myConfig.user;
     vulkanSupport = true;
     gpuLayers   = 999;
 

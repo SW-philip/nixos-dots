@@ -38,9 +38,19 @@ let
       done < <($NIRI msg --json event-stream)
     '';
   };
+  glow = pkgs.writeShellScript "reader-warmth-glow" ''
+    exec ${pkgs.gammastep}/bin/gammastep -m wayland -O 3400 -b 0.9
+  '';
 in
 {
   home.packages = [ readerWarmth ];
+
+  # Pinnacle: config/warmth.lua starts and stops this on KOReader focus. Held
+  # by the unit, not a handle, so a config reload cannot orphan gammastep.
+  systemd.user.services.reader-warmth-glow = {
+    Unit.Description = "Warm the screen (started by Pinnacle while KOReader is focused)";
+    Service.ExecStart = "${glow}";
+  };
 
   systemd.user.services.reader-warmth = {
     Unit = config.lib.niri.unit { wayland = false; } {

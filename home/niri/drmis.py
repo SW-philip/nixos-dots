@@ -5,7 +5,8 @@ THEME_MAP_PATH = "@THEME_MAP_PATH@"
 THEMES_ROOT    = Path(os.environ.get("DRMIS_THEMES_ROOT", str(Path.home() / "nixos" / "themes")))
 STATE_FILE     = Path.home() / ".local" / "state" / "theme"
 APPLIED_FILE   = Path.home() / ".local" / "state" / "theme.applied"
-FIREFOX_INI    = Path.home() / ".mozilla" / "firefox" / "profiles.ini"
+FIREFOX_ROOT   = Path.home() / ".mozilla" / "firefox"
+FLOORP_ROOT    = Path.home() / ".config" / "floorp"
 EMBER_MUG_MAC  = "00:00:00:00:00:01"
 
 def family_flags():
@@ -35,8 +36,8 @@ def parse_palette(sh_path):
     return colors
 
 def ember_mug_led_argv(mug_bin, hall_hex):
-    """Build argv to sync the mug's LED to a theme's ROOT hex color, or None
-    if the sync should be skipped (no mug installed, no ROOT color on this
+    """Build argv to sync the mug's LED to a theme's SUN hex color, or None
+    if the sync should be skipped (no mug installed, no SUN color on this
     theme, or a malformed hex)."""
     if not mug_bin or not hall_hex:
         return None
@@ -48,7 +49,7 @@ def mug_sync_argv(slug, theme_map, which=shutil.which):
     cfgs = theme_map.get("themes", {}).get(slug)
     if not cfgs:
         return None
-    root = parse_palette(theme_file(cfgs, "waybarSh")).get("ROOT")
+    root = parse_palette(theme_file(cfgs, "waybarSh")).get("SUN")
     return ember_mug_led_argv(which("ember-mug"), root)
 
 def get_all_themes():
@@ -164,19 +165,22 @@ def publish_greeter_palette(content, path="/run/greeter/palette.sh"):
     except OSError:
         pass
 
-def firefox_profiles():
-    found = False
+def ini_profiles(root):
+    """Profile dirs listed in a Gecko browser's profiles.ini (relative paths)."""
     try:
-        with open(FIREFOX_INI) as f:
-            for line in f:
-                line = line.rstrip("\r\n")
-                if line.startswith("Path="):
-                    found = True
-                    yield Path.home() / ".mozilla" / "firefox" / line[5:]
+        with open(root / "profiles.ini") as f:
+            return [root / line.rstrip("\r\n")[5:] for line in f if line.startswith("Path=")]
     except OSError:
-        pass
-    if not found:
-        yield Path.home() / ".mozilla" / "firefox" / "default"
+        return []
+
+def gecko_profiles():
+    """(profile dir, userChrome theme key) for every Gecko profile drmis themes:
+    Firefox (falling back to its home-manager "default" dir) and Floorp, which
+    has its own floating-card chrome."""
+    for d in ini_profiles(FIREFOX_ROOT) or [FIREFOX_ROOT / "default"]:
+        yield d, "firefoxCss"
+    for d in ini_profiles(FLOORP_ROOT):
+        yield d, "floorpCss"
 
 def resolve_wallpaper(slug, live_dir, fallback):
     p = Path(live_dir) / f"wallpaper-{slug}.png"
@@ -196,11 +200,15 @@ def cache_wallpaper(src, state_dir):
     return str(dest)
 
 def cache_extras(live, slug, state_dir):
-    """Same NFS-avoidance as cache_wallpaper, for the overview pit (wallpaper-pit) and the
-    per-workspace blob layouts (wallpaper-card): a missing source drops its stale copy."""
+    """Same NFS-avoidance as cache_wallpaper, for the overview pit (wallpaper-pit), the
+    per-workspace blob layouts (wallpaper-card) and the split pair: a missing source drops
+    its stale copy."""
     pairs = [(Path(live) / f"wallpaper-pit.{ext}", state_dir / f"wallpaper-pit.{ext}") for ext in ("png", "json")]
     pairs += [(Path(live) / f"wallpaper-{slug}-pos{n}.png", state_dir / f"wallpaper-cache-pos{n}.png")
               for n in range(1, 5)]
+    # one picture split across a pair of outputs (Pinnacle's wallpaper.lua)
+    pairs += [(Path(live) / f"wallpaper-{slug}-{side}.png", state_dir / f"wallpaper-cache-{side}.png")
+              for side in ("left", "right")]
     for src, dest in pairs:
         tmp = dest.with_suffix(".tmp")
         try:
@@ -210,8 +218,51 @@ def cache_extras(live, slug, state_dir):
             tmp.unlink(missing_ok=True)
             dest.unlink(missing_ok=True)
 
+def wallpaper_luma(path, memo):
+    """Mean luminance 0..1, memoised by path, size and mtime (a full decode is ~0.3 s)."""
+    st = path.stat()
+    key = f"{path}:{st.st_size}:{int(st.st_mtime)}"
+    if key not in memo:
+        from PIL import Image, ImageStat
+        img = Image.open(path).convert("L")
+        img.thumbnail((64, 64))
+        memo[key] = ImageStat.Stat(img).mean[0] / 255
+    return memo[key]
+
+def cache_set(live, slug, state_dir):
+    """The theme's sun series (-sunNN, scripts/make-splotch-bg.py), or failing that its
+    blob pictures (the plain one and its -posN layouts; no logos, no split pair), local,
+    for Pinnacle's sun-driven wallpaper (home/pinnacle/config/wallpaper.lua): index.lua
+    lists them darkest first."""
+    dest = state_dir / "wallpaper-set"
+    memo_file = state_dir / "wallpaper-luma.json"
+    try:
+        memo = json.loads(memo_file.read_text())
+    except (OSError, ValueError):
+        memo = {}
+    pics = sorted(Path(live).glob(f"wallpaper-{slug}*.png"))
+    srcs = [p for p in pics if re.fullmatch(rf"wallpaper-{re.escape(slug)}-sun\d+\.png", p.name)] or \
+        [p for p in pics if re.fullmatch(rf"wallpaper-{re.escape(slug)}(-pos\d+)?\.png", p.name)]
+    tmp = state_dir / "wallpaper-set.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir()
+    rows = []
+    for src in srcs:
+        try:
+            luma = wallpaper_luma(src, memo)
+            shutil.copyfile(src, tmp / src.name)
+        except OSError:
+            continue
+        rows.append((luma, src.name))
+    rows.sort()
+    body = "".join(f'    {{ file = "{name}", luma = {luma:.4f} }},\n' for luma, name in rows)
+    (tmp / "index.lua").write_text("return {\n" + body + "}\n")
+    shutil.rmtree(dest, ignore_errors=True)
+    os.replace(tmp, dest)
+    memo_file.write_text(json.dumps(memo))
+
 def render_lock_bg(src, hall_hex, dest):
-    """Wallpaper with a blurred HALL glow behind the clock band: hyprlock's own
+    """Wallpaper with a blurred NIGHT glow behind the clock band: hyprlock's own
     label/image shadows don't draw, so the greeter's text-shadow is baked in."""
     from PIL import Image, ImageDraw, ImageFilter
     img = Image.open(src).convert("RGB")
@@ -241,18 +292,22 @@ def do_let(slug, theme_map):
     live = Path(cfgs["wallpaperLiveDir"])
     wallpaper = cache_wallpaper(resolve_wallpaper(slug, live, cfgs["wallpaperFallback"]), state_dir)
     cache_extras(live, slug, state_dir)
+    try:
+        cache_set(live, slug, state_dir)
+    except Exception as e:  # noqa: BLE001 — Pinnacle falls back to the single wallpaper
+        print(f"drmis: wallpaper set: {e}", file=sys.stderr)
     (state_dir / "wallpaper").write_text(wallpaper)
     deploy_symlink(wallpaper, state_dir / "wallpaper-img")
-    hall = parse_palette(theme_file(cfgs, "waybarSh")).get("HALL")
+    hall = parse_palette(theme_file(cfgs, "waybarSh")).get("NIGHT")
     try:
         if hall:
             render_lock_bg(wallpaper, hall, state_dir / "lock-bg.png")
     except Exception as e:  # noqa: BLE001 — lock falls back to the plain wallpaper
         print(f"drmis: lock-bg skipped ({e})", file=sys.stderr)
-    for profile_dir in firefox_profiles():
+    for profile_dir, chrome_key in gecko_profiles():
         chrome = profile_dir / "chrome"
         chrome.mkdir(parents=True, exist_ok=True)
-        deploy_file(cfgs["firefoxCss"],    chrome / "userChrome.css")
+        deploy_file(cfgs[chrome_key],       chrome / "userChrome.css")
         deploy_file(cfgs["userContentCss"], chrome / "userContent.css")
     zed_settings_path = home / ".config/zed/settings.json"
     try:
@@ -328,8 +383,14 @@ def apply_set(slug, theme_map):
     subprocess.run(["pkill", "-USR1", "zsh"],                      stderr=subprocess.DEVNULL)
     # -x: a bare "waybar" also matches (and kills) the waybar-cache-* helpers
     subprocess.run(["pkill", "-SIGUSR1", "-x", r"\.?waybar(-wrapped)?"], stderr=subprocess.DEVNULL)
-    subprocess.run(["swaync-client", "-R"],                        stderr=subprocess.DEVNULL)
-    subprocess.run(["swaync-client", "-rs"],                       stderr=subprocess.DEVNULL)
+    # Not running (Pinnacle skips it), swaync-client D-Bus-activates a unit whose
+    # condition fails and blocks forever, so theme.applied would never be written.
+    if subprocess.run(["systemctl", "--user", "is-active", "-q", "swaync"]).returncode == 0:
+        try:
+            subprocess.run(["swaync-client", "-R"],  stderr=subprocess.DEVNULL, timeout=5)
+            subprocess.run(["swaync-client", "-rs"], stderr=subprocess.DEVNULL, timeout=5)
+        except subprocess.TimeoutExpired:
+            print("drmis: swaync-client timed out", file=sys.stderr)
     subprocess.run(["systemctl", "--user", "try-restart", "squeekboard.service"], stderr=subprocess.DEVNULL)
     subprocess.run(["eww", "reload"],                              stderr=subprocess.DEVNULL)
     time.sleep(0.3)
@@ -360,7 +421,7 @@ def do_mode(arg, theme_map):
 def do_step(direction, theme_map):
     cur = current_theme()
     here = mode_of(theme_map.get("themes", {}).get(cur, {}))
-    slugs = mode_slugs(ordered_slugs(), theme_map, here)
+    slugs = mode_slugs(ordered_slugs() or sorted(theme_map.get("themes", {})), theme_map, here)
     nxt = step_slug(cur, slugs, direction)
     if nxt is None:
         print("drmis: no themes found", file=sys.stderr); sys.exit(1)
@@ -383,17 +444,33 @@ def do_toggle(theme_map):
 
 
 
+# MOON and STAR come last so a Look page from before them still reads the first six
+SWATCH = ("PIT", "FADE", "SUN", "METEOR", "FLARE", "LIGHT", "MOON", "STAR")
+
 def do_list(args=None):
     args   = args or []
-    themes = get_all_themes()
+    # no ~/nixos (restricted accounts): the theme map is the list
+    themes = [(slug, family) for slug, family, *_ in get_all_themes()] or [
+        (slug, "Light" if cfgs.get("isLight") else "Dark")
+        for slug, cfgs in sorted(load_theme_map().get("themes", {}).items())]
     cur    = current_theme()
     if "--json" in args:
         print(json.dumps([
             {"slug": slug, "family": family, "current": slug == cur}
-            for slug, family, _, _, _ in themes
+            for slug, family in themes
         ]))
         return
-    for slug, family, _, _, _ in themes:
+    if "--swatch" in args:
+        # Pinnacle's Look page: slug, family, then SWATCH colours ("-" when missing)
+        tmap = load_theme_map().get("themes", {})
+        for slug, family in themes:
+            try:
+                pal = parse_palette(theme_file(tmap[slug], "waybarSh"))
+            except (KeyError, TypeError):
+                pal = {}
+            print(slug, family, *(pal.get(k, "-") for k in SWATCH), "●" if slug == cur else "")
+        return
+    for slug, family in themes:
         marker = " ●" if slug == cur else ""
         print(f"  {slug:<24} {family}{marker}")
 

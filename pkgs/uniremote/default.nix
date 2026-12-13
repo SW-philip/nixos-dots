@@ -58,6 +58,7 @@ python3Packages.buildPythonApplication {
     "uniremote.tablet"
     "uniremote.header"
     "uniremote.app"
+    "uniremote.pinnacle_window"
   ];
 
   meta = with lib; {

@@ -254,7 +254,7 @@ rm -rf "$HOME/.local/share/nixfetch"
 
 # colour paths need a tty
 cat > "$T/pal.sh" <<'PAL'
-ROOT="#000000"; FIFTH="#600000"; FERMATA="#010203"; FORTE="#040506"; REST="#070809"
+SUN="#000000"; MOON="#600000"; AURORA="#010203"; FLARE="#040506"; HAZE="#070809"
 PAL
 pty() {   # fleet file, cache dir, args...
   local fl=$1 ca=$2; shift 2
@@ -270,7 +270,7 @@ if grep -m1 'SWphil' <<<"$OUTPUT" | grep -qF $'\033'; then echo "PASS: header co
 OUTPUT=$(NO_COLOR=1 NIXFETCH_ROOT="$R" NIXFETCH_CACHE="$C" NIXFETCH_FLEET_FILE="$T/fleet2.json" NIXFETCH_PALETTE="$T/pal.sh" NIXFETCH_NOW=$NOW \
   NIXFETCH_SELF=SWphil NIXFETCH_HOSTS="desktop pi" NIXFETCH_DELAY=0 script -qc "$SCRIPT" /dev/null | tr -d '\r')
 assert_lacks "NO_COLOR prints plain art" $'\033'
-# oldest-input age colour: 10d ok (FIFTH), 200d warn (FERMATA), 400d bad (FORTE)
+# oldest-input age colour: 10d ok (MOON), 200d warn (AURORA), 400d bad (FLARE)
 for case in "10:38;2;96;0;0m" "200:38;2;1;2;3m" "400:38;2;4;5;6m"; do
   d=${case%%:*}; esc=${case#*:}
   mkdir -p "$T/age$d"

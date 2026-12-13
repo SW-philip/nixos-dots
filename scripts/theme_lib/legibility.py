@@ -1,35 +1,35 @@
 """Text legibility floors, checked against every surface text actually sits on.
 
-Works on both a derive_full_palette dict and a musical dict: each check uses
+Works on both a derive_full_palette dict and a to_sky palette dict: each check uses
 whichever of its keys the palette carries.
 """
 from itertools import combinations
 
 from theme_lib.colormath import contrast_ratio, delta_e_cie76
 
-# WING is waybar's bar fill and .module and swaync/nemo/firefox/tmux chrome; MUTE
-# backs firefox/zed rows; DIM (GRAD_STAGE_LO before to_musical) is swaync's and
+# FADE is waybar's bar fill and .module and swaync/nemo/firefox/tmux chrome; GLOAM
+# backs firefox/zed rows; MURK (GRAD_DUSK_LO before to_sky) is swaync's and
 # lix-logout's trough. The GRAD_* stops are never behind text.
-TEXT_SURFACES = ("HALL", "STAGE", "WING", "MUTE", "DIM", "GRAD_STAGE_LO",
+TEXT_SURFACES = ("NIGHT", "DUSK", "FADE", "GLOAM", "MURK", "GRAD_DUSK_LO",
                  "PIT", "PIT_SURFACE", "PIT_OVERLAY")
 
-MIN_SCORE_CONTRAST = 7.0
+MIN_LIGHT_CONTRAST = 7.0
 MIN_TEXT_CONTRAST = 4.5
-MIN_REST_CONTRAST = 3.0
+MIN_HAZE_CONTRAST = 3.0
 MIN_ACCENT_DELTA_E = 25.0
 
-DERIVED_ACCENTS = ("TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT", "SUPERTONIC", "SUBMEDIANT")
-MUSICAL_ACCENTS = ("ROOT", "FIFTH", "SEVENTH", "SOTTO")
-# FORTE/PIANO are TONIC/SUBMEDIANT under another name, but in a musical dict
+DERIVED_ACCENTS = ("MARS", "VENUS", "NEPTUNE", "URANUS", "JUPITER", "SATURN")
+SKY_ACCENTS = ("SUN", "MOON", "STAR", "METEOR")
+# FLARE/SPOT are MARS/SATURN under another name, but in a to_sky palette dict
 # they may not be among the four ranked accents.
-_MUSICAL_DISTINCT = MUSICAL_ACCENTS + ("FORTE", "PIANO")
-SIGNALS = ("FORTE", "FERMATA", "PIANO", "TACET", "LEDGER")
+_SKY_DISTINCT = SKY_ACCENTS + ("FLARE", "SPOT")
+SIGNALS = ("FLARE", "AURORA", "SPOT", "ECLIPSE", "CORONA")
 
 TEXT_FLOORS = {
-    "SCORE": MIN_SCORE_CONTRAST,
-    "LYRIC": MIN_TEXT_CONTRAST,
-    "REST": MIN_REST_CONTRAST,
-    **{k: MIN_TEXT_CONTRAST for k in DERIVED_ACCENTS + MUSICAL_ACCENTS + SIGNALS},
+    "LIGHT": MIN_LIGHT_CONTRAST,
+    "DAWN": MIN_TEXT_CONTRAST,
+    "HAZE": MIN_HAZE_CONTRAST,
+    **{k: MIN_TEXT_CONTRAST for k in DERIVED_ACCENTS + SKY_ACCENTS + SIGNALS},
 }
 
 
@@ -57,7 +57,7 @@ def contrast_problems(p: dict) -> list[str]:
 def distinctness_problems(p: dict) -> list[str]:
     """Every accent pair closer than the ΔE distinctness bar."""
     problems = []
-    keys = [k for k in DERIVED_ACCENTS if k in p] or [k for k in _MUSICAL_DISTINCT if k in p]
+    keys = [k for k in DERIVED_ACCENTS if k in p] or [k for k in _SKY_DISTINCT if k in p]
     seen = {}
     for k in keys:
         seen.setdefault(p[k].lower(), k)

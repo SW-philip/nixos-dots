@@ -8,7 +8,7 @@
   ############################################################
   # Initrd / Kernel modules
   ############################################################
-  boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "usbhid" "sd_mod" ];
+  boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "nvme" "usbhid" "sd_mod" ];
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-intel" "tpm_tis" "tpm_crb" ];
   # Pinned (see nixpkgs-kernel in flake.nix). nvidia comes from the same set,
@@ -29,8 +29,8 @@
   ############################################################
   # LUKS
   ############################################################
-  boot.initrd.luks.devices."luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd" = {
-    device = "/dev/disk/by-uuid/d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+  boot.initrd.luks.devices."luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0" = {
+    device = "/dev/disk/by-uuid/5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     allowDiscards = true;
     crypttabExtraOpts = [ "tpm2-device=auto" "tpm2-pcrs=7" ];
   };
@@ -54,33 +54,33 @@
   # Filesystems
   ############################################################
   fileSystems."/" = {
-    device = "/dev/mapper/luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+    device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     fsType = "btrfs";
     options = [ "subvol=@" "compress=zstd:1" "noatime" ];
   };
 
   fileSystems."/home" = {
-    device = "/dev/mapper/luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+    device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     fsType = "btrfs";
     options = [ "subvol=@home" "compress=zstd:1" "noatime" ];
   };
 
   fileSystems."/nix" = {
-    device = "/dev/mapper/luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+    device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     fsType = "btrfs";
     options = [ "subvol=@nix" "compress=zstd" "noatime" ];
     neededForBoot = true;
   };
 
   fileSystems."/persist" = {
-    device = "/dev/mapper/luks-d8543351-206f-4b3e-884f-9d0ea8c2eebd";
+    device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     fsType = "btrfs";
     options = [ "subvol=@persist" "compress=zstd" "noatime" ];
     neededForBoot = true;
   };
 
   fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/2FA5-FDF9";
+    device = "/dev/disk/by-uuid/D03D-FC27";
     fsType = "vfat";
     options = [ "fmask=0077" "dmask=0077" ];
   };

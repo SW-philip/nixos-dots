@@ -30,7 +30,7 @@ let
       if [ "$capacity" -le "$CRITICAL_PCT" ]; then
         if [ ! -f "$critical_flag" ]; then
           notify-send -a battery -u critical "Battery" "$capacity% remaining — plug in soon" 2>/dev/null || true
-          pw-play ${../assets/sounds/alert.wav} >/dev/null 2>&1 || true
+          [ -e "''${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] || pw-play ${../assets/sounds/alert.wav} >/dev/null 2>&1 || true
           touch "$critical_flag" "$low_flag"
         fi
       elif [ "$capacity" -le "$LOW_PCT" ]; then
@@ -39,7 +39,7 @@ let
         fi
         if [ ! -f "$low_flag" ]; then
           notify-send -a battery -u normal "Battery" "$capacity% remaining" 2>/dev/null || true
-          pw-play ${../assets/sounds/low-battery.wav} >/dev/null 2>&1 || true
+          [ -e "''${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] || pw-play ${../assets/sounds/low-battery.wav} >/dev/null 2>&1 || true
           touch "$low_flag"
         fi
       elif [ "$capacity" -ge $((LOW_PCT + HYSTERESIS)) ]; then
@@ -50,7 +50,7 @@ let
 in
 {
   systemd.user.services.battery-low-notify = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Notify when laptop battery is low";
     };
     Service = {

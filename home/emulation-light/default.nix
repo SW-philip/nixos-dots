@@ -1,18 +1,20 @@
 { pkgs, ... }:
 {
   # Light emulator + Pegasus setup for the Intel-iGPU hosts, which can't run
-  # the heavy standalone emulators (dolphin-emu/pcsx2/rpcs3/cemu/xemu/azahar/
-  # eden) — only ppsspp + libretro cores. Imported verbatim by
+  # the heavy standalone emulators (dolphin-emu/pcsx2/cemu/xemu/azahar/
+  # eden) — only ppsspp, vita3k + libretro cores. Imported verbatim by
   # home/pegasus-surface (prepko) and home/kid, the same "hand-cloned
   # copies silently drift" trap that home/emulation solves for the desktop /
   # retro-kiosk pair. pegasus-frontend itself is a system package on surface
   # (hosts/surface/config.nix), so it is not listed here.
   home.packages = with pkgs; [
     ppsspp
+    vita3k
     libretro.nestopia
     libretro.bsnes
     libretro.genesis-plus-gx
     libretro.mgba
+    libretro.melonds
     libretro.beetle-psx
     libretro.mupen64plus
     libretro.yabause
@@ -62,10 +64,12 @@
     /srv/roms/snes
     /srv/roms/genesis
     /srv/roms/gba
+    /srv/roms/nds
     /srv/roms/psx
     /srv/roms/n64
     /srv/roms/saturn
     /srv/roms/psp
+    /srv/roms/vita
     /srv/roms/dreamcast
   '';
 

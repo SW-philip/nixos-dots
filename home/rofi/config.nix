@@ -17,7 +17,7 @@
   }
 
   * {
-      font: "Josefin Sans 15, JetBrainsMono Nerd Font 13";
+      font: "Josefin Sans, JetBrainsMono Nerd Font 15";
       background-color: transparent;
       text-color: @fg;
   }
@@ -41,6 +41,11 @@
   inputbar {
       spacing: 8px;
       children: [ prompt, entry ];
+  }
+
+  /* rofi's built-in theme sets these per widget, which beats the * rule */
+  inputbar, prompt, entry, textbox {
+      text-color: @fg;
   }
 
   entry {

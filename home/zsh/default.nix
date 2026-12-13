@@ -106,22 +106,21 @@ in
         if [ -f "$PALETTE_FILE" ]; then
           source "$PALETTE_FILE"
 
-          export BASE SURFACE OVERLAY MUTED SUBTLE TEXT LOVE GOLD ROSE PINE FOAM IRIS \
-                 HIGHLIGHT_LOW HIGHLIGHT_MED HIGHLIGHT_HIGH
+          export NIGHT MURK FADE HAZE LIGHT FLARE SUN STAR METEOR
 
           export FZF_DEFAULT_OPTS="
             --height=50% --layout=reverse --border=rounded
             --info=inline --cycle
             --bind=ctrl-u:preview-page-up,ctrl-d:preview-page-down
             --bind=ctrl-/:toggle-preview
-            --color=bg:''${BASE},bg+:''${HIGHLIGHT_LOW},fg:''${TEXT},fg+:''${TEXT}
-            --color=hl:''${LOVE},hl+:''${LOVE},info:''${FOAM},prompt:''${IRIS}
-            --color=pointer:''${LOVE},marker:''${GOLD},spinner:''${FOAM},header:''${MUTED}
-            --color=border:''${HIGHLIGHT_MED},gutter:''${BASE}
+            --color=bg:''${NIGHT},bg+:''${MURK},fg:''${LIGHT},fg+:''${LIGHT}
+            --color=hl:''${FLARE},hl+:''${FLARE},info:''${METEOR},prompt:''${STAR}
+            --color=pointer:''${FLARE},marker:''${SUN},spinner:''${METEOR},header:''${HAZE}
+            --color=border:''${FADE},gutter:''${NIGHT}
           "
 
           if [[ -v ZSH_HIGHLIGHT_STYLES ]]; then
-            ZSH_HIGHLIGHT_STYLES[comment]="fg=''${MUTED:-#6e6a86}"
+            ZSH_HIGHLIGHT_STYLES[comment]="fg=''${HAZE}"
           fi
         fi
       }
@@ -134,10 +133,13 @@ in
         zle && zle reset-prompt
       }
 
-      [[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh
+      # ~/.p10k.zsh (made by `p10k configure`) wins; a fresh home gets the
+      # committed copy instead of the wizard.
+      if [[ -f ~/.p10k.zsh ]]; then source ~/.p10k.zsh; else source ${./p10k.zsh}; fi
       [ -f "$HOME/.config/sqlch/env" ] && source "$HOME/.config/sqlch/env"
 
       source ${nixYourShellInit}
+      source ${./demo.zsh}
 
       zstyle ':completion:*' menu select
       zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'

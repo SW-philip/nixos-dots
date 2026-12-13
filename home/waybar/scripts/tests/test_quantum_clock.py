@@ -22,7 +22,7 @@ class HexTime(unittest.TestCase):
         self.assertEqual(qc.lerp_rgb("000000", "ffffff", 500), "7f7f7f")
 
     def test_day_color(self):
-        p = {"SCORE": "#ffffff"}
+        p = {"LIGHT": "#ffffff"}
         self.assertEqual(qc.day_color(0, p), "#" + qc.lerp_rgb("0d1b2a", "ffffff", 300))
         self.assertEqual(qc.day_color(86400 * 4 // 16, p), "#" + qc.lerp_rgb("ea580c", "ffffff", 300))
         self.assertEqual(qc.day_color(86399, p)[0], "#")

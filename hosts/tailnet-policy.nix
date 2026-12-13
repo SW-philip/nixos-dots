@@ -16,7 +16,8 @@ let
   phone = "100.124.252.124"; # iphone-13-pro
 in
 {
-  hosts = builtins.mapAttrs (_: h: h.ip) inventory
+  # A new host has no address until it joins (ip null in inventory.json).
+  hosts = builtins.mapAttrs (_: h: h.ip) (removeAttrs inventory (builtins.filter (n: inventory.${n}.ip == null) (builtins.attrNames inventory)))
     // (if phone == null then { } else { iphone = phone; });
 
   grants = [

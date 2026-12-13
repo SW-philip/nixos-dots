@@ -63,7 +63,7 @@ let
 in
 {
   systemd.user.services.bluetooth-idle-notify = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Notify (never power off) when Bluetooth sits idle";
     };
     Service = {

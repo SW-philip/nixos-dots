@@ -5,10 +5,10 @@ vibrancy + accent distinctness) and pick_best land here in Part 2.
 """
 
 # The seeds plus their harmonic accents — the smallest set that shows a
-# palette's character without dragging in derived depth/ink keys (STAGE,
-# WING, MUTE, SCORE, LYRIC, REST, BAR) that don't vary meaningfully between
+# palette's character without dragging in derived depth/ink keys (DUSK,
+# FADE, GLOAM, LIGHT, DAWN, HAZE, HORIZON) that don't vary meaningfully between
 # candidate sources.
-_COMPARE_KEYS = ("HALL", "TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT", "SUPERTONIC", "SUBMEDIANT")
+_COMPARE_KEYS = ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS", "JUPITER", "SATURN")
 
 _KEY_COL = 13
 _COL_WIDTH = 14

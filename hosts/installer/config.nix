@@ -10,26 +10,57 @@ let
     install -m755 ${../../scripts/surface-rebuild-enclosure.sh} $out/bin/surface-rebuild-enclosure
     install -m755 ${../../scripts/enroll-secureboot-tpm2.sh} $out/bin/enroll-secureboot-tpm2
   '';
+
+  hrznInstall = pkgs.writeShellApplication {
+    name = "hrzn-install";
+    runtimeInputs = with pkgs; [
+      gum jq gawk gnused git age sops sbctl cryptsetup btrfs-progs gptfdisk
+      dosfstools e2fsprogs parted util-linux systemd
+    ];
+    runtimeEnv.HRZN_BASE_REV = self.rev or self.dirtyRev or "unknown";
+    text = builtins.readFile ../../scripts/hrzn-install.sh;
+  };
+
+  # Every locked flake input, nested ones too, so evaluating the new host needs no network.
+  flakeSources = let
+    walk = depth: ins: lib.concatMap (i:
+      [ i.outPath ] ++ lib.optionals (depth > 0 && i ? inputs) (walk (depth - 1) i.inputs)
+    ) (lib.attrValues ins);
+  in lib.unique (walk 4 self.inputs);
+
+  # Passed in by scripts/hrzn-iso.sh (--impure); passphrase-encrypted, the same file
+  # key-escrow parks on the pi. Without it hrzn-install refuses, rescue still works.
+  editorKey = builtins.getEnv "HRZN_EDITOR_KEY";
+  full = config.hrzn.iso.full;
 in
 {
+  # false: the universal stick. Rescue tools only, nothing of the fleet's on it.
+  options.hrzn.iso.full = lib.mkOption { type = lib.types.bool; default = true; };
+
   imports = [
     "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
+    ../../modules/hrzn-release.nix
   ];
 
-  networking.hostName = "nixos-rescue";
+  config = lib.mkMerge [ {
+
+  networking.hostName = if full then "hrzn-rescue" else "hrzn-live";
   boot.zfs.forceImportRoot = false;
 
-  image.fileName = lib.mkForce "nixos-rescue-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}.iso";
+  # iso-image.nix names the file from baseName; fileName alone only changes what it reports.
+  image.baseName = lib.mkForce "${config.networking.hostName}-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}";
 
   # Disk + boot surgery toolkit, plus the flake's own recovery scripts.
   environment.systemPackages = with pkgs; [
-    recoveryScripts
     cryptsetup btrfs-progs sbctl
     parted gptfdisk dosfstools e2fsprogs ntfs3g
     nvd git tmux vim ripgrep fd bat fastfetch
     pciutils usbutils lshw smartmontools nvme-cli
     rsync curl wget
   ];
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  # A serial shell too, for driving it from a VM; tty0 last keeps the screen primary.
+  boot.kernelParams = [ "console=ttyS0,115200n8" "console=tty0" ];
 
   # Reliable rescue shell over fancy: system-wide zsh with the niceties, no
   # home-manager (keeps the ISO lean and the build from dragging in the HM
@@ -41,6 +72,23 @@ in
   };
   users.users.root.shell = pkgs.zsh;
   users.users.nixos.shell = pkgs.zsh;
+  # An empty ~/.zshrc, or zsh greets every login with its new-user wizard.
+  systemd.tmpfiles.rules = [ "f /root/.zshrc" "f /home/nixos/.zshrc 0644 nixos users" ];
+
+  # Bigger ISO is fine; this is a rescue stick, not a download.
+  isoImage.squashfsCompression = "zstd -Xcompression-level 6";
+  }
+
+  (lib.mkIf full {
+  environment.systemPackages = [ recoveryScripts hrznInstall ];
+
+  # The template host's whole closure: an install copies from the stick instead of
+  # building, and works with no network at all.
+  isoImage.storeContents = map (h: self.nixosConfigurations.${h}.config.system.build.toplevel)
+    [ "hrzn-template" "hrzn-template-bios" ] ++ flakeSources;
+  environment.etc."hrzn/editor.age" = lib.mkIf (editorKey != "") {
+    source = builtins.path { path = editorKey; name = "editor.age"; };
+  };
 
   # The flake itself, frozen at the git-tracked snapshot this ISO was built
   # from, for offline `nixos-install --flake /etc/nixos-flake#<host>`.
@@ -49,13 +97,22 @@ in
   # Login banner: point future-2am-Phil at the tools.
   services.getty.helpLine = lib.mkAfter ''
 
-    nixos-rescue — flake at /etc/nixos-flake
+    hrzn-rescue — flake at /etc/nixos-flake
+      sudo hrzn-install        erase a disk and install a new fleet workstation
       desktop-enter            chroot into the desktop install (LUKS+btrfs)
       surface-fix-bootloader   re-sign / fix lanzaboote on surface
       enroll-secureboot-tpm2   re-enroll secure boot + TPM2
       offline rebuild:  nixos-install --flake /etc/nixos-flake#desktop
   '';
+  })
 
-  # Bigger ISO is fine; this is a rescue stick, not a download.
-  isoImage.squashfsCompression = "zstd -Xcompression-level 6";
+  (lib.mkIf (!full) {
+  services.getty.helpLine = lib.mkAfter ''
+
+    hrzn-live — a rescue shell for any machine
+      disks: lsblk, parted, gdisk, cryptsetup, btrfs, ntfs-3g, smartctl
+      network: nmtui (wifi), curl, rsync
+  '';
+  })
+  ];
 }

@@ -31,7 +31,7 @@
 (deflisten tablet_state :initial "{}" `bash SCRIPTS/feed.sh 5 6 'TABLET_STATE'`)
 (deflisten controls :initial `{"grids":{},"vol":0,"muted":false,"bright":0,"focus":"","matches":[],"summary":{"connectivity":{"on":0,"total":0,"tags":"","hit":false},"system":{"on":0,"total":0,"tags":"","hit":false},"appearance":{"on":0,"total":0,"tags":"","hit":false}},"acts":{"connectivity":[],"system":[],"appearance":[]}}`
   `NOTIF_CONTROLS feed`)
-(defpoll clock_text :interval "10s" `date +'%-I:%M %p'`)
+(defpoll clock_text :interval "10s" `[ "$(cat ~/.cache/quantum_clock/24h 2>/dev/null)" = 1 ] && date +%H:%M || date +'%-I:%M %p'`)
 
 ;; One coloured letter per pill. `spark` (scripts/sparkle-picks.sh) supplies a
 ;; regex (k skipped letters + the pick) and a colour per slot `i`. eww's replace()
@@ -427,6 +427,7 @@
           (box :orientation "horizontal" :space-evenly false
             (label :class "nc-app" :halign "start" :visible {!(fan == "true" && (n.origin ?: "") != "")} :text {(n.origin ?: "") != "" ? n.origin : n.app})
             (box :hexpand true)
+            (label :class "nc-when" :text {n.when ?: ""})
             (button :class "nc-x" :timeout "2s" :onclick "NOTIF_HISTORY dismiss ${n.id}" "󰅖"))
           (label :class "nc-sum" :halign "start" :xalign 0 :wrap true :text {n.summary})
           (label :class "nc-body" :halign "start" :xalign 0 :wrap true :limit-width 120
@@ -444,6 +445,7 @@
             (label :class "nc-app" :halign "start" :text {g.label})
             (label :class "nc-badge" :text "×${g.count}")
             (box :hexpand true)
+            (label :class "nc-when" :text {g.when ?: ""})
             (button :class "nc-x" :timeout "2s" :onclick "NOTIF_HISTORY dismiss ${g.ids}" "󰅖"))
           (revealer :transition "slidedown" :duration "200ms"
                     :reveal {nc_open_group != g.key && g.urgency != 'critical'}

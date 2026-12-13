@@ -1,4 +1,5 @@
 import importlib.util
+import math
 import shutil
 import sys
 import tempfile
@@ -18,8 +19,8 @@ def _make_theme_dir(tmp, slug, mute="#112233", dim="#445566"):
     theme_dir = Path(tmp) / slug
     theme_dir.mkdir()
     (theme_dir / f"palette-{slug}.sh").write_text(
-        f'export MUTE="{mute}"\n'
-        f'export DIM="{dim}"\n'
+        f'export GLOAM="{mute}"\n'
+        f'export MURK="{dim}"\n'
     )
     return theme_dir
 
@@ -29,16 +30,16 @@ class TestLoadColors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             theme_dir = _make_theme_dir(tmp, "test-theme")
             colors = splotch.load_colors(theme_dir)
-        self.assertEqual(colors["MUTE"], "#112233")
-        self.assertEqual(colors["DIM"], "#445566")
+        self.assertEqual(colors["GLOAM"], "#112233")
+        self.assertEqual(colors["MURK"], "#445566")
 
     def test_falls_back_when_no_palette_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             theme_dir = Path(tmp) / "empty-theme"
             theme_dir.mkdir()
             colors = splotch.load_colors(theme_dir)
-        self.assertIn("MUTE", colors)
-        self.assertIn("DIM", colors)
+        self.assertIn("GLOAM", colors)
+        self.assertIn("MURK", colors)
 
 
 class TestIsHued(unittest.TestCase):
@@ -47,15 +48,15 @@ class TestIsHued(unittest.TestCase):
             self.assertFalse(splotch.is_hued(c), c)
 
     def test_rejects_low_saturation_near_neutral(self):
-        # onyx-mauve's ROOT: real color, but only ~10% saturation
+        # onyx-mauve's SUN: real color, but only ~10% saturation
         self.assertFalse(splotch.is_hued("#8a7070"))
 
     def test_accepts_saturated_midtone(self):
-        # wu-tang's ROOT: clearly gold
+        # wu-tang's SUN: clearly gold
         self.assertTrue(splotch.is_hued("#f0c02d"))
 
     def test_rejects_low_contrast_against_flat_bg(self):
-        # navy-teal's HALL: 33.3% saturation clears HUED_MIN_SAT, but at
+        # navy-teal's NIGHT: 33.3% saturation clears HUED_MIN_SAT, but at
         # 17.1% lightness it's only contrast 1.01 against FLAT_BG (#242424,
         # itself 14% lightness) — reads as black against the background
         # even though it isn't literally #000000.
@@ -63,59 +64,50 @@ class TestIsHued(unittest.TestCase):
 
 
 class TestPickBlobColors(unittest.TestCase):
-    def test_logo_blob_is_hued_when_logo_has_a_hued_color(self):
+    def test_hued_mutually_distinct_colors(self):
         colors = dict(splotch.DEFAULT_COLORS)
-        colors["ROOT"] = "#f0c02d"
-        colors["FORTE"] = "#f0c02d"
-        picks = splotch.pick_blob_colors(colors)
-        self.assertEqual(len(picks), 2)
-        self.assertEqual(picks[0], "#f0c02d")
-        self.assertTrue(splotch.is_hued(picks[0]))
+        colors.update(SUN="#f0c02d", MOON="#4a8cf8", STAR="#f27598", METEOR="#65d7c9")
+        picks = splotch.pick_blob_colors(colors, n=4)
+        self.assertEqual(len(picks), 4)
+        for i, a in enumerate(picks):
+            self.assertTrue(splotch.is_hued(a), a)
+            for b in picks[i + 1:]:
+                self.assertGreaterEqual(splotch._delta_e(a, b), splotch.MIN_DELTA_E)
 
-    def test_palette_blob_excludes_the_chosen_logo_color(self):
+    def test_starts_from_sun(self):
         colors = dict(splotch.DEFAULT_COLORS)
-        colors["ROOT"] = "#f0c02d"
-        colors["FORTE"] = "#f0c02d"
-        picks = splotch.pick_blob_colors(colors)
-        self.assertNotEqual(picks[0], picks[1])
+        colors.update(SUN="#f0c02d", MOON="#4a8cf8")
+        self.assertEqual(splotch.pick_blob_colors(colors)[0], "#f0c02d")
 
-    def test_palette_blob_is_perceptually_distinct_from_logo_not_just_hex_unequal(self):
+    def test_prefers_the_furthest_accent_over_a_near_shade(self):
+        # midnight-rose: a light cyan METEOR next to a blue SUN loses to the pink FLARE
         colors = dict(splotch.DEFAULT_COLORS)
-        colors["ROOT"] = "#f0c02d"
-        colors["FORTE"] = "#f0c02d"
-        colors["LEDGER"] = "#f2c230"  # hex-different but near-identical to ROOT
-        picks = splotch.pick_blob_colors(colors)
-        self.assertNotEqual(picks, ["#f0c02d", "#f2c230"])
-        self.assertGreaterEqual(splotch._delta_e(picks[0], picks[1]), splotch.MIN_DELTA_E)
+        colors.update(SUN="#67a5c2", METEOR="#b3e7f0", FLARE="#f27598")
+        self.assertEqual(splotch.pick_blob_colors(colors, n=2), ["#67a5c2", "#f27598"])
 
-    def test_both_blobs_hued_even_for_all_neutral_default_colors(self):
-        # DEFAULT_COLORS has zero vars above the hue threshold — every
-        # pick must go through synthesize_hued, and both results must
-        # still clear is_hued.
+    def test_ground_tones_only_once_accents_run_out(self):
+        # emerald-amber's FADE is hued but murky: any accent goes first
         colors = dict(splotch.DEFAULT_COLORS)
+        colors.update(SUN="#f7ca62", MOON="#fd94ff", FADE="#245433")
+        self.assertEqual(splotch.pick_blob_colors(colors, n=2), ["#f7ca62", "#fd94ff"])
+
+    def test_near_twin_shades_are_not_both_picked(self):
+        colors = dict(splotch.DEFAULT_COLORS)
+        colors.update(SUN="#f0c02d", CORONA="#f2c230")  # hex-different, near-identical
         picks = splotch.pick_blob_colors(colors)
-        self.assertEqual(picks, ["#bb3f3f", "#d47d7d"])
+        self.assertNotIn("#f2c230", picks)
+
+    def test_all_hued_even_for_all_neutral_default_colors(self):
+        # nothing in DEFAULT_COLORS clears is_hued: every pick is synthesized
+        picks = splotch.pick_blob_colors(dict(splotch.DEFAULT_COLORS))
+        self.assertEqual(len(picks), splotch.BLOBS)
         for c in picks:
             self.assertTrue(splotch.is_hued(c), c)
+        self.assertEqual(len(set(picks)), len(picks))
 
-    def test_synthesis_is_deterministic(self):
+    def test_deterministic(self):
         colors = dict(splotch.DEFAULT_COLORS)
-        first = splotch.pick_blob_colors(colors)
-        second = splotch.pick_blob_colors(colors)
-        self.assertEqual(first, second)
-
-    def test_widens_to_full_palette_when_logo_vars_all_neutral(self):
-        # All LOGO_VARS are pure grays (saturation == 0); synthesize_hued
-        # should widen search to the full palette and pick the highest
-        # saturation color available (which is in BLOB_CANDIDATE_VARS).
-        colors = dict(splotch.DEFAULT_COLORS)
-        # Set all LOGO_VARS to different gray levels (zero saturation)
-        for v in splotch.LOGO_VARS:
-            colors[v] = "#444444"
-        picks = splotch.pick_blob_colors(colors)
-        self.assertEqual(len(picks), 2)
-        for c in picks:
-            self.assertTrue(splotch.is_hued(c), c)
+        self.assertEqual(splotch.pick_blob_colors(colors), splotch.pick_blob_colors(colors))
 
 
 class TestPlanBlobs(unittest.TestCase):
@@ -126,29 +118,45 @@ class TestPlanBlobs(unittest.TestCase):
             second = splotch.plan_blobs(theme_dir)
         self.assertEqual(first, second)
 
-    def test_two_distinct_hued_colors(self):
+    def test_distinct_hued_colors(self):
         with tempfile.TemporaryDirectory() as tmp:
             theme_dir = _make_theme_dir(tmp, "colorcheck")
             _, blobs = splotch.plan_blobs(theme_dir)
         colors_used = {b[0] for b in blobs}
-        self.assertEqual(len(colors_used), 2)
+        self.assertEqual(len(colors_used), splotch.BLOBS)
         for c in colors_used:
             self.assertTrue(splotch.is_hued(c), c)
 
-    def test_blobs_are_diametrically_opposed_through_center(self):
+    def test_blobs_sit_on_either_side_of_the_centre(self):
         cx, cy = splotch.CENTER
         for slug in ("alpha", "beta", "gamma", "delta", "epsilon"):
             with tempfile.TemporaryDirectory() as tmp:
-                theme_dir = _make_theme_dir(tmp, slug)
-                _, blobs = splotch.plan_blobs(theme_dir)
-            self.assertEqual(len(blobs), 2)
-            (_, ax, ay, _, _), (_, bx, by, _, _) = blobs
-            va = (ax - cx, ay - cy)
-            vb = (bx - cx, by - cy)
-            # opposite sides: dot product of the two centre-vectors <= 0
-            self.assertLessEqual(va[0] * vb[0] + va[1] * vb[1], 1e-6, slug)
-            # colinear with centre: cross product ~ 0
-            self.assertAlmostEqual(va[0] * vb[1] - va[1] * vb[0], 0.0, places=3, msg=slug)
+                _, ((_, x1, y1, _, _), (_, x2, y2, _, _)) = splotch.plan_blobs(_make_theme_dir(tmp, slug))
+            # on one axis through the centre: the cross product of their offsets is zero
+            self.assertAlmostEqual((x1 - cx) * (y2 - cy) - (y1 - cy) * (x2 - cx), 0, places=3)
+            self.assertLessEqual((x1 - cx) * (x2 - cx) + (y1 - cy) * (y2 - cy), 1e-6, slug)
+
+    def test_pinned_pair_wins_over_the_palette(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            theme_dir = _make_theme_dir(tmp, "pinned")
+            _, unpinned = splotch.plan_blobs(theme_dir)
+            (theme_dir / "wallpaper-blobs").write_text("#63e7f9 #4a8cf8\n")
+            _, pinned = splotch.plan_blobs(theme_dir)
+        self.assertEqual([b[0] for b in pinned], ["#63e7f9", "#4a8cf8"])
+        # same layout either way: only the colours change
+        self.assertEqual([b[1:] for b in pinned], [b[1:] for b in unpinned])
+
+    def test_turn_rotates_the_layout_about_the_centre(self):
+        cx, cy = splotch.CENTER
+        with tempfile.TemporaryDirectory() as tmp:
+            theme_dir = _make_theme_dir(tmp, "turncheck")
+            _, a = splotch.plan_blobs(theme_dir, "sun")
+            _, b = splotch.plan_blobs(theme_dir, "sun", turn=0.3)
+        for (ca, xa, ya, ra, _), (cb, xb, yb, rb, _) in zip(a, b):
+            self.assertEqual((ca, ra), (cb, rb))
+            self.assertAlmostEqual(math.hypot(xa - cx, ya - cy), math.hypot(xb - cx, yb - cy), places=6)
+            turned = (math.atan2(yb - cy, xb - cx) - math.atan2(ya - cy, xa - cx)) % (2 * math.pi)
+            self.assertAlmostEqual(turned, 0.3, places=6)
 
     def test_blob_centers_within_distance_bound(self):
         cx, cy = splotch.CENTER
@@ -210,6 +218,26 @@ class TestBuild(unittest.TestCase):
             theme_dir = _make_theme_dir(tmp, "noturb")
             svg = splotch.build(theme_dir)
         self.assertNotIn("feTurbulence", svg)
+
+
+class TestSunSeries(unittest.TestCase):
+    def test_brightens_from_night_to_noon(self):
+        for light in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                theme_dir = _make_theme_dir(tmp, "suncheck")
+                if light:
+                    (theme_dir / "palette-suncheck.nix").write_text("{\n  isLight = true;\n}\n")
+                looks = [splotch.sun_look(theme_dir, n) for n in range(1, splotch.SUN_STEPS + 1)]
+            fields = [splotch._luminance(f) for f, _, _ in looks]
+            self.assertEqual(fields, sorted(fields))
+            self.assertLess(fields[0], fields[-1])
+            self.assertEqual(looks[-1][0], splotch.FLAT_BG_LIGHT if light else splotch.FLAT_BG)
+
+    def test_noon_step_is_full_strength(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            svg = splotch.build(_make_theme_dir(tmp, "noon"), sun_step=splotch.SUN_STEPS)
+        self.assertIn(f'fill="{splotch.FLAT_BG}"', svg)
+        self.assertIn('fill-opacity="1.000"', svg)
 
 
 class TestIterThemeDirs(unittest.TestCase):

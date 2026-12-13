@@ -37,7 +37,7 @@ let
 
     # ── thresholds ────────────────────────────────────────────────────────────
     TEMP_IDLE=50   # °C — below this AND ram idle → firmware effect
-    TEMP_HOT=82    # °C — full FORTE red
+    TEMP_HOT=82    # °C — full FLARE red
     RAM_IDLE=35    # % — below this AND temp idle → firmware effect
 
     ACTIVE=0
@@ -46,25 +46,25 @@ let
     # ── idle: set firmware effect once, then bail ─────────────────────────────
     if (( ACTIVE == 0 )); then
       # keyed on the colour so a theme switch re-applies the effect
-      [[ "$(cat "$STATE" 2>/dev/null)" == "hardware:$FIFTH$SEVENTH" ]] && exit 0
+      [[ "$(cat "$STATE" 2>/dev/null)" == "hardware:$MOON$STAR" ]] && exit 0
       for d in 0 1 2 3; do
-        ${openrgb} --device $d --mode "Color Pulse" --color "$(hex "$FIFTH"),$(hex "$SEVENTH")"
+        ${openrgb} --device $d --mode "Color Pulse" --color "$(hex "$MOON"),$(hex "$STAR")"
       done
-      echo "hardware:$FIFTH$SEVENTH" > "$STATE"
+      echo "hardware:$MOON$STAR" > "$STATE"
       exit 0
     fi
 
     # ── active: heat map per stick ────────────────────────────────────────────
-    # temp → hue: FIFTH (cool) → PIANO (warm) → FORTE (hot), two-segment gradient
+    # temp → hue: MOON (cool) → SPOT (warm) → FLARE (hot), two-segment gradient
     T=$(clamp $(( (CPU_TEMP - TEMP_IDLE) * 100 / (TEMP_HOT - TEMP_IDLE) )) 0 100)
     if (( T <= 50 )); then
-      HEAT=$(interp "$FIFTH" "$PIANO" $(( T * 2 )))
+      HEAT=$(interp "$MOON" "$SPOT" $(( T * 2 )))
     else
-      HEAT=$(interp "$PIANO" "$FORTE" $(( (T - 50) * 2 )))
+      HEAT=$(interp "$SPOT" "$FLARE" $(( (T - 50) * 2 )))
     fi
 
-    # very faint SEVENTH tint for unfilled quartile sticks
-    DIM=$(interp "#000000" "$SEVENTH" 12)
+    # very faint STAR tint for unfilled quartile sticks
+    DIM=$(interp "#000000" "$STAR" 12)
 
     # sticks 0-3 fill left-to-right with RAM usage (each stick = one 25% quartile)
     for d in 0 1 2 3; do
@@ -88,7 +88,7 @@ in
   home.packages = [ rgb-reactive ];
 
   systemd.user.services.rgb-reactive = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
       Description = "Hardware-reactive RAM RGB";
     };
     Service = {

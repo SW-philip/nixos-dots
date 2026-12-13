@@ -42,7 +42,14 @@ let
 
   panelStepBin = pkgs.writeShellScriptBin "eww-panel-step" ''
     export PATH="${lib.makeBinPath [ pkgs.eww pkgs.coreutils pkgs.jq pkgs.niri ]}:$PATH"
-    export EWW_PANEL_DEFAULT_SCREEN="${connector}"
+    ${if isDesktop then ''
+      # the right monitor's connector follows its cable (lib/monitors.nix)
+      EWW_PANEL_DEFAULT_SCREEN=$(${(import ../../lib/monitors.nix { inherit pkgs; }).port}/bin/monitor-port right) \
+        || EWW_PANEL_DEFAULT_SCREEN="${connector}"
+      export EWW_PANEL_DEFAULT_SCREEN
+    '' else ''
+      export EWW_PANEL_DEFAULT_SCREEN="${connector}"
+    ''}
     export EWW_PANEL_EDGE_BIN="${panelEdgeBin}/bin/eww-panel-edge"
     exec ${pkgs.bash}/bin/bash ${./scripts/panel-step.sh} "$@"
   '';
@@ -222,6 +229,8 @@ in
       Description = "Touchscreen edge swipes for the tablet shell";
       PartOf = [ "squeekboard.service" ];
       After = [ "squeekboard.service" ];
+      # Every action is a niri one; Pinnacle has its own edge swipes.
+      ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
     };
     Service = {
       Type = "simple";

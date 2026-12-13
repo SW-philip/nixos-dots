@@ -4,10 +4,11 @@ let
 
   bar = config.waybar.secondaryBar;
 
-  python = pkgs.python3.withPackages (ps: with ps; [ requests ]);
+  # pillow + fontconfig: the Pinnacle rail's sunny glow PNGs (weather.py, glow_png)
+  python = pkgs.python3.withPackages (ps: with ps; [ requests pillow ]);
 
   weatherScript = pkgs.writeShellScriptBin "waybar-weather" ''
-    export PATH="${lib.makeBinPath [ python (import ../rofi/menu.nix { inherit pkgs; }) pkgs.coreutils ]}:$PATH"
+    export PATH="${lib.makeBinPath [ python (import ../rofi/menu.nix { inherit pkgs; }) pkgs.coreutils pkgs.fontconfig pkgs.systemd ]}:$PATH"
     if [ -f /run/secrets/openweathermap_api_key ]; then
       export OPENWEATHERMAP_API_KEY="$(cat /run/secrets/openweathermap_api_key)"
     elif [ -f "$HOME/.config/waybar/.weather_api_key" ]; then
@@ -48,7 +49,7 @@ in
         else { on-click-middle = "env BUTTON=3 ${weatherScript}/bin/waybar-weather"; });
 
     systemd.user.services.radar-cache = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
         Description = "Pre-cache weather radar frames";
         After = [ "network-online.target" ];
       };

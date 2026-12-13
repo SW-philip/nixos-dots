@@ -2,12 +2,25 @@
 let
   bar = config.waybar.primaryBar;
 
+  port = config.waybar.sqlch.bridgePort;
   # Single files, not the whole scripts dir: interpolating ./scripts would make
   # every unrelated script edit change this module's config and restart waybar.
-  sqlchBin = ./scripts/waybar-sqlch;
+  sqlchBin = if port == null then ./scripts/waybar-sqlch
+    else pkgs.writeShellScript "waybar-sqlch" ''
+      SQLCH_BRIDGE_PORT=${toString port} exec ${pkgs.python3}/bin/python3 ${./scripts/waybar-sqlch} "$@"
+    '';
 in {
   options.waybar.sqlch = {
     enable = lib.mkEnableOption "sqlch radio status and controls";
+    bridgePort = lib.mkOption {
+      type = lib.types.nullOr lib.types.port;
+      default = null;
+      description = ''
+        Loopback port of sqlch-http-bridge. Set, the module shows and drives a
+        peer's playback while this host is idle; null keeps it to this host
+        (accounts that shouldn't see the fleet).
+      '';
+    };
   };
 
   config = lib.mkIf config.waybar.sqlch.enable {

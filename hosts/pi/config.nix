@@ -1,4 +1,4 @@
-{ inputs, config, pkgs, lib, modulesPath, ... }:
+{ inputs, config, pkgs, lib, modulesPath, sandbox, ... }:
 let
   gitBackup = false;
 in
@@ -31,20 +31,15 @@ in
     min-free = 256 * 1024 * 1024;
     max-free = 1024 * 1024 * 1024;
   };
-  nix.gc.options = "--delete-older-than 7d";
+  programs.nh.clean.extraArgs = "--keep 3 --keep-since 7d";
   nix.daemonCPUSchedPolicy = "idle";
   nix.daemonIOSchedClass = "idle";
   boot.tmp.cleanOnBoot = true;
   boot.loader.generic-extlinux-compatible.configurationLimit = 3;
 
-  boot.kernel.sysctl = {
-    "vm.swappiness" = 100;
-    "vm.page-cluster" = 0;
-  };
-
   systemd.services.git-maintain = {
     path = [ pkgs.git ];
-    serviceConfig = (import ../../lib/sandbox.nix) // {
+    serviceConfig = sandbox // {
       Type = "oneshot";
       User = "git";
       Nice = 19;
@@ -65,7 +60,7 @@ in
   };
 
   services.openssh.settings = {
-    AllowUsers = [ "prepko" "git" ];
+    AllowUsers = [ config.myConfig.user "git" ];
     MaxAuthTries = 3;
     LoginGraceTime = 20;
   };
@@ -80,7 +75,7 @@ in
     group = "git";
     home = "/srv/git";
     shell = "${pkgs.git}/bin/git-shell";
-    openssh.authorizedKeys.keys = config.users.users.prepko.openssh.authorizedKeys.keys;
+    openssh.authorizedKeys.keys = config.users.users.${config.myConfig.user}.openssh.authorizedKeys.keys;
   };
 
   systemd.tmpfiles.rules = [ "d /srv/git 0750 git git -" ];
@@ -148,8 +143,6 @@ in
   # goodnight runs these instead of their timers (modules/goodnight-jobs.nix)
   goodnight.jobs = {
     git-maintain.every = "week";
-    nix-gc.every = "week";
-    fstrim.every = "week";
     zpool-trim.every = "week";
   };
 }

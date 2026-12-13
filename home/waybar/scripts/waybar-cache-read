@@ -5,31 +5,67 @@ Serves the JSON cached by waybar-cache-poll if it is present, ok and not older
 than <stale-seconds>, else prints <fallback-json>, so a custom module's exec is
 a cheap file read instead of the real (possibly slow) work.
 
---stream  keep running, once a second, printing only when the output changes
+--stream  keep running, printing only when the output changes: wakes on inotify
+          when the poller replaces the file, and once more when it goes stale
           (pair with exec-on-event=false + restart-interval; no spawn per tick)
 --compact swap `text` for `text_compact` when present (the top-bar cluster shows
           the bare glyph so it doesn't jump when a device connects)
 """
+import ctypes
 import json
 import os
+import select
 import signal
+import struct
 import sys
 import time
 from pathlib import Path
 
+# waybar-cache-poll writes <name>.json.tmp and mv's it over <name>.json.
+IN_MOVED_TO, IN_CLOSE_WRITE = 0x80, 0x08
+EVENT = struct.Struct("iIII")
 
-def render(path: Path, stale_after: float, fallback: str, compact: bool) -> str:
+
+def render(path: Path, stale_after: float, fallback: str, compact: bool):
+    """Returns (output, seconds until the cached value goes stale or None)."""
     try:
         d = json.loads(path.read_text())
-        if d.get("ok") is True and time.time() - d.get("fetched_at", 0) <= stale_after:
+        left = d.get("fetched_at", 0) + stale_after - time.time()
+        if d.get("ok") is True and left >= 0:
             d.pop("ok")
             d.pop("fetched_at", None)
             if compact and d.get("text_compact") is not None:
                 d["text"] = d["text_compact"]
-            return json.dumps(d, separators=(",", ":"), ensure_ascii=False)
-    except (OSError, ValueError, AttributeError):
+            return json.dumps(d, separators=(",", ":"), ensure_ascii=False), left
+    except (OSError, ValueError, AttributeError, TypeError):
         pass
-    return fallback
+    return fallback, None
+
+
+def watch(directory: Path):
+    """inotify fd on the cache dir, or None (the caller then polls)."""
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        libc = ctypes.CDLL(None, use_errno=True)
+        fd = libc.inotify_init1(os.O_CLOEXEC)
+        if fd < 0:
+            return None
+        if libc.inotify_add_watch(fd, bytes(directory), IN_MOVED_TO | IN_CLOSE_WRITE) < 0:
+            os.close(fd)
+            return None
+        return fd
+    except (OSError, AttributeError):
+        return None
+
+
+def touched(fd: int, name: bytes) -> bool:
+    buf, hit, i = os.read(fd, 65536), False, 0
+    while i + EVENT.size <= len(buf):
+        _, _, _, size = EVENT.unpack_from(buf, i)
+        i += EVENT.size
+        hit = hit or buf[i:i + size].rstrip(b"\0") == name
+        i += size
+    return hit
 
 
 def main(argv: list) -> int:
@@ -44,17 +80,29 @@ def main(argv: list) -> int:
     compact = "--compact" in flags
 
     if "--stream" not in flags:
-        print(render(path, stale_after, fallback, compact))
+        print(render(path, stale_after, fallback, compact)[0])
         return 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    fd = watch(path.parent)
+    poller = select.poll()
+    if fd is not None:
+        poller.register(fd, select.POLLIN)
     last = None
     try:
         while True:
-            out = render(path, stale_after, fallback, compact)
+            out, left = render(path, stale_after, fallback, compact)
             if out != last:
                 print(out, flush=True)
                 last = out
-            time.sleep(1.0)
+            if fd is None:
+                time.sleep(1.0)
+                continue
+            # wait for the file to be replaced, or for the value to go stale
+            deadline = None if left is None else time.monotonic() + left + 0.05
+            while True:
+                timeout = None if deadline is None else max(0, int((deadline - time.monotonic()) * 1000))
+                if not poller.poll(timeout) or touched(fd, path.name.encode()):
+                    break
     except BrokenPipeError:
         return 0
 

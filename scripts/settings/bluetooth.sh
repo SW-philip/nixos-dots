@@ -36,6 +36,7 @@ rows() {
 case "${1:-}" in
   --help) echo "usage: settings-bluetooth [--list]"; exit 0 ;;
   --list) export SETTINGS_LIST=1; rows | run_menu "Bluetooth" ;;
+  --do) shift; "$@" ;;  # one function, for the settings window
   "") rows | run_menu "Bluetooth" ;;
   *) echo "usage: settings-bluetooth [--list]" >&2; exit 2 ;;
 esac

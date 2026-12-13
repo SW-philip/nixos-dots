@@ -1,4 +1,4 @@
-{ inputs, pkgs, lib, ... }:
+{ inputs, config, pkgs, lib, ... }:
 {
   imports = [
     ./hardware.nix
@@ -8,14 +8,13 @@
     ../../roles/secure-boot.nix
     ../../roles/wifi-home.nix
     ../../roles/headless.nix
+    ../../modules/health-root.nix
   ];
 
   networking.hostName = "SWretro";
   ############################################################
-  # Boot (lanzaboote via roles/secure-boot.nix) + LUKS (TPM2 auto-unlock; enrolled by hand, see plan Task 4)
+  # Boot (lanzaboote via roles/secure-boot.nix) + LUKS (TPM2 auto-unlock; enrolled by hand)
   ############################################################
-  environment.systemPackages = [ pkgs.sbctl ];
-
   # A headless box can't sit at a passphrase prompt. The crypttab option is
   # inert until a TPM2 keyslot is enrolled; the passphrase slot stays as recovery.
   boot.initrd.systemd.enable = true;
@@ -35,7 +34,7 @@
   };
 
   nix.optimise.automatic = true;
-  services.fstrim.enable = true;
+  goodnight.jobs.nix-optimise.every = "day";
 
   ############################################################
   # Network
@@ -45,7 +44,7 @@
   # ath10k stalls on 2.4 GHz while Bluetooth is active.
   homeWifi.band = "a";
 
-  services.openssh.settings.AllowUsers = [ "prepko" ];
+  services.openssh.settings.AllowUsers = [ config.myConfig.user ];
 
   ############################################################
   # Power: docked on a TV; power button suspends, BT pad wakes
@@ -98,12 +97,4 @@
   services.journald.extraConfig = ''
     RuntimeMaxUse=64M
   '';
-
-
-  # goodnight runs these instead of their timers (modules/goodnight-jobs.nix)
-  goodnight.jobs = {
-    nix-optimise.every = "day";
-    nix-gc.every = "week";
-    fstrim.every = "week";
-  };
 }

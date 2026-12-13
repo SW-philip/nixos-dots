@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import bluetooth_status as bs  # noqa: E402
 
-P = {"REST": "#111111", "ROOT": "#222222"}
+P = {"HAZE": "#111111", "SUN": "#222222"}
 snark = lambda bucket: f"snark-{bucket}"  # noqa: E731
 
 

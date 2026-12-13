@@ -2,7 +2,7 @@
 import re
 from itertools import pairwise
 
-PALETTE_TOKENS = {"dim": "REST", "accent": "ROOT", "warm": "FERMATA", "loud": "FORTE"}
+PALETTE_TOKENS = {"dim": "HAZE", "accent": "SUN", "warm": "AURORA", "loud": "FLARE"}
 HEAT_STOPS = (("dim", 0.0), ("accent", 0.35), ("warm", 0.70), ("loud", 1.0))
 INT_FIELDS = ("cpu", "mem_used", "mem_total", "rx", "tx", "disk", "up")
 

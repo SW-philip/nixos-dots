@@ -1,23 +1,23 @@
-"""Contrast-guaranteed ink derivation: SCORE/LYRIC/REST are legible on every
-text surface (BAR, an edge, only against HALL), tinted with HALL's hue rather
+"""Contrast-guaranteed ink derivation: LIGHT/DAWN/HAZE are legible on every
+text surface (HORIZON, an edge, only against NIGHT), tinted with NIGHT's hue rather
 than flat black/white.
 """
 from theme_lib.colormath import _clamp, _hex_to_hsl, _hsl_to_hex
 from theme_lib.legibility import (
-    MIN_REST_CONTRAST,
-    MIN_SCORE_CONTRAST,
+    MIN_HAZE_CONTRAST,
+    MIN_LIGHT_CONTRAST,
     MIN_TEXT_CONTRAST,
     worst_contrast,
 )
 
 _BLACK, _WHITE = "#000000", "#ffffff"
 
-# Key: (WCAG Floor, Target blending alpha/t toward HALL, checked on every surface)
+# Key: (WCAG Floor, Target blending alpha/t toward NIGHT, checked on every surface)
 _INK_SPEC = {
-    "SCORE": (MIN_SCORE_CONTRAST, 0.10, True),
-    "LYRIC": (MIN_TEXT_CONTRAST, 0.25, True),
-    "REST":  (MIN_REST_CONTRAST, 0.45, True),
-    "BAR":   (1.5, 0.65, False),
+    "LIGHT": (MIN_LIGHT_CONTRAST, 0.10, True),
+    "DAWN": (MIN_TEXT_CONTRAST, 0.25, True),
+    "HAZE":  (MIN_HAZE_CONTRAST, 0.45, True),
+    "HORIZON":   (1.5, 0.65, False),
 }
 
 _BLEND_STEP = 0.05
@@ -27,7 +27,7 @@ def _pick_anchor(grounds: list[str]) -> str:
     return _BLACK if worst_contrast(_BLACK, grounds) >= worst_contrast(_WHITE, grounds) else _WHITE
 
 def _blend_toward_hall(anchor_hex: str, hall_hex: str, t: float) -> str:
-    """Interpolate an anchor color toward HALL in HSL space, capping max saturation."""
+    """Interpolate an anchor color toward NIGHT in HSL space, capping max saturation."""
     ah, a_s, a_l = _hex_to_hsl(anchor_hex)
     hh, hs, hl = _hex_to_hsl(hall_hex)
 
@@ -52,7 +52,7 @@ def _ink_color(hall_hex: str, grounds: list[str], anchor_hex: str, floor: float,
 
 def derive_ink(hall_hex: str, grounds: list[str] | None = None) -> dict[str, str]:
     """Generate contrast-guaranteed text hierarchy slot colors. `grounds` are the
-    surfaces the ink must read on (default: HALL alone)."""
+    surfaces the ink must read on (default: NIGHT alone)."""
     grounds = grounds or [hall_hex]
     anchor = _pick_anchor(grounds)
     return {key: _ink_color(hall_hex, grounds if every else [hall_hex], anchor, floor, start_t)

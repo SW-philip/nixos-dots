@@ -1,8 +1,9 @@
 """quivr detail view: frame parsing, rendering, key handling. Design: docs/superpowers/specs/2026-10-06-quivr-detail-design.md"""
+from quivr_health import TABS, tab_bar
 from quivr_view import bar, fmt_rate, norm
 
 CORE_CELL_WIDTH = 20
-FOOTER = "esc back  [ ] host  t top  q quit"
+FOOTER = "esc back  [ ] host  tab next page  t top  q quit"
 # Run in this order: ship lands wip on main, deploy-all rolls main out, release cuts the tag.
 ACTIONS = {"1": "ship", "2": "deploy", "3": "release"}
 TABLE_OVERHEAD = 3  # blank line, title, column header
@@ -95,7 +96,7 @@ def proc_table(title, rows, limit, mem_total_kb, c):
 
 def render_detail(host, frame, age_s, mem_total_kb, c, width, height):
     age = "connecting…" if frame is None else f"{age_s}s old"
-    lines = [f"{c.accent}quivr{c.rs} › {c.bold}{host}{c.rs}  {c.dim}{age}{c.rs}"]
+    lines = [f"{c.accent}quivr{c.rs} › {c.bold}{host}{c.rs}  {c.dim}{age}{c.rs}", tab_bar(0, c)]
     footer = ["", f"{c.dim}{FOOTER}{c.rs}"]
     if frame is None:
         return "\n".join(lines + ["", f"{c.dim}connecting…{c.rs}"] + footer)
@@ -147,6 +148,7 @@ def handle_key(state, key, nhosts):
             s["sel"] = (s["sel"] + 1) % nhosts
         elif key in ("enter", "right", "l"):
             s["mode"] = "detail"
+            s["tab"] = 0
         elif key in ACTIONS:
             s["action"] = ACTIONS[key]
     else:
@@ -156,6 +158,8 @@ def handle_key(state, key, nhosts):
             s["sel"] = (s["sel"] + 1) % nhosts
         elif key == "[":
             s["sel"] = (s["sel"] - 1) % nhosts
+        elif key == "\t":
+            s["tab"] = (s.get("tab", 0) + 1) % len(TABS)
         elif key == "t":
             s["top"] = True
     return s

@@ -33,12 +33,10 @@
   ############################################################
   services.blueman.enable = true;
   hardware.enableAllFirmware = true;
-  # DualShock 4 (and some other older HID controllers) fail L2CAP
-  # connection with "br-connection-create-socket" under ERTM.
   # btusb autosuspend: the cheap 33fa:0010 "USB2.0-BT" dongle wedges
   # HCI_Reset (0x0c03 -> -12) when its port autosuspends mid-init.
+  # ERTM stays on: tetherd needs it for iPhone Messages/Contacts (MAP/PBAP).
   boot.extraModprobeConfig = ''
-    options bluetooth disable_ertm=1
     options btusb enable_autosuspend=0
   '';
 

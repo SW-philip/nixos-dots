@@ -14,12 +14,12 @@ COLOR_MAGIC_API      = "https://colormagic.app/api/palette/search"
 ROSE_PINE_PALETTE_URL = "https://raw.githubusercontent.com/rose-pine/palette/main/palette.json"
 
 RP_COLOR_MAP = {
-    "base": "HALL", "surface": "STAGE", "overlay": "WING",
-    "muted": "BAR", "subtle": "REST", "text": "SCORE",
-    "love": "TONIC", "gold": "SUBMEDIANT", "rose": "MEDIANT",
-    "pine": "DOMINANT", "foam": "SUBDOMINANT", "iris": "SUPERTONIC",
-    "highlightLow": "MUTE", "highlightMed": "MUTE",
-    "highlightHigh": "WING",
+    "base": "NIGHT", "surface": "DUSK", "overlay": "FADE",
+    "muted": "HORIZON", "subtle": "HAZE", "text": "LIGHT",
+    "love": "MARS", "gold": "SATURN", "rose": "VENUS",
+    "pine": "NEPTUNE", "foam": "URANUS", "iris": "JUPITER",
+    "highlightLow": "GLOAM", "highlightMed": "GLOAM",
+    "highlightHigh": "FADE",
 }
 
 # Keyed by upstream rosepine.com field names so the offline fallback flows through

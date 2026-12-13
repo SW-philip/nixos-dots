@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ports, ... }:
+{ config, pkgs, lib, ports, sandbox, ... }:
 let
   https = toString ports.tailscale-serve-https;
   ts = "${config.services.tailscale.package}/bin/tailscale";
@@ -9,6 +9,29 @@ in
     enable = true;
     openFirewall = false;
     dataDir = "/srv/jellyfin/data";
+
+    # GTX 1660 (Turing TU116): NVDEC has no AV1, NVENC has no AV1.
+    hardwareAcceleration = {
+      enable = true;
+      type = "nvenc";
+      device = "/dev/nvidia0";
+    };
+    transcoding = {
+      enableHardwareEncoding = true;
+      hardwareEncodingCodecs.hevc = true;
+      hardwareDecodingCodecs = {
+        h264 = true;
+        hevc = true;
+        hevc10bit = true;
+        mpeg2 = true;
+        vc1 = true;
+        vp8 = true;
+        vp9 = true;
+      };
+    };
+    # encoding.xml already exists from the UI; without this the settings above
+    # are never written. The old file is kept as encoding.xml.backup-<time>.
+    forceEncodingConfig = true;
   };
 
   users.users.jellyfin.extraGroups = [ "video" "render" "users" ];
@@ -54,6 +77,9 @@ in
       ProtectHome = false;
       ReadWritePaths = [ "/srv/Videos" "/srv/jellyfin" ];
       RestartSec = "15s";
+      # hardwareAcceleration.device turns on a DeviceAllow allowlist; NVENC also
+      # needs the control and UVM nodes, not just the GPU node.
+      DeviceAllow = [ "/dev/nvidiactl rw" "/dev/nvidia-uvm rw" "/dev/nvidia-uvm-tools rw" "/dev/nvidia-modeset rw" ];
       # Throttle writes to the spinning /srv disk (by-id: sdX letters aren't stable).
       IOWriteBandwidthMax = "/dev/disk/by-id/ata-ST3000DM008-2DM166_Z505GAGT 20000000";
     };
@@ -68,7 +94,7 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "tailscaled.service" "jellyfin.service" ];
     wants = [ "tailscaled.service" ];
-    serviceConfig = {
+    serviceConfig = sandbox // {
       # tailscaled is "started" before its backend leaves NoState, which serve rejects at boot.
       # The wait lives in ExecStart, not ExecStartPre, and Type=exec rather than oneshot,
       # so it doesn't hold multi-user.target (and graphical) for ~5s every boot.
@@ -82,28 +108,9 @@ in
       # Talks to tailscaled's LocalAPI socket; `tailscale wait` also reads the
       # interface's IPs over netlink and hangs forever without AF_NETLINK. Stays root
       # (no capabilities): the LocalAPI grants serve config by peer uid.
-      CapabilityBoundingSet = "";
-      NoNewPrivileges = true;
-      ProtectSystem = "strict";
-      ProtectHome = true;
-      PrivateTmp = true;
-      PrivateDevices = true;
-      ProtectClock = true;
-      ProtectHostname = true;
-      ProtectKernelLogs = true;
-      ProtectKernelModules = true;
-      ProtectKernelTunables = true;
-      ProtectControlGroups = true;
-      ProtectProc = "invisible";
-      ProcSubset = "pid";
       RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" ];
       IPAddressDeny = "any";
-      RestrictNamespaces = true;
-      RestrictRealtime = true;
-      RestrictSUIDSGID = true;
-      LockPersonality = true;
       MemoryDenyWriteExecute = true;
-      SystemCallArchitectures = "native";
       SystemCallFilter = [ "@system-service" "~@privileged @resources" ];
       UMask = "0077";
     };

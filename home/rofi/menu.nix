@@ -21,6 +21,11 @@ pkgs.writeShellApplication {
     done
 
     [ "$width" -ge 28 ] || width=28
+    # The entry shares the inputbar row with the prompt; leave the placeholder
+    # (rofi's "Type to filter", or --placeholder) room so it isn't ellipsized.
+    hint=''${ph:-Type to filter}
+    need=$(( ''${#prompt} + ''${#hint} + 10 ))
+    [ "$width" -ge "$need" ] || width=$need
 
     esc() { local s=$1; s=''${s//\\/\\\\}; printf '%s' "''${s//\"/\\\"}"; }
     theme="window { width: ''${width}ch; } listview { lines: ''${lines}; }"

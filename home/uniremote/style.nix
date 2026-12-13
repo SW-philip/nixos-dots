@@ -1,35 +1,35 @@
 # uniremote GTK4/libadwaita override — regenerated per-theme by drmis, deployed
 # to ~/.config/uniremote/style.css and loaded by the app at USER priority (not
 # ~/.config/gtk-4.0/gtk.css, which every other GTK4 app would also inherit).
-# Same vocabulary as home/waybar/style.nix + home/eww/eww.scss: WING shell,
-# STAGE chips, FIFTH keylines (art deco, as eww), STAFF drop, ROOT/HALL the one accent.
+# Same vocabulary as home/waybar/style.nix + home/eww/eww.scss: FADE shell,
+# DUSK chips, MOON keylines (art deco, as eww), UMBRA_RGB drop, SUN/NIGHT the one accent.
 { p }:
 let
-  keyline = "alpha(${p.FIFTH}, 0.35)";
-  edge    = "alpha(${p.FIFTH}, 0.5)";
-  bevel   = "inset 0 1px 0 alpha(${p.SCORE}, 0.12)";
-  thread  = "alpha(${p.SCORE}, 0.55)";
-  drop    = "${bevel}, 0 2px 3px rgba(${p.STAFF}, ${p.STAFF_A_DROP})";
-  lift    = "${bevel}, 0 2px 3px rgba(${p.STAFF}, ${p.STAFF_A_DROP}), 0 0 0 1px alpha(${p.SCORE}, 0.18)";
+  keyline = "alpha(${p.MOON}, 0.35)";
+  edge    = "alpha(${p.MOON}, 0.5)";
+  bevel   = "inset 0 1px 0 alpha(${p.LIGHT}, 0.12)";
+  thread  = "alpha(${p.LIGHT}, 0.55)";
+  drop    = "${bevel}, 0 2px 3px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_DROP})";
+  lift    = "${bevel}, 0 2px 3px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_DROP}), 0 0 0 1px alpha(${p.LIGHT}, 0.18)";
 in
 ''
-  @define-color window_bg_color ${p.WING};
-  @define-color window_fg_color ${p.SCORE};
-  @define-color view_bg_color ${p.WING};
-  @define-color view_fg_color ${p.SCORE};
-  @define-color headerbar_bg_color ${p.WING};
-  @define-color headerbar_fg_color ${p.SCORE};
-  @define-color popover_bg_color ${p.STAGE};
-  @define-color popover_fg_color ${p.SCORE};
-  @define-color dialog_bg_color ${p.WING};
-  @define-color dialog_fg_color ${p.SCORE};
-  @define-color card_bg_color ${p.STAGE};
-  @define-color card_fg_color ${p.SCORE};
-  @define-color accent_bg_color ${p.ROOT};
-  @define-color accent_fg_color ${p.HALL};
-  @define-color accent_color ${p.ROOT};
-  @define-color destructive_bg_color ${p.FORTE};
-  @define-color destructive_fg_color ${p.HALL};
+  @define-color window_bg_color ${p.FADE};
+  @define-color window_fg_color ${p.LIGHT};
+  @define-color view_bg_color ${p.FADE};
+  @define-color view_fg_color ${p.LIGHT};
+  @define-color headerbar_bg_color ${p.FADE};
+  @define-color headerbar_fg_color ${p.LIGHT};
+  @define-color popover_bg_color ${p.DUSK};
+  @define-color popover_fg_color ${p.LIGHT};
+  @define-color dialog_bg_color ${p.FADE};
+  @define-color dialog_fg_color ${p.LIGHT};
+  @define-color card_bg_color ${p.DUSK};
+  @define-color card_fg_color ${p.LIGHT};
+  @define-color accent_bg_color ${p.SUN};
+  @define-color accent_fg_color ${p.NIGHT};
+  @define-color accent_color ${p.SUN};
+  @define-color destructive_bg_color ${p.FLARE};
+  @define-color destructive_fg_color ${p.NIGHT};
 
   * {
       font-family: "Josefin Sans", "DejaVu Sans", sans-serif;
@@ -39,8 +39,8 @@ in
   /* Chips: mirrors waybar .module / eww .chip. */
   button {
       background-image: none;
-      background-color: ${p.STAGE};
-      color: ${p.SCORE};
+      background-color: ${p.DUSK};
+      color: ${p.LIGHT};
       border: 1px solid ${edge};
       border-radius: 13px 3px 13px 3px;
       min-height: 28px;
@@ -53,15 +53,15 @@ in
   }
 
   button:hover {
-      background-color: ${p.WING};
+      background-color: ${p.FADE};
       border-color: ${thread};
       box-shadow: ${lift};
   }
 
   button:active {
-      background-color: alpha(${p.ROOT}, 0.15);
-      border-color: ${p.ROOT};
-      box-shadow: inset 0 1px 3px rgba(${p.STAFF}, ${p.STAFF_A_HOVER});
+      background-color: alpha(${p.SUN}, 0.15);
+      border-color: ${p.SUN};
+      box-shadow: inset 0 1px 3px rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_HOVER});
   }
 
   /* Circular (pill) buttons keep their pill proportions as a leaf: big round corners on one diagonal. */
@@ -70,8 +70,8 @@ in
   }
 
   button.suggested-action {
-      background-color: ${p.ROOT};
-      color: ${p.HALL};
+      background-color: ${p.SUN};
+      color: ${p.NIGHT};
   }
 
   /* Roku remote: ~25% larger keys than the generic chip (28px min), still compact.
@@ -91,7 +91,7 @@ in
   .ur-pane-heading {
       font-size: 10px;
       letter-spacing: 0.4em;
-      color: ${p.FIFTH};
+      color: ${p.MOON};
       margin: 8px 4px 2px 4px;
   }
 
@@ -110,14 +110,14 @@ in
 
   /* Header toggle for the channels pane: same checked look as the folder tabs. */
   button.ur-chip:checked {
-      background-color: ${p.FIFTH};
-      border-color: ${p.FIFTH};
-      color: ${p.HALL};
+      background-color: ${p.MOON};
+      border-color: ${p.MOON};
+      color: ${p.NIGHT};
   }
 
   button.destructive-action {
-      background-color: ${p.FORTE};
-      color: ${p.HALL};
+      background-color: ${p.FLARE};
+      color: ${p.NIGHT};
   }
 
   /* Dialog headerbars and toasts keep libadwaita's flat buttons, not chips. */
@@ -135,7 +135,7 @@ in
 
   headerbar button:hover,
   toast button:hover {
-      background-color: alpha(${p.SCORE}, 0.1);
+      background-color: alpha(${p.LIGHT}, 0.1);
   }
 
   /* Header ------------------------------------------------------ */
@@ -146,7 +146,7 @@ in
   .ur-nameplate {
       font-size: 10px;
       letter-spacing: 0.4em;
-      color: ${p.FIFTH};
+      color: ${p.MOON};
   }
 
   .ur-plate {
@@ -157,13 +157,13 @@ in
       min-width: 9px;
       min-height: 9px;
       border-radius: 9999px;
-      background-color: ${p.SCORE};
-      box-shadow: 0 0 6px alpha(${p.SCORE}, 0.6);
+      background-color: ${p.LIGHT};
+      box-shadow: 0 0 6px alpha(${p.LIGHT}, 0.6);
   }
 
   .ur-plate.offline .ur-led {
       background-color: transparent;
-      border: 1px solid ${p.REST};
+      border: 1px solid ${p.HAZE};
       box-shadow: none;
   }
 
@@ -173,16 +173,16 @@ in
   }
 
   .ur-plate.offline .ur-name {
-      color: ${p.REST};
+      color: ${p.HAZE};
   }
 
   .ur-status {
       font-size: 12px;
       font-style: italic;
-      color: ${p.REST};
+      color: ${p.HAZE};
   }
 
-  /* Folder tabs: active tab is ROOT and its border runs into .ur-body. */
+  /* Folder tabs: active tab is SUN and its border runs into .ur-body. */
   .ur-tabs {
       margin-top: 2px;
   }
@@ -193,34 +193,34 @@ in
       padding: 4px 0;
       border-bottom-width: 0;
       border-radius: 16px 4px 0 0;
-      background-color: ${p.STAGE};
-      color: ${p.REST};
+      background-color: ${p.DUSK};
+      color: ${p.HAZE};
       letter-spacing: 0.2em;
       box-shadow: none;
   }
 
   button.ur-tab:hover {
       margin: 0;
-      background-color: ${p.STAGE};
+      background-color: ${p.DUSK};
       box-shadow: none;
   }
 
   button.ur-tab:checked {
-      background-color: ${p.FIFTH};
-      border-color: ${p.FIFTH};
-      color: ${p.HALL};
+      background-color: ${p.MOON};
+      border-color: ${p.MOON};
+      color: ${p.NIGHT};
   }
 
   .ur-body {
-      border-top: 1px solid ${p.FIFTH};
+      border-top: 1px solid ${p.MOON};
       border-bottom: 1px solid ${keyline};
       border-left: 1px solid ${keyline};
       border-right: 1px solid ${keyline};
   }
 
   toast {
-      background-color: ${p.STAGE};
-      color: ${p.SCORE};
+      background-color: ${p.DUSK};
+      color: ${p.LIGHT};
       border: 1px solid ${keyline};
       border-radius: 13px 3px 13px 3px;
   }

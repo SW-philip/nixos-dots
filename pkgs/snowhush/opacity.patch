@@ -1,0 +1,27 @@
+diff --git a/linux/src/prefs.rs b/linux/src/prefs.rs
+index daec510..a6d7f03 100644
+--- a/linux/src/prefs.rs
++++ b/linux/src/prefs.rs
+@@ -87,7 +87,7 @@ impl Settings {
+             halloween: Choice { on: read("halloweenOn").is_some_and(|v| v != 0), skipped: read("halloweenSkipped").unwrap_or(0) },
+             new_year: Choice { on: read("newYearOn").is_some_and(|v| v != 0), skipped: read("newYearSkipped").unwrap_or(0) },
+             max_performance: read("performance").is_some_and(|v| v == 1),
+-            opacity: read("fallingOpacity").map_or(100, |v| v.clamp(10, 100)),
++            opacity: read("fallingOpacity").map_or(100, |v| v.clamp(10, 400)),
+             wallpaper: read("settleWallpaper").is_some_and(|v| v != 0),
+             depth: read("wallpaperDepth").is_none_or(|v| v != 0),
+             picture_level: read("pictureLevel").map_or(0, |v| v.min(2000)),
+diff --git a/linux/src/shaders/sprite.frag b/linux/src/shaders/sprite.frag
+index 3543bd8..5a6e82f 100644
+--- a/linux/src/shaders/sprite.frag
++++ b/linux/src/shaders/sprite.frag
+@@ -581,7 +581,8 @@ vec4 rainAt(vec2 p) {
+         float t = span > 0.0 ? clamp(dot(p, halfStreak) / span, -1.0, 1.0) : 0.0;
+         float r = length(p - halfStreak * t) / max(vRadius, 0.001);
+         float head = span > 0.0 ? 0.25 + 0.75 * pow(t * 0.5 + 0.5, 2.0) : 1.0;
+-        float strength = vAlpha * head;
++        // Past full (fallingOpacity over 100), the thread grows no more opaque than solid.
++        float strength = min(vAlpha * head, 1.0);
+         float sheath = (1.0 - smoothstep(mix(0.5, 0.0, vSoft), 1.15, r)) * strength;
+         float core = (1.0 - smoothstep(0.0, 0.7, r)) * strength;
+         float a = sheath + core - sheath * core;

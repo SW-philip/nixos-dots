@@ -4,6 +4,10 @@ let
   # snapshot, stray repo) is useless off that machine.
   pinned = host: key:
     ''from="${inventory.${host}.ip}",no-agent-forwarding,no-X11-forwarding ${key}'';
+  # id_fleet also carries interactive logins between the workstations, which
+  # forward the agent so key prompts land on the screen you're at (home/agent-pick.nix).
+  pinnedFwd = host: key:
+    ''from="${inventory.${host}.ip}",no-X11-forwarding ${key}'';
 in
 {
   ############################################################
@@ -28,8 +32,8 @@ in
       (pinned "desktop" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
       (pinned "surface" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
       # Passphrase-free id_fleet, for unattended jobs (goodnight, tree-sync, fleet-status).
-      (pinned "desktop" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
-      (pinned "surface" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
+      (pinnedFwd "desktop" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
+      (pinnedFwd "surface" "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY")
     ];
   };
 }

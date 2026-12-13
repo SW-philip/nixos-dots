@@ -14,12 +14,26 @@ import tty
 
 from quivr_cards import History, render_frame
 from quivr_detail import FrameReader, handle_key, parse_key, render_detail
+from quivr_health import (
+    HealthReader,
+    Summary,
+    feed_lines,
+    load_json,
+    ops_items,
+    render_tab,
+    worst,
+)
 from quivr_view import make_colours, parse_sample
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSTS = os.environ.get("QUIVR_HOSTS", "desktop surface retro pi").split()
 SAMPLER = os.environ.get("QUIVR_SAMPLER", os.path.join(HERE, "quivr-sampler.sh"))
 DETAIL = os.environ.get("QUIVR_DETAIL", os.path.join(HERE, "quivr-detail.sh"))
+HEALTH = os.environ.get("QUIVR_HEALTH", os.path.join(HERE, "quivr-health.sh"))
+FLEET_STATUS = os.environ.get("QUIVR_FLEET", os.path.expanduser("~/.cache/fleet-status.json"))
+REPORT = os.environ.get("QUIVR_REPORT", os.path.expanduser("~/.local/state/goodnight/report.json"))
+DIVERGED = os.path.expanduser("~/.local/state/tree-sync-diverged")
+FEED_LINES = 6
 SSH = os.environ.get("QUIVR_SSH", "ssh")
 PALETTE = os.environ.get("QUIVR_PALETTE", os.path.expanduser("~/.config/waybar/palette.sh"))
 STALE_S = 4
@@ -140,25 +154,67 @@ class DetailFeed(StreamFeed):
         super().__init__(host, DETAIL, FrameReader())
 
 
+class HealthFeed(StreamFeed):
+    def __init__(self, host):
+        super().__init__(host, HEALTH, HealthReader())
+
+    def summary(self, now, snaps):
+        value, at = self.latest()
+        live, msgs = value if value else ((), ())
+        fleet, report = snaps
+        # tree-sync's marker only describes the machine quivr runs on
+        diverged = os.path.exists(DIVERGED) if is_local(self.host) else None
+        return Summary(live, ops_items(self.host, fleet, report, diverged, now), msgs, now - at if value else None)
+
+
+def snapshots():
+    return load_json(FLEET_STATUS), load_json(REPORT)
+
+
+def by_severity(health):
+    """Host indexes in display order: worst first, otherwise as configured."""
+    return sorted(range(len(HOSTS)), key=lambda i: -health[HOSTS[i]].sev)
+
+
 def wait_for(feed, seconds=6):
     deadline = time.time() + seconds
     while time.time() < deadline and feed.latest()[0] is None:
         time.sleep(0.1)
 
 
-def run_once(feeds, c):
+def run_once(feeds, healths, c):
     deadline = time.time() + 6
     for f in feeds:
         wait_for(f, max(0, deadline - time.time()))
+    # before the health wait, which would age them past STALE_S
+    rows = {f.host: f.row(time.time()) for f in feeds}
+    up = [h for h, f in zip(healths, feeds) if f.latest()[0] is not None]
+    for h in up:
+        wait_for(h, max(0, deadline - time.time()))
     width = shutil.get_terminal_size((120, 24)).columns
-    print(render_frame([f.row(time.time()) for f in feeds], time.time(), c, width))
+    now = time.time()
+    snaps = snapshots()
+    health = {h.host: h.summary(now, snaps) for h in healths}
+    rows = [rows[HOSTS[i]] for i in by_severity(health)]
+    print(render_frame(rows, now, c, width, None, health, feed_lines(health, snaps[1], now, c, FEED_LINES, width)))
     return 0
 
 
-def run_once_detail(host, c):
-    if host not in HOSTS:
-        print(f"quivr: unknown host {host}", file=sys.stderr)
+def run_once_detail(host, tab, c):
+    if host not in HOSTS or tab not in ("overview", "health", "ops"):
+        print(f"quivr: unknown host or tab: {host} {tab}", file=sys.stderr)
         return 2
+    if tab != "overview":
+        health = HealthFeed(host)
+        health.start()
+        try:
+            if tab == "health":
+                wait_for(health, 12)
+            size = shutil.get_terminal_size((120, 40))
+            print(render_tab(host, 1 if tab == "health" else 2, health.summary(time.time(), snapshots()), c, size.columns, size.lines))
+        finally:
+            health.close()
+        return 0
     feed, overview = DetailFeed(host), HostFeed(host)
     feed.start()
     overview.start()
@@ -242,13 +298,13 @@ def draw(text):
     sys.stdout.flush()
 
 
-def run_live(feeds, c):
+def run_live(feeds, healths, c):
     if not sys.stdin.isatty():
         print("quivr needs a terminal (use --once for a single frame)", file=sys.stderr)
         return 2
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
-    state = {"mode": "overview", "sel": 0, "quit": False, "top": False, "action": None}
+    state = {"mode": "overview", "sel": 0, "tab": 0, "quit": False, "top": False, "action": None}
     detail = None
     try:
         enter_screen(fd)
@@ -256,7 +312,12 @@ def run_live(feeds, c):
             now = time.time()
             size = shutil.get_terminal_size((120, 24))
             host = HOSTS[state["sel"]]
-            if state["mode"] == "detail":
+            snaps = snapshots()
+            health = {h.host: h.summary(now, snaps) for h in healths}
+            order = by_severity(health)
+            if state["mode"] == "detail" and state["tab"]:
+                draw(render_tab(host, state["tab"], health[host], c, size.columns, size.lines))
+            elif state["mode"] == "detail":
                 if detail is None or detail.host != host:
                     if detail:
                         detail.close()
@@ -270,13 +331,21 @@ def run_live(feeds, c):
                 if detail:
                     detail.close()
                     detail = None
-                draw(render_frame([f.row(now) for f in feeds], now, c, size.columns, state["sel"]))
+                feed = feed_lines(health, snaps[1], now, c, FEED_LINES, size.columns)
+                draw(render_frame([feeds[i].row(now) for i in order], now, c, size.columns,
+                                  order.index(state["sel"]), health, feed))
             if not select.select([fd], [], [], 1.0)[0]:
                 continue
             pending = read_keys(fd)
             while pending:
                 key, pending = parse_key(pending)
-                state = handle_key(state, key, len(feeds))
+                # Cards are drawn worst first, so step through that order, not HOSTS.
+                was = state["mode"]
+                state = handle_key(dict(state, sel=order.index(state["sel"])), key, len(feeds))
+                state["sel"] = order[state["sel"]]
+                if was == "overview" and state["mode"] == "detail":
+                    finding = worst(health[HOSTS[state["sel"]]].items)
+                    state["tab"] = finding.tab if finding else 0
                 if state["quit"]:
                     return 0
                 if state["top"]:
@@ -297,14 +366,16 @@ def main(argv):
     c = make_colours(PALETTE)
     if "--once" in argv and "--detail" in argv:
         i = argv.index("--detail")
-        return run_once_detail(argv[i + 1] if i + 1 < len(argv) else "", c)
+        tab = argv[argv.index("--tab") + 1] if "--tab" in argv[:-1] else "overview"
+        return run_once_detail(argv[i + 1] if i + 1 < len(argv) else "", tab, c)
     feeds = [HostFeed(h) for h in HOSTS]
-    for f in feeds:
+    healths = [HealthFeed(h) for h in HOSTS]
+    for f in feeds + healths:
         f.start()
     try:
-        return run_once(feeds, c) if "--once" in argv else run_live(feeds, c)
+        return run_once(feeds, healths, c) if "--once" in argv else run_live(feeds, healths, c)
     finally:
-        for f in feeds:
+        for f in feeds + healths:
             f.close()
 
 

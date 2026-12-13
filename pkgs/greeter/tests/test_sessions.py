@@ -23,3 +23,17 @@ def test_missing_dir_is_skipped(tmp_path):
 
 def test_empty_when_no_sessions(tmp_path):
     assert list_sessions([str(tmp_path)], default="niri") == []
+
+
+def test_pinned_index_locks_listed_user_only():
+    from greeter.sessions import pinned_index
+    sessions = [{"id": "niri"}, {"id": "pinnacle"}]
+    assert pinned_index(sessions, {"ghost": "pinnacle"}, "ghost") == 1
+    assert pinned_index(sessions, {"ghost": "pinnacle"}, "prepko") is None
+
+
+def test_pinned_index_refuses_when_session_missing():
+    import pytest
+    from greeter.sessions import pinned_index
+    with pytest.raises(LookupError):
+        pinned_index([{"id": "niri"}], {"ghost": "pinnacle"}, "ghost")

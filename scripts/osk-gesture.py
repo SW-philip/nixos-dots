@@ -23,8 +23,9 @@ DEVICE_NAME = "IPTSD Virtual Touchscreen"
 FINGERS = 3
 EXIT_FINGERS = 4
 MAX_TAP_SECONDS = 0.35
-# Raw touch units: deliberate taps drift ~150, a swipe moves far more.
-MAX_TRAVEL = 600
+# Raw touch units (about 7 per logical pixel): deliberate taps drift ~150. Kept
+# under the compositor's 60 px three-finger swipe, so one touch is never both.
+MAX_TRAVEL = 300
 
 
 class TapDetector:

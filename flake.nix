@@ -5,6 +5,8 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Desktop's kernel only (hosts/desktop/hardware.nix): the last unstable
     # with zen 7.2.x. 7.3.4-zen1 panicked at boot in a QEMU test of this config.
+    # floorp-bin was dropped from nixpkgs 2026-12-12; this is the last rev that still has it.
+    nixpkgs-floorp.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
     nixpkgs-kernel.url = "github:NixOS/nixpkgs/f4a03c008967841f2a0b3cb7c436fc6fc31671f6";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
@@ -33,6 +35,13 @@
     tether.inputs.nixpkgs.follows = "nixpkgs-unstable";
     parsly.url = "git+ssh://git@github.com/SW-philip/parsly";
     parsly.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    # Built from main with local patches (overlays/pinnacle.nix); nixpkgs only has 0.2.4.
+    pinnacle = {
+      url = "github:pinnacle-comp/pinnacle/12d0241ea6ef612d7e31596e4b2efb4c38565e83";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+    zen-browser.url = "github:0xc000022070/zen-browser-flake";
+    zen-browser.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
   };
 
@@ -46,14 +55,16 @@
     ...
   }:
   let
+    inherit (nixpkgs) lib;
     system = "x86_64-linux";
     # Module args for every NixOS and home-manager module: the port registry,
-    # fleet inventory and themes, so no module imports them by relative path.
+    # fleet inventory, systemd sandbox baseline and themes, so no module imports them by relative path.
     fleetArgs = {
       inherit inputs;
       ports     = import ./hosts/ports.nix;
       inventory = import ./hosts/inventory.nix;
-      allThemes = import ./lib/themes.nix { inherit (nixpkgs) lib; };
+      sandbox   = import ./lib/sandbox.nix;
+      allThemes = import ./lib/themes.nix { inherit lib; };
     };
     pkgsFor = system:
       import nixpkgs {
@@ -82,6 +93,9 @@
       # Activate each user's HM environment on-demand at their own login instead
       # of gating all logins on every configured user's activation at boot.
       home-manager.startAsUserService = true;
+      # HM master trails nixpkgs-unstable's release bump (27.05 vs 26.11),
+      # so the version check warns on every build for every user.
+      home-manager.sharedModules = [ { home.enableNixpkgsReleaseCheck = false; } ];
     };
 
     # Lix 2.96 from nixpkgs-unstable (cached; stable's `latest` is 2.95, which had
@@ -114,7 +128,18 @@
         hmBase
         { home-manager.users = users; }
         revModule
-        { system.stateVersion = "25.11"; }
+        { myConfig.host = host; system.stateVersion = "25.11"; }
+      ];
+    };
+
+    # retro + pi: 26.05, no home-manager; role config comes from roles/headless.nix.
+    mkHeadless = host: hostSystem: stateVersion: extra: lib.nixosSystem {
+      system = hostSystem;
+      specialArgs = fleetArgs;
+      modules = extra ++ [
+        ./hosts/${host}/config.nix
+        revModule
+        { myConfig.host = host; system.stateVersion = stateVersion; }
       ];
     };
   in
@@ -125,42 +150,33 @@
       uniremote        = (pkgsFor system).uniremote;
       greeter          = (pkgsFor system).greeter;
       niri-bridge      = (pkgsFor system).niri-bridge;
+      snowhush         = (pkgsFor system).snowhush;
     };
-    checks.${system} = {
-      surface = self.nixosConfigurations.surface.config.system.build.toplevel;
-      desktop = self.nixosConfigurations.desktop.config.system.build.toplevel;
-      retro   = self.nixosConfigurations.retro.config.system.build.toplevel;
-    };
-    checks.aarch64-linux.pi = self.nixosConfigurations.pi.config.system.build.toplevel;
-    nixosConfigurations = {
+    # Every host, under its own platform, so a new one can't be left out.
+    checks = lib.foldl' (acc: h: lib.recursiveUpdate acc {
+      ${self.nixosConfigurations.${h}.pkgs.stdenv.hostPlatform.system}.${h} =
+        self.nixosConfigurations.${h}.config.system.build.toplevel;
+    }) { } (lib.attrNames (removeAttrs self.nixosConfigurations [ "installer" "rescue" ]));
+    # Hosts made by hrzn-install: listed in inventory.json, never by hand here.
+    nixosConfigurations = lib.mapAttrs (n: _: mkWorkstation n { prepko = ./profiles/prepko/hrzn.nix; })
+      (lib.filterAttrs (_: h: (h.class or null) == "hrzn") fleetArgs.inventory)
+    // {
       surface = mkWorkstation "surface" {
         prepko     = ./profiles/prepko/surface.nix;
         kid = ./profiles/kid/surface.nix;
+        ghost      = ./profiles/ghost/surface.nix;
       };
       desktop = mkWorkstation "desktop" {
         prepko = ./profiles/prepko/desktop.nix;
         guest  = ./profiles/guest/desktop.nix;
+        ghost  = ./profiles/ghost/desktop.nix;
       };
-      retro = nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = fleetArgs;
-        modules = [
-          lanzaboote.nixosModules.lanzaboote
-          ./hosts/retro/config.nix
-          revModule
-          { system.stateVersion = "24.11"; }
-        ];
-      };
+      retro = mkHeadless "retro" system "24.11" [ lanzaboote.nixosModules.lanzaboote ];
+      pi    = mkHeadless "pi" "aarch64-linux" "26.05" [ ];
 
-      pi = nixpkgs.lib.nixosSystem {
-        system = "aarch64-linux";
-        specialArgs = fleetArgs;
-        modules = [
-          ./hosts/pi/config.nix
-          revModule
-          { system.stateVersion = "26.05"; }
-        ];
-      };
+      # Placeholder hardware: the ISO carries its closure so installs copy rather than build.
+      hrzn-template = mkWorkstation "hrzn-template" { prepko = ./profiles/prepko/hrzn.nix; };
+      hrzn-template-bios = mkWorkstation "hrzn-template-bios" { prepko = ./profiles/prepko/hrzn.nix; };
 
       installer = nixpkgs.lib.nixosSystem {
         inherit system;
@@ -169,6 +185,17 @@
           overlayModule
           allowUnfreeModule
           ./hosts/installer/config.nix
+        ];
+      };
+      # The universal stick: same rescue shell, nothing of the fleet's.
+      rescue = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = fleetArgs // { inherit self; };
+        modules = [
+          overlayModule
+          allowUnfreeModule
+          ./hosts/installer/config.nix
+          { hrzn.iso.full = false; }
         ];
       };
 

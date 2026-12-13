@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import quivr_view as qv  # noqa: E402
 
 LINE = "cpu=38 mem_used=2516582 mem_total=7969177 load=0.52 temp=54 rx=12288 tx=3481 disk=51 up=270000 cpus=4"
-PALETTE = ('export REST="#0a141e"\nexport ROOT="#646e78"\nexport FERMATA="#c8d2dc"\nexport FORTE="#fa0000"\n')
+PALETTE = ('export HAZE="#0a141e"\nexport SUN="#646e78"\nexport AURORA="#c8d2dc"\nexport FLARE="#fa0000"\n')
 
 
 def palette(text=PALETTE):
@@ -65,14 +65,14 @@ class Heat(unittest.TestCase):
         self.assertEqual((c.rs, c.bold, c.dim, c.accent, c.heat(0.5)), ("",) * 5)
 
     def test_partial_palette_is_plain(self):
-        c = palette('export REST="#0a141e"\n')
+        c = palette('export HAZE="#0a141e"\n')
         self.assertEqual(c.heat(0.5), "")
 
     def test_anchors(self):
         c = palette()
-        self.assertEqual(c.heat(0.0), "\x1b[2m\x1b[38;2;10;20;30m")        # REST, faint
-        self.assertEqual(c.heat(0.35), "\x1b[38;2;100;110;120m")           # ROOT
-        self.assertEqual(c.heat(1.0), "\x1b[1;4m\x1b[38;2;250;0;0m")       # FORTE, bold+underline
+        self.assertEqual(c.heat(0.0), "\x1b[2m\x1b[38;2;10;20;30m")        # HAZE, faint
+        self.assertEqual(c.heat(0.35), "\x1b[38;2;100;110;120m")           # SUN
+        self.assertEqual(c.heat(1.0), "\x1b[1;4m\x1b[38;2;250;0;0m")       # FLARE, bold+underline
 
     def test_blend_midpoint(self):
         self.assertEqual(palette().heat(0.525), "\x1b[38;2;150;160;170m")

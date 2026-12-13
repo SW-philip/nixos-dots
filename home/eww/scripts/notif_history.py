@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 
 import notif_search
 
@@ -18,6 +19,17 @@ RULES = ["type='method_call',interface='org.freedesktop.Notifications',member='N
          "type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'"]
 URGENCY_RANK = {"critical": 0, "normal": 1, "low": 2}
 GROUP_WINDOW = 600  # seconds, measured from a group's newest item
+
+
+def saved_cap(default=100):
+    """History size chosen in Settings (scripts/desktop-prefs.py)."""
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    try:
+        with open(os.path.join(state, "desktop-prefs.json")) as f:
+            cap = json.load(f).get("history")
+    except (OSError, ValueError, AttributeError):
+        return default
+    return cap if type(cap) is int and 10 <= cap <= 1000 else default
 
 
 class History:
@@ -51,18 +63,56 @@ class History:
         self.items = kept
         return changed
 
+    def set_cap(self, cap):
+        self.cap = cap
+        del self.items[cap:]
+
     def clear(self):
         self.items = []
 
     def set_query(self, text):
         self.query = text
 
-    def snapshot(self):
+    def snapshot(self, now=None):
+        now = time.time() if now is None else now
+        h24 = is_24h()
         q = notif_search.parse_query(self.query)
         groups = notif_search.annotate_groups(group_items(self.items), q)
+        for g in groups:
+            g["when"] = when_label(g["time"], now, h24)
+            for i in g["items"]:
+                i["when"] = when_label(i["time"], now, h24)
         return {"count": len(self.items), "items": list(self.items), "groups": groups,
                 "query": self.query,
                 "matches": sum(notif_search.item_matches(i, q) for i in self.items)}
+
+
+def is_24h():
+    """The bar clock's 12/24h switch (home/waybar/scripts/quantum_clock.py)."""
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    try:
+        with open(os.path.join(cache, "quantum_clock", "24h")) as f:
+            return f.read().strip() == "1"
+    except OSError:
+        return False
+
+
+def when_label(then, now, h24=False):
+    """Clock time, plus the day once it isn't today."""
+    t = datetime.fromtimestamp(then)
+    clock = t.strftime("%H:%M" if h24 else "%-I:%M %p")
+    days = (datetime.fromtimestamp(now).date() - t.date()).days
+    if days <= 0:
+        return clock
+    if days == 1:
+        return f"Yesterday {clock}"
+    return f"{t.strftime('%a' if days < 7 else '%b %-d')} {clock}"
+
+
+def seconds_to_midnight(now):
+    t = datetime.fromtimestamp(now)
+    midnight = datetime.combine(t.date() + timedelta(days=1), datetime.min.time())
+    return midnight.timestamp() - now
 
 
 def _origin(hints):
@@ -119,7 +169,7 @@ async def monitor():
     from dbus_fast import Message, MessageType
     from dbus_fast.aio import MessageBus
 
-    hist = History()
+    hist = History(saved_cap())
     notif_search.write_query("")
     write_state(hist)
     bus = await MessageBus().connect()
@@ -148,10 +198,23 @@ async def monitor():
 
     def requery():
         hist.set_query(notif_search.read_query())
+        hist.set_cap(saved_cap())
         write_state(hist)
 
-    asyncio.get_running_loop().add_signal_handler(signal.SIGUSR1, clear)
-    asyncio.get_running_loop().add_signal_handler(signal.SIGUSR2, requery)
+    loop = asyncio.get_running_loop()
+    loop.add_signal_handler(signal.SIGUSR1, clear)
+    loop.add_signal_handler(signal.SIGUSR2, requery)
+
+    # Labels are relative to today, so they go stale at midnight. Capped because
+    # the loop's clock stops during suspend.
+    def relabel():
+        write_state(hist)
+        schedule()
+
+    def schedule():
+        loop.call_later(min(seconds_to_midnight(time.time()) + 1, 900), relabel)
+
+    schedule()
 
     bus.add_message_handler(handle)
     await bus.call(Message(destination="org.freedesktop.DBus", path="/org/freedesktop/DBus",

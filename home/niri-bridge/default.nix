@@ -9,7 +9,8 @@
   # symlink here would fight that. See the design spec's "Configuration,
   # identity, persistence" section.
   systemd.user.services.niri-bridge = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    # The patched bridge falls back to plain Wayland when NIRI_SOCKET is unset.
+    Unit = config.lib.niri.unit { pinnacle = true; } {
       Description = "NiriBridge keyboard and pointer sharing";
       StartLimitIntervalSec = 60;
       StartLimitBurst = 3;

@@ -18,7 +18,7 @@ emit() {
   local name
   # shellcheck disable=SC1090
   . "$pal"
-  for name in ROOT FIFTH SOTTO SEVENTH PIANO; do
+  for name in SUN MOON METEOR STAR SPOT; do
     [[ -n "${!name:-}" ]] && accents+=("${!name}")
   done
   (( ${#accents[@]} )) || return 0

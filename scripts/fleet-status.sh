@@ -38,7 +38,7 @@ HEAD_SHA=$(git -C "$ROOT" rev-parse "$HEAD_REF" 2>/dev/null || true)
 drift_paths() {
   case $1 in
     pi)    DRIFT_PATHS=(-- flake.nix flake.lock hosts/pi hosts/ports.nix 'hosts/inventory.*' identities roles modules lib pkgs scripts secrets ':(exclude)scripts/tests') ;;
-    retro) DRIFT_PATHS=(-- flake.nix flake.lock hosts/retro hosts/ports.nix 'hosts/inventory.*' hosts/retro-systems.nix hosts/pegasus-metadata.nix identities roles modules lib pkgs scripts secrets themes ':(exclude)scripts/tests') ;;
+    retro) DRIFT_PATHS=(-- flake.nix flake.lock hosts/retro hosts/ports.nix 'hosts/inventory.*' identities roles modules lib pkgs scripts secrets themes ':(exclude)scripts/tests') ;;
     *)     DRIFT_PATHS=(-- . ':(exclude)docs' ':(exclude)*.md' ':(exclude).superpowers' ':(exclude)scripts/tests' ':(exclude).claude-shared') ;;
   esac
 }

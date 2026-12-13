@@ -28,6 +28,15 @@ let
   # cold-start (see home/waybar/scripts/waybar-cache-poll). Poll it in the
   # background instead; the module's own exec becomes a cache read.
   cacheTools = import ./cache-tools.nix { inherit pkgs; };
+
+  # The 30 s timer alone shows a dropped link or a VPN switch up to 30 s late;
+  # re-poll on NetworkManager's own events, a burst collapsed into one run.
+  netWatchScript = pkgs.writeShellScript "waybar-network-watch" ''
+    ${pkgs.networkmanager}/bin/nmcli monitor | while read -r _; do
+      while read -r -t 1 _; do :; done
+      ${pkgs.systemd}/bin/systemctl --user start --no-block waybar-${cacheName}-poll.service
+    done
+  '';
   cachePollScript = cacheTools.cachePoll;
   cacheReadScript = cacheTools.cacheRead;
   cacheName = "network";
@@ -49,7 +58,7 @@ in {
     home.packages = [ netstatusScript wifimenuScript wifiRescanScript cachePollScript cacheReadScript ];
 
     systemd.user.services.quantum-wifi-rescan = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
         Description = "Refresh NetworkManager WiFi scan cache";
       };
       Service = {
@@ -70,13 +79,25 @@ in {
     };
 
     systemd.user.services."waybar-${cacheName}-poll" = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
         Description = "Poll network status into cache for waybar";
       };
       Service = {
         Type = "oneshot";
         ExecStart = "${cachePollScript}/bin/waybar-cache-poll ${cacheName} ${netstatusScript}/bin/netstatus";
       };
+    };
+
+    systemd.user.services."waybar-${cacheName}-watch" = {
+      Unit = config.lib.niri.unit { pinnacle = true; } {
+        Description = "Re-poll network status on NetworkManager events";
+      };
+      Service = {
+        ExecStart = "${netWatchScript}";
+        Restart = "always";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
     };
 
     systemd.user.timers."waybar-${cacheName}-poll" = {

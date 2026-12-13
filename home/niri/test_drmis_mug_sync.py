@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone tests for drmis's ember-mug HALL-sync argv builder.
+"""Standalone tests for drmis's ember-mug SUN-sync argv builder.
 Run: python3 home/niri/test_drmis_mug_sync.py"""
 import importlib.util
 import tempfile
@@ -34,7 +34,7 @@ class MugSyncArgv(unittest.TestCase):
     def test_uses_the_themes_root_color(self):
         with tempfile.TemporaryDirectory() as d:
             sh = Path(d) / "palette.sh"
-            sh.write_text('ROOT="#112233"\n')
+            sh.write_text('SUN="#112233"\n')
             theme_map = {"themes": {"t": {"files": {"waybarSh": {"src": str(sh)}}}}}
             argv = drmis.mug_sync_argv("t", theme_map, which=lambda _: "/bin/ember-mug")
         self.assertEqual(argv, ["/bin/ember-mug", "set", "-m", drmis.EMBER_MUG_MAC,

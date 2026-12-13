@@ -53,13 +53,18 @@ finish() { # name status summary [detail...]
   jq -n --arg s "$status" --arg m "$summary" '{status: $s, summary: $m, details: $ARGS.positional}' --args "$@" > "$sums/$name.json"
 }
 
+# git against GitHub with a read-only deploy key that has no passphrase, and no agent: through
+# gcr-ssh-agent the GitHub key pops an "unlock key" dialog after every reboot, and goodnight waits
+# on it all night. Every GitHub call in here must go through this.
+gh_git() {
+  SSH_AUTH_SOCK='' GIT_SSH_COMMAND="ssh -F /dev/null -i ${GOODNIGHT_GITHUB_KEY:-$HOME/.ssh/id_goodnight_github} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20" \
+    timeout 120 git -C "$repo" "$@"
+}
+
 # One checkout of origin/main to deploy from; never the working tree.
 ensure_checkout() {
   # explicit `|| return 1`: callers use this in an `if`, where set -e does not apply
-  # A read-only deploy key with no passphrase, and no agent: through gcr-ssh-agent the GitHub key
-  # pops an "unlock key" dialog after every reboot, and the fetch waited on it all night.
-  SSH_AUTH_SOCK='' GIT_SSH_COMMAND="ssh -F /dev/null -i ${GOODNIGHT_GITHUB_KEY:-$HOME/.ssh/id_goodnight_github} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20" \
-    timeout 120 git -C "$repo" fetch -q origin main || return 1
+  gh_git fetch -q origin main || return 1
   local target
   target=$(git -C "$repo" rev-parse origin/main) || return 1
   # a deleted state dir leaves the worktree registered, and `worktree add` then refuses forever
@@ -323,9 +328,10 @@ phase_backups() {
 
   # The pi mirror is the failsafe if GitHub is unreachable; main must match.
   local gh pi
-  gh=$(git -C "$repo" ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
-  pi=$(git -C "$repo" ls-remote pi refs/heads/main 2>/dev/null | cut -f1)
-  if [[ -z $gh || -z $pi ]]; then note warn "mirror: could not read ${gh:+pi}${pi:+GitHub}${gh:-${pi:-both remotes}}"
+  gh=$(gh_git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
+  pi=$(GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=20" timeout 60 git -C "$repo" ls-remote pi refs/heads/main 2>/dev/null | cut -f1)
+  if [[ -z $gh && -z $pi ]]; then note warn "mirror: could not read either remote"
+  elif [[ -z $gh || -z $pi ]]; then note warn "mirror: could not read ${gh:+pi}${pi:+GitHub}"
   elif [[ $gh == "$pi" ]]; then note ok "mirror: pi main == GitHub main (${gh:0:8})"
   else note warn "mirror: pi main ${pi:0:8} differs from GitHub main ${gh:0:8}"; fi
 

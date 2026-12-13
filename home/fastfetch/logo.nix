@@ -1,24 +1,9 @@
-# Fastfetch logo — nix-flake mark recoloured per-theme and rasterised to PNG by rsvg-convert.
+# Fastfetch logo — the hrzn mark, rasterised by rsvg-convert: the split disc on light
+# themes, the split flake on dark. Brand colours are fixed; `t` only picks the variant.
 { t, pkgs, lib }:
-let
-  p            = t.palette;
-  nixBlue      = p.ROOT  or "#5277c3";
-  nixCyan      = p.FIFTH or "#7ebae4";
-  hasOverrides = builtins.pathExists "${t.dir}/wallpaper-colors.sh";
+let variant = if t.isLight then "light" else "dark";
 in pkgs.runCommand "fastfetch-logo-${t.slug}.png" {
   nativeBuildInputs = [ pkgs.librsvg ];
 } ''
-  cp ${../../assets/nix/nix-flake.svg} mark.svg
-
-  NIX_BLUE="${nixBlue}"
-  NIX_CYAN="${nixCyan}"
-
-  ${lib.optionalString hasOverrides "source ${t.dir}/wallpaper-colors.sh"}
-
-  sed -i \
-    "s|#5277C3|''${NIX_BLUE}|g; \
-     s|#7EBAE4|''${NIX_CYAN}|g" \
-    mark.svg
-
-  rsvg-convert -w 280 mark.svg -o $out
+  rsvg-convert -w 320 ${../../assets/hrzn/hrzn-mark-${variant}.svg} -o $out
 ''

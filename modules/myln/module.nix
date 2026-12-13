@@ -1,7 +1,7 @@
 # Wires up the 'ask' and 'embed' tools as packages on each host.
 # SWphil gets Vulkan (cached build; CUDA recompiled from source on every bump). Everyone else gets CPU inference. Same interface.
 
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, sandbox, ... }:
 
 let
   cfg = config.myln;
@@ -37,27 +37,13 @@ let
 
   # The servers only read a world-readable model and talk on loopback, so they
   # run as a throwaway user instead of root.
-  sandbox = {
+  serverSandbox = sandbox // {
     DynamicUser = true;
-    ProtectSystem = "strict";
-    ProtectHome = true;
-    PrivateTmp = true;
     PrivateUsers = true;
-    NoNewPrivileges = true;
-    CapabilityBoundingSet = "";
-    ProtectKernelTunables = true;
-    ProtectKernelModules = true;
-    ProtectKernelLogs = true;
-    ProtectControlGroups = true;
-    ProtectClock = true;
-    ProtectHostname = true;
-    ProtectProc = "invisible";
+    # gpuSandbox opens the GPU nodes, and llama.cpp reads /proc/cpuinfo.
+    PrivateDevices = false;
+    ProcSubset = "all";
     RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
-    RestrictNamespaces = true;
-    RestrictRealtime = true;
-    RestrictSUIDSGID = true;
-    LockPersonality = true;
-    SystemCallArchitectures = "native";
     SystemCallFilter = [ "@system-service" "~@privileged" ];
     IPAddressAllow = "localhost";
     IPAddressDeny = "any";
@@ -66,7 +52,7 @@ let
 
   # Vulkan on the NVIDIA driver opens the render node and the /dev/nvidia*
   # nodes, and writes a shader cache (it went to /root/.nv while this ran as root).
-  gpuSandbox = name: sandbox // {
+  gpuSandbox = name: serverSandbox // {
     DevicePolicy = "closed";
     DeviceAllow = [
       "char-drm rw"
@@ -176,7 +162,7 @@ in
       after = [ "myln-inference.service" ];
       serviceConfig = {
         ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${cfg.inferenceIdleTime} 127.0.0.1:${toString cfg.inferenceBackendPort}";
-      } // sandbox // { PrivateDevices = true; };
+      } // serverSandbox // { PrivateDevices = true; };
     };
 
     systemd.services.myln-inference = {

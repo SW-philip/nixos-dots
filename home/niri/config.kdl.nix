@@ -1,7 +1,7 @@
-{ p, l, barHeight ? 45, cursorSize ? 48, isDesktop ? false, hasTouch ? !isDesktop, toggleOskBin ? "toggle-osk", launcherBin ? "launcher", sidebarToggleBin ? "swaync-toggle", lockScreenBin ? "hyprlock" }:
+{ p, l, mon, barHeight ? 45, cursorSize ? 48, isDesktop ? false, hasTouch ? !isDesktop, toggleOskBin ? "toggle-osk", launcherBin ? "launcher", workspaceStepBin ? "niri-workspace-step", sidebarToggleBin ? "swaync-toggle", lockScreenBin ? "hyprlock" }:
 let
-  # Remote-window colours: which accent is far enough from ROOT (the local focused border)
-  # depends on the theme, so rank FIFTH/SEVENTH/SOTTO by RGB distance from ROOT and hand
+  # Remote-window colours: which accent is far enough from SUN (the local focused border)
+  # depends on the theme, so rank MOON/STAR/METEOR by RGB distance from SUN and hand
   # the farthest to desktop, the next to surface, the last to retro/pi.
   hexDigit = {
     "0" = 0; "1" = 1; "2" = 2; "3" = 3; "4" = 4; "5" = 5; "6" = 6; "7" = 7; "8" = 8; "9" = 9;
@@ -12,7 +12,7 @@ let
   sq = x: x * x;
   dist2 = a: b:
     sq (hexByte a 1 - hexByte b 1) + sq (hexByte a 3 - hexByte b 3) + sq (hexByte a 5 - hexByte b 5);
-  ranked = builtins.sort (a: b: dist2 p.ROOT a > dist2 p.ROOT b) [ p.FIFTH p.SEVENTH p.SOTTO ];
+  ranked = builtins.sort (a: b: dist2 p.SUN a > dist2 p.SUN b) [ p.MOON p.STAR p.METEOR ];
   remoteColor = {
     desktop = builtins.elemAt ranked 0;
     surface = builtins.elemAt ranked 1;
@@ -58,13 +58,14 @@ input {
 // own import into systemd/D-Bus.
 
 // ── Outputs ────────────────────────────────────────────────
-// Desktop: dual 1080p
-output "DP-3" {
+// Desktop: dual 1080p, matched by EDID so a cable on another port still lands
+// right (lib/monitors.nix)
+output "${mon.left.id}" {
     mode "1920x1080@60.000"
     position x=0 y=0
     scale 1.25
 }
-output "DP-2" {
+output "${mon.right.id}" {
     mode "1920x1080@60.000"
     position x=1536 y=0
     scale 1.25
@@ -95,21 +96,21 @@ layout {
 
     border {
         width ${toString l.borderW}
-        active-color "${p.ROOT}"
+        active-color "${p.SUN}"
         // Neutral flat keyline, not a solid tone — 0x26/0xff ≈ 0.15,
-        // matching alpha(SCORE, 0.15) in home/waybar/style.nix.
-        inactive-color "${p.SCORE}26"
-        urgent-color "${p.FORTE}"
+        // matching alpha(LIGHT, 0.15) in home/waybar/style.nix.
+        inactive-color "${p.LIGHT}26"
+        urgent-color "${p.FLARE}"
     }
 
     shadow {
         // The house hard offset — same as waybar/swaync's shellOffset
-        // (3px 4px 0 0 rgba(STAFF, STAFF_A_DROP)). niri windows are shells.
+        // (3px 4px 0 0 rgba(UMBRA_RGB, UMBRA_A_DROP)). niri windows are shells.
         on
         softness 0
         spread 0
         offset x=3 y=4
-        color "rgba(${p.STAFF}, ${p.STAFF_A_DROP})"
+        color "rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_DROP})"
     }
 
     focus-ring {
@@ -205,7 +206,7 @@ overview {
         softness 40
         spread 6
         offset x=0 y=14
-        color "rgba(${p.STAFF}, ${p.STAFF_A_OUTER})"
+        color "rgba(${p.UMBRA_RGB}, ${p.UMBRA_A_OUTER})"
     }
 }
 
@@ -272,7 +273,7 @@ window-rule {
     match app-id="dev.prepko.quivr"
     open-floating true
     default-column-width { fixed 1100; }
-    default-window-height { fixed 520; }
+    default-window-height { fixed 620; }
     geometry-corner-radius 0
     clip-to-geometry true
 }
@@ -284,6 +285,12 @@ window-rule {
     match app-id="dev.prepko.keyring-prompter"
     open-floating true
     open-focused false
+}
+window-rule {
+    match app-id="dev.prepko.settings"
+    open-floating true
+    default-column-width { fixed 960; }
+    default-window-height { fixed 680; }
 }
 window-rule {
     match app-id="dev.prepko.lix-logout"
@@ -357,14 +364,19 @@ window-rule {
     match app-id="dev.eden_emu.eden"        // switch
     open-fullscreen true
 }
-// ppsspp (psp) and rpcs3 (ps3) below are UNVERIFIED best-guesses (from
-// each package's Exec name / declared StartupWMClass) — neither would
+// ppsspp (psp) below is an UNVERIFIED best-guess (from
+// its Exec name / declared StartupWMClass) — it wouldn't
 // launch a window in the sandbox used to confirm the others above. Check
-// with `niri msg windows` next time either is open and fix the app-id if
+// with `niri msg windows` next time it's open and fix the app-id if
 // it silently isn't going fullscreen.
 window-rule {
     match app-id="ppsspp"
-    match app-id="rpcs3"
+    open-fullscreen true
+}
+// ares (n64 homebrew via lib/retro-systems.nix aresRoms): app-id is also an
+// UNVERIFIED guess — confirm with `niri msg windows` the same way.
+window-rule {
+    match app-id="(?i)^ares$"
     open-fullscreen true
 }
 // pcsx2-qt (ps2) reports an empty app-id under niri (XWayland gap — see
@@ -376,19 +388,19 @@ window-rule {
 // Floating utilities (weather-radar, uniremote, drmis-pick) inherit the
 // layout{} shadow — no override. Their focus cue stays neutral (the flat
 // "thread" tone, 0x8c/0xff ≈ 0.55) so a transient popup never grabs the
-// ROOT accent. inactive-color is inherited (keyline).
+// SUN accent. inactive-color is inherited (keyline).
 window-rule {
     match is-floating=true
     border {
-        active-color "${p.SCORE}8c"
+        active-color "${p.LIGHT}8c"
     }
 }
 
 // Windows running on another fleet host (`on` / app-launch, via waypipe's
 // --title-prefix "[<host>] "). Shape first, shared by every host: square corners
 // (local windows are rounded), a 4px border (local is 2) and a hard offset shadow,
-// the house shadow's shape in the host's colour instead of STAFF. Colour per host
-// next, none of them ROOT (the local focused border), inactive dimmed so a remote
+// the house shadow's shape in the host's colour instead of UMBRA_RGB. Colour per host
+// next, none of them SUN (the local focused border), inactive dimmed so a remote
 // window stays recognisable when unfocused. After the is-floating rule so a
 // floating remote window keeps all of it.
 window-rule {
@@ -462,35 +474,44 @@ window-rule {
 }
 
 // ── Workspace routing ─────────────────────────────────────
+// Mirrors Pinnacle's tags (home/pinnacle/config/tags.lua): change both.
 // Multiple `match` lines in one window-rule are OR'd, so apps sharing a
 // destination workspace are grouped into a single block.
 window-rule {
-    match app-id="com.mitchellh.ghostty"
-    match app-id="dev.zed.Zed"
+    match app-id="^com\\.mitchellh\\.ghostty$"
+    match app-id="(?i)^dev\\.zed\\.zed$"
     open-on-workspace "code"
 }
 window-rule {
-    match app-id="firefox"
-    match app-id="thunderbird"
-    match app-id="element"
+    match app-id="^firefox$"
+    match app-id="^floorp"
+    match app-id="^zen-"
+    match app-id="^thunderbird$"
+    match app-id="(?i)^tor ?browser$"
     open-on-workspace "browse"
 }
 window-rule {
-    match app-id="vlc"
-    match app-id="steam"
-    match app-id="spotify"
+    match app-id="(?i)^(vlc|org\\.videolan\\.vlc)$"
+    match app-id="^mpv$"
+    match app-id="^steam$"
+    match app-id="(?i)qbittorrent|digikam|showfoto|^projectm|karmaviz"
     open-on-workspace "media"
 }
 window-rule {
-    match app-id="nwg-look"
-    match app-id="org.kde.kdenlive"
-    match app-id="krita"
-    match app-id="org.kde.easyeffects"
+    match app-id="^nwg-look$"
+    match app-id="(?i)kdenlive|losslesscut|easyeffects"
+    match app-id="(?i)helio|hydrogen|vmpk|qsynth|qpwgraph"
+    match app-id="(?i)openrgb|nvidia-settings|czkawka|krokiet|virt-manager|remote-viewer"
     open-on-workspace "scratch"
 }
-// File managers float over whatever workspace called them.
+// File managers and quick controls float over whatever workspace called them.
 window-rule {
     match app-id="nemo"
+    open-floating true
+}
+window-rule {
+    match app-id="^com\\.saivert\\.pwvucontrol$"
+    match app-id="^blueman-"
     open-floating true
 }
 window-rule {
@@ -501,6 +522,7 @@ window-rule {
 // a prefix match catches Writer/Calc/Impress/etc. under one rule.
 window-rule {
     match app-id="^libreoffice"
+    match app-id="^soffice"
     open-on-workspace "office"
 }
 // ── Layer rules ───────────────────────────────────────────
@@ -533,6 +555,7 @@ binds {
     Mod+V      hotkey-overlay-title="Clipboard history" { spawn "bash" "-c" "cliphist list | menu --dmenu | cliphist decode | wl-copy"; }
     Mod+B      hotkey-overlay-title="Toggle sidebar" { spawn "${sidebarToggleBin}"; }
     Mod+S hotkey-overlay-title="Settings" { spawn "settings"; }
+    Mod+Shift+S hotkey-overlay-title="Demo mode (hide personal details)" { spawn "bash" "-c" "notify-send -a Settings -u critical -t 2500 \"$(demo-mode toggle)\""; }
     ${if hasTouch then ''Mod+Shift+W hotkey-overlay-title="On-screen keyboard" { spawn "${toggleOskBin}"; }'' else ""}
     // Triple-finger tap on the touchpad = middle-click by niri's default
     // tap-button-map (left-right-middle), so this binding doubles as a
@@ -583,10 +606,11 @@ binds {
     Mod+Shift+3 { move-column-to-workspace 3; }
     Mod+Shift+4 { move-column-to-workspace 4; }
     Mod+Shift+5 { move-column-to-workspace 5; }
-    Mod+Tab              { focus-workspace-down; }
-    Mod+Shift+Tab        { focus-workspace-up; }
-    Mod+Ctrl+Tab         { move-column-to-workspace-down; }
-    Mod+Ctrl+Shift+Tab   { move-column-to-workspace-up; }
+    // Over the five named workspaces only, wrapping, never onto niri's trailing empty one.
+    Mod+Tab              { spawn "${workspaceStepBin}" "next"; }
+    Mod+Shift+Tab        { spawn "${workspaceStepBin}" "prev"; }
+    Mod+Ctrl+Tab         { spawn "${workspaceStepBin}" "next" "take"; }
+    Mod+Ctrl+Shift+Tab   { spawn "${workspaceStepBin}" "prev" "take"; }
 
     // Monitors
     Mod+Comma  { focus-monitor-left; }
@@ -597,7 +621,7 @@ binds {
     Mod+Ctrl+Shift+Period hotkey-overlay-title="Next theme" { spawn "drmis" "next"; }
     Mod+Ctrl+Shift+M      hotkey-overlay-title="Toggle light/dark" { spawn "drmis" "mode" "toggle"; }
     Mod+Ctrl+D hotkey-overlay-title="Monitors: both" { spawn "bash" "-c" "kanshictl switch desktop-dual && notify-send -a display -u low Monitors 'both'"; }
-    Mod+Ctrl+S hotkey-overlay-title="Monitors: DP-2 only" { spawn "bash" "-c" "kanshictl switch desktop-single-dp2 && notify-send -a display -u low Monitors 'DP-2 only'"; }
+    Mod+Ctrl+S hotkey-overlay-title="Monitors: right only" { spawn "bash" "-c" "kanshictl switch desktop-single-dp2 && notify-send -a display -u low Monitors 'Right monitor only'"; }
 
     // Panel edges (wing/ledger eww bars — see home/eww/scripts/panel-edge.sh)
     // One overlay line covers all four arrows.
@@ -636,7 +660,13 @@ binds {
 
     // Session
     Mod+Escape hotkey-overlay-title="Lock screen" { spawn "${lockScreenBin}"; }
-    Mod+Shift+E { quit; }
+    Mod+Shift+E hotkey-overlay-title="Power menu" { spawn "lix-logout-toggle"; }
     Mod+Shift+P hotkey-overlay-title="Monitors off" { power-off-monitors; }
 }
+
+// Screen-share rules, present only while demo mode is on (scripts/demo-mode.sh).
+include optional=true "demo.kdl"
+// Keyboard and pointer choices from Settings (scripts/desktop-prefs.py, whose
+// INPUT defaults mirror the input block above; its test checks they match).
+include optional=true "input.kdl"
 ''

@@ -11,6 +11,9 @@ let
         *) conn="" ;;
       esac
     fi
+    # tmux drops kitty-graphics APC sequences and fastfetch never wraps them for
+    # passthrough, so inside tmux the image logo silently vanishes; chafa's block art survives
+    [ -n "''${TMUX:-}" ] && set -- --logo-type chafa "$@"
     if [ -n "$conn" ] && [ -r "$ssh_cfg" ]; then
       exec fastfetch -c "$ssh_cfg" "$@"
     fi

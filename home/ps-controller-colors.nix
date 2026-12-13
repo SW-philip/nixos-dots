@@ -33,10 +33,10 @@ let
       mkdir -p "$STATE_DIR"
       touch "$ORDER_FILE"
 
-      # Player 1..4: primary accent, then the secondary accents. Not FORTE
-      # (it's ROOT in most themes) and no surface colors (STAGE/WING are
+      # Player 1..4: primary accent, then the secondary accents. Not FLARE
+      # (it's SUN in most themes) and no surface colors (DUSK/FADE are
       # backgrounds and read as "off" on a lightbar).
-      COLORS=("$ROOT" "$FIFTH" "$SEVENTH" "$SOTTO")
+      COLORS=("$SUN" "$MOON" "$STAR" "$METEOR")
 
       hex_channel() { # $1=#rrggbb  $2=0|1|2 (r/g/b)
         local h="''${1:1}" off=$(( $2 * 2 ))
@@ -140,7 +140,7 @@ in
   home.packages = [ colorScript ];
 
   systemd.user.services.ps-controller-colors = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
       Description = "Color connected PS4/PS5 controller lightbars from the active theme palette";
     };
     Service = {

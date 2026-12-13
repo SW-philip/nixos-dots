@@ -24,10 +24,12 @@ let
       return 1
     }
 
-    while pidof hyprlock >/dev/null 2>&1 && is_busy; do
+    while pidof hyprlock gtklock >/dev/null 2>&1 && is_busy; do
       sleep 60
     done
-    pidof hyprlock >/dev/null 2>&1 && niri msg action quit -s
+    # Same path as lix-logout: clients exit before niri, instead of all of them
+    # (and hyprlock) dying on a lost display and dumping core.
+    pidof hyprlock gtklock >/dev/null 2>&1 && ${pkgs.systemd}/bin/systemctl --user --no-block stop graphical-session.target
   '';
 
   # Desktop's DP monitors have no /sys/class/backlight node, so brightnessctl
@@ -49,6 +51,31 @@ let
     done
     true
   '';
+  # sqlch audio: the screen may lock, but idle must do nothing else.
+  # (Video holds its own idle inhibitor, sqlch/core/awake.py, so no listener fires.)
+  audioPlaying = ''[ "$(${pkgs.playerctl}/bin/playerctl -p sqlch status 2>/dev/null)" = Playing ]'';
+
+  # The marker keeps a skipped dim from "restoring" a stale saved brightness.
+  # desktop-prefs.py finds these two listeners by script name.
+  idleDim = pkgs.writeShellScript "idle-dim" ''
+    mark="''${XDG_RUNTIME_DIR:-/run/user/$UID}/idle-dimmed"
+    case "$1" in
+      dim)
+        ${audioPlaying} && exit 0
+        touch "$mark"
+        ${if config.myConfig.hasBacklight then "${pkgs.brightnessctl}/bin/brightnessctl -s s 10%" else "${ddcDim} dim"} ;;
+      restore)
+        [ -e "$mark" ] || exit 0
+        rm -f "$mark"
+        ${if config.myConfig.hasBacklight then "${pkgs.brightnessctl}/bin/brightnessctl -r" else "${ddcDim} restore"} ;;
+    esac
+  '';
+  idleScreenOff = pkgs.writeShellScript "idle-screen-off" ''
+    ${audioPlaying} && exit 0
+    niri msg action power-off-monitors 2>/dev/null
+    true
+  '';
+  lockSync = "${config.home.profileDirectory}/bin/lock-sync";
 in
 {
   programs.hyprlock.enable = true;
@@ -57,7 +84,7 @@ in
     enable = true;
     settings = {
       general = {
-        lock_cmd = "pidof hyprlock || ${config.myConfig.lockScreenScript}";
+        lock_cmd = "pidof hyprlock gtklock || ${config.myConfig.lockScreenScript}";
         unlock_cmd = "niri msg action do-screen-transition";
         before_sleep_cmd = if config.myConfig.idleLock then "loginctl lock-session" else "";
         after_sleep_cmd = "";
@@ -66,16 +93,27 @@ in
       listener = [
         {
           timeout = 240;
-          on-timeout = if config.myConfig.hasBacklight then "${pkgs.brightnessctl}/bin/brightnessctl -s s 10%" else "${ddcDim} dim";
-          on-resume = if config.myConfig.hasBacklight then "${pkgs.brightnessctl}/bin/brightnessctl -r" else "${ddcDim} restore";
+          on-timeout = "${idleDim} dim";
+          on-resume = "${idleDim} restore";
         }
-      ] ++ lib.optional config.myConfig.idleLock {
+      ] ++ lib.optional config.myConfig.idleLock ({
         timeout = if config.myConfig.isDesktop then 600 else 480;
-        on-timeout = "pidof hyprlock || ${config.myConfig.lockScreenScript}";
+        # Surface waits while desktop is in use (lock-sync defer-lock); the
+        # fallback covers accounts without lock-sync (guest).
+        on-timeout = if config.myConfig.isDesktop
+          then "pidof hyprlock gtklock || ${config.myConfig.lockScreenScript}"
+          else "LOCK_SYNC_LOCK_CMD=${config.myConfig.lockScreenScript} ${lockSync} defer-lock || pidof hyprlock gtklock || ${config.myConfig.lockScreenScript}";
+      } // lib.optionalAttrs (!config.myConfig.isDesktop) {
+        on-resume = "${lockSync} cancel-defer";
+      }) ++ lib.optional (config.myConfig.idleLock && config.myConfig.isDesktop) {
+        # Tells surface's deferred lock that desktop is in use.
+        timeout = 60;
+        on-timeout = "${lockSync} mark idle";
+        on-resume = "${lockSync} mark active";
       } ++ lib.optionals (!config.myConfig.isDesktop) [
         {
           timeout = 600;
-          on-timeout = "niri msg action power-off-monitors 2>/dev/null; true";
+          on-timeout = "${idleScreenOff}";
           on-resume = "niri msg action power-on-monitors 2>/dev/null; true";
         }
       ] ++ lib.optional (!config.myConfig.isDesktop) {

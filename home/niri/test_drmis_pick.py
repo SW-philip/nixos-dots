@@ -9,10 +9,10 @@ import drmis_tui as drmis
 def _themes():
     # (slug, family, dir, sh, colors) — same shape as get_all_themes()
     return [
-        ("citrus",     "Dark",  None, None, {"HALL": "#111111"}),
-        ("octopus",    "Dark",  None, None, {"HALL": "#222222"}),
-        ("eagles",     "Dark",  None, None, {"HALL": "#004c54"}),
-        ("rose-pine",  "Light", None, None, {"HALL": "#f4ede8"}),
+        ("citrus",     "Dark",  None, None, {"NIGHT": "#111111"}),
+        ("octopus",    "Dark",  None, None, {"NIGHT": "#222222"}),
+        ("eagles",     "Dark",  None, None, {"NIGHT": "#004c54"}),
+        ("rose-pine",  "Light", None, None, {"NIGHT": "#f4ede8"}),
     ]
 
 

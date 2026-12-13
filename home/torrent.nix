@@ -1,4 +1,4 @@
-{ pkgs, ports, ... }:
+{ pkgs, ports, osConfig, ... }:
 let
   webui = "http://127.0.0.1:${toString ports.qbittorrent-webui}";
 
@@ -36,9 +36,42 @@ let
       notify-send -a qbittorrent -i folder-download "qBittorrent" "Added, downloading to /srv/torrents"
     '';
   };
+  # `torbox <magnet|file>` sends it to TorBox's cloud downloader instead; bare
+  # `torbox` opens the dashboard. Key: `secrets add torbox_api_key --hosts desktop`.
+  torboxKey = osConfig.sops.secrets.torbox_api_key.path or "/run/secrets/torbox_api_key";
+  torbox = pkgs.writeShellApplication {
+    name = "torbox";
+    runtimeInputs = with pkgs; [ curl jq libnotify xdg-utils ];
+    text = ''
+      fail() { notify-send -a torbox -i network-error "TorBox" "$1"; exit 1; }
+
+      if [ $# -eq 0 ]; then
+        exec xdg-open https://torbox.app/dashboard
+      fi
+      [ -r ${torboxKey} ] || fail "No API key. Run: secrets add torbox_api_key --hosts desktop"
+      for t in "$@"; do
+        if [ -f "$t" ]; then field=(-F "file=@$t"); else field=(--form-string "magnet=$t"); fi
+        resp=$(curl -s https://api.torbox.app/v1/api/torrents/createtorrent \
+          -H @<(printf 'Authorization: Bearer %s\n' "$(cat ${torboxKey})") "''${field[@]}") \
+          || fail "Couldn't reach TorBox."
+        [ "$(jq -r .success <<<"$resp")" = true ] \
+          || fail "$(jq -r '.detail // "Unknown error"' <<<"$resp")"
+      done
+      notify-send -a torbox -i folder-download "TorBox" "$(jq -r '.detail // "Added"' <<<"$resp")"
+    '';
+  };
 in
 {
-  home.packages = [ torrent ];
+  home.packages = [ torrent torbox ];
+
+  xdg.desktopEntries.torbox = {
+    name = "TorBox";
+    genericName = "Cloud torrent downloader";
+    exec = "${torbox}/bin/torbox %U";
+    icon = "folder-download";
+    categories = [ "Network" "FileTransfer" "P2P" ];
+    mimeType = [ "x-scheme-handler/magnet" "application/x-bittorrent" ];
+  };
 
   xdg.desktopEntries.torrent = {
     name = "qBittorrent";

@@ -12,6 +12,9 @@ touch "$FAVES"
 # menu --dmenu: centered, flat, colours from ~/.config/rofi/colors.rasi.
 launcher=(menu --dmenu --lines 14)
 
+# A missing notification daemon must not abort the menu under set -e.
+notify() { notify-send -a wifi "Wi-Fi" "$@" 2>/dev/null || true; }
+
 WIFI_LOG=$(mktemp)
 trap 'rm -f "$WIFI_LOG"' EXIT
 
@@ -78,7 +81,7 @@ choice=$(printf '%s\n' "${choices[@]}" | "${launcher[@]}" --prompt '📡 wifi:')
 [[ -z "$choice" ]] && exit 0
 
 if [[ "$choice" == *"Rescan networks"* ]]; then
-  notify-send -a wifi "Wi-Fi" "🔁 rescanning..."
+  notify "🔁 rescanning..."
   # List now uses --rescan no, so force a real scan here before re-opening.
   nmcli dev wifi list --rescan yes >/dev/null 2>&1 || true
   exec "$0"
@@ -100,23 +103,23 @@ if [[ "$ssid" == "$active_ssid" ]]; then
   if [[ "$action" == "toggle favorite" ]]; then
     if grep -qxF "$ssid" "$FAVES"; then
       grep -vxF "$ssid" "$FAVES" > "$FAVES.tmp" && mv "$FAVES.tmp" "$FAVES"
-      notify-send -a wifi "Wi-Fi" "Removed $ssid from favorites"
+      notify "Removed $ssid from favorites"
     else
       echo "$ssid" >> "$FAVES"
-      notify-send -a wifi "Wi-Fi" "Added $ssid to favorites"
+      notify "Added $ssid to favorites"
     fi
     exit 0
   fi
 
   nmcli con down "$ssid" || true
-  notify-send -a wifi "Wi-Fi" "📴 disconnected from $ssid"
+  notify "📴 disconnected from $ssid"
   exit 0
 fi
 
-notify-send -a wifi "Wi-Fi" "connecting to $ssid..."
+notify "connecting to $ssid..."
 
 if nmcli -w 10 dev wifi connect "$ssid" >"$WIFI_LOG" 2>&1; then
-  notify-send -a wifi "Wi-Fi" "✅ connected to $ssid"
+  notify "✅ connected to $ssid"
   exit 0
 fi
 
@@ -125,10 +128,10 @@ if grep -qi "Secrets were required" "$WIFI_LOG"; then
   [[ -z "$pass" ]] && exit 0
 
   if nmcli dev wifi connect "$ssid" password "$pass"; then
-    notify-send -a wifi "Wi-Fi" "✅ connected to $ssid"
+    notify "✅ connected to $ssid"
   else
-    notify-send -a wifi "Wi-Fi" "❌ authentication failed"
+    notify "❌ authentication failed"
   fi
 else
-  notify-send -a wifi "Wi-Fi" "❌ failed to connect to $ssid"
+  notify "❌ failed to connect to $ssid"
 fi

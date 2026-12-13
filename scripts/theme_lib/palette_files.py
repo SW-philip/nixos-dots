@@ -9,38 +9,38 @@ from theme_lib.colormath import _hex_to_hsl, _hsl_to_hex, _theme_mode
 
 
 def write_nix(path: Path, p: dict, name: str):
-    # allThemes falls back to TEMPO == "13px" for light themes; say it outright instead.
-    is_light_line = "  isLight = true;\n" if _theme_mode(p["HALL"]) == "light" else ""
+    # allThemes falls back to ARC == "13px" for light themes; say it outright instead.
+    is_light_line = "  isLight = true;\n" if _theme_mode(p["NIGHT"]) == "light" else ""
     path.write_text(f"""\
 {{
   # ── Ground ────────────────────────────────────────────────────
-  HALL  = "{p['HALL']}";
-  STAGE = "{p['STAGE']}";
-  WING  = "{p['WING']}";
-  MUTE  = "{p['MUTE']}";
-  DIM   = "{p['DIM']}";
+  NIGHT = "{p['NIGHT']}";
+  DUSK  = "{p['DUSK']}";
+  FADE  = "{p['FADE']}";
+  GLOAM = "{p['GLOAM']}";
+  MURK  = "{p['MURK']}";
 
   # ── Ink ───────────────────────────────────────────────────────
-  SCORE = "{p['SCORE']}";
-  LYRIC = "{p['LYRIC']}";
-  REST  = "{p['REST']}";
+  LIGHT = "{p['LIGHT']}";
+  DAWN  = "{p['DAWN']}";
+  HAZE  = "{p['HAZE']}";
 
   # ── Accent ────────────────────────────────────────────────────
-  ROOT    = "{p['ROOT']}";
-  FIFTH   = "{p['FIFTH']}";
-  SEVENTH = "{p['SEVENTH']}";
-  SOTTO   = "{p['SOTTO']}";
+  SUN    = "{p['SUN']}";
+  MOON   = "{p['MOON']}";
+  STAR   = "{p['STAR']}";
+  METEOR = "{p['METEOR']}";
 
   # ── Signal ────────────────────────────────────────────────────
-  FORTE   = "{p['FORTE']}";
-  FERMATA = "{p['FERMATA']}";
-  PIANO   = "{p['PIANO']}";
-  TACET   = "{p['TACET']}";
+  FLARE   = "{p['FLARE']}";
+  AURORA  = "{p['AURORA']}";
+  SPOT    = "{p['SPOT']}";
+  ECLIPSE = "{p['ECLIPSE']}";
 
   # ── Edge ──────────────────────────────────────────────────────
-  BAR    = "{p['BAR']}";
-  LEDGER = "{p['LEDGER']}";
-  SHADOW = "{p['SHADOW']}";
+  HORIZON = "{p['HORIZON']}";
+  CORONA  = "{p['CORONA']}";
+  UMBRA   = "{p['UMBRA']}";
 
   # ── Shell ─────────────────────────────────────────────────────
   PIT         = "{p['PIT']}";
@@ -48,44 +48,44 @@ def write_nix(path: Path, p: dict, name: str):
   PIT_OVERLAY = "{p['PIT_OVERLAY']}";
 
   # ── Charge ────────────────────────────────────────────────────
-  CHG_FF      = "{p['CHG_FF']}";
-  CHG_MF      = "{p['CHG_MF']}";
-  CHG_MP      = "{p['CHG_MP']}";
-  CHG_PP      = "{p['CHG_PP']}";
-  CHG_MORENDO = "{p['CHG_MORENDO']}";
+  CHG_FULL     = "{p['CHG_FULL']}";
+  CHG_GIBBOUS  = "{p['CHG_GIBBOUS']}";
+  CHG_HALF     = "{p['CHG_HALF']}";
+  CHG_CRESCENT = "{p['CHG_CRESCENT']}";
+  CHG_NEW      = "{p['CHG_NEW']}";
 
   # ── Meta ──────────────────────────────────────────────────────
-  TEMPO   = "{p['TEMPO']}";
-{is_light_line}  MEASURE = "{p['MEASURE']}";
-  STAFF   = "{p['STAFF']}";
-  STAFF_A_OUTER     = "{p['STAFF_A_OUTER']}";
-  STAFF_A_DROP      = "{p['STAFF_A_DROP']}";
-  STAFF_A_HOVER     = "{p['STAFF_A_HOVER']}";
-  STAFF_A_INSET_TOP = "{p['STAFF_A_INSET_TOP']}";
-  STAFF_A_INSET_BOT = "{p['STAFF_A_INSET_BOT']}";
-  STAFF_A_BORDER    = "{p['STAFF_A_BORDER']}";
+  ARC               = "{p['ARC']}";
+{is_light_line}  HALO              = "{p['HALO']}";
+  UMBRA_RGB         = "{p['UMBRA_RGB']}";
+  UMBRA_A_OUTER     = "{p['UMBRA_A_OUTER']}";
+  UMBRA_A_DROP      = "{p['UMBRA_A_DROP']}";
+  UMBRA_A_HOVER     = "{p['UMBRA_A_HOVER']}";
+  UMBRA_A_INSET_TOP = "{p['UMBRA_A_INSET_TOP']}";
+  UMBRA_A_INSET_BOT = "{p['UMBRA_A_INSET_BOT']}";
+  UMBRA_A_BORDER    = "{p['UMBRA_A_BORDER']}";
 
   # ── Derived ───────────────────────────────────────────────────
-  ROOT_RGB  = "{p['ROOT_RGB']}";
-  FORTE_RGB = "{p['FORTE_RGB']}";
-  GRAD_STAGE_HI = "{p['GRAD_STAGE_HI']}";
-  GRAD_STAGE_LO = "{p['GRAD_STAGE_LO']}";
-  GRAD_WING_HI  = "{p['GRAD_WING_HI']}";
-  GRAD_WING_LO  = "{p['GRAD_WING_LO']}";
-  GRAD_HALL_HI  = "{p['GRAD_HALL_HI']}";
-  GRAD_HALL_LO  = "{p['GRAD_HALL_LO']}";
+  SUN_RGB       = "{p['SUN_RGB']}";
+  FLARE_RGB     = "{p['FLARE_RGB']}";
+  GRAD_DUSK_HI  = "{p['GRAD_DUSK_HI']}";
+  GRAD_DUSK_LO  = "{p['GRAD_DUSK_LO']}";
+  GRAD_FADE_HI  = "{p['GRAD_FADE_HI']}";
+  GRAD_FADE_LO  = "{p['GRAD_FADE_LO']}";
+  GRAD_NIGHT_HI = "{p['GRAD_NIGHT_HI']}";
+  GRAD_NIGHT_LO = "{p['GRAD_NIGHT_LO']}";
 }}
 """)
 
-SEED_KEYS = ("HALL", "TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT")
+SEED_KEYS = ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS")
 
 
 def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
     """Writes a full shell-compatible palette for Waybar and wallpaper scripts.
 
-    `seeds` are the 5 original input colors (HALL/TONIC/MEDIANT/DOMINANT/SUBDOMINANT), emitted as
+    `seeds` are the 5 original input colors (NIGHT/MARS/VENUS/NEPTUNE/URANUS), emitted as
     SEED_* exports so `auto-theme.py --batch --force` can re-derive the palette
-    later — the musical schema itself no longer carries them.
+    later — the hrzn palette itself no longer carries them.
     """
     lines = [
         "#!/usr/bin/env bash",
@@ -107,8 +107,8 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
     # couple hex digits of each other), so themes stopped reading as themed
     # at all and just looked like plain grey. 0.30/0.15 keeps the paper base
     # muted while still separating themes (visually verified 2026-07-05).
-    _wsh, _wss, _wsl = _hex_to_hsl(p.get("HALL", "#1a1a1a"))
-    _wh = _wsh if _wss >= 0.15 else _hex_to_hsl(p.get("FORTE", "#808080"))[0]
+    _wsh, _wss, _wsl = _hex_to_hsl(p.get("NIGHT", "#1a1a1a"))
+    _wh = _wsh if _wss >= 0.15 else _hex_to_hsl(p.get("FLARE", "#808080"))[0]
     if _wsl < 0.5:
         _bg_dark  = _hsl_to_hex(_wh, 0.30, 0.17)
         _bg_light = _hsl_to_hex(_wh, 0.32, 0.29)
@@ -120,11 +120,11 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
         "# --- Wallpaper Mapping ---",
         f'export BG_DARK="{_bg_dark}"',
         f'export BG_LIGHT="{_bg_light}"',
-        f'export ICE_SHADOW="{p.get("HALL", "#1a1a1a")}"',
-        f'export ICE_MID="{p.get("FORTE", p.get("SOTTO", "#ff00ff"))}"',
-        f'export ICE_HIGHLIGHT="{p.get("FIFTH", p.get("ROOT", "#ffffff"))}"',
-        f'export CONE_SHADOW="{p.get("PIANO", "#965a28")}"',
-        f'export CONE_MID="{p.get("SOTTO", "#d28e46")}"',
+        f'export ICE_SHADOW="{p.get("NIGHT", "#1a1a1a")}"',
+        f'export ICE_MID="{p.get("FLARE", p.get("METEOR", "#ff00ff"))}"',
+        f'export ICE_HIGHLIGHT="{p.get("MOON", p.get("SUN", "#ffffff"))}"',
+        f'export CONE_SHADOW="{p.get("SPOT", "#965a28")}"',
+        f'export CONE_MID="{p.get("METEOR", "#d28e46")}"',
         'export STICKER_COLOR="#ffffff"'
     ])
 

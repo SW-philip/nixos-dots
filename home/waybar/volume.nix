@@ -15,7 +15,7 @@ in {
     programs.waybar.settings.${bar}."custom/volume" = {
       exec = "${volScript}/bin/volume stream";
       return-type = "json";
-      # The feed follows PipeWire itself (media keys, pavucontrol, BT remotes),
+      # The feed follows PipeWire itself (media keys, the mixer, BT remotes),
       # so there is no signal and a click must not respawn it.
       exec-on-event = false;
       restart-interval = 3;
@@ -23,9 +23,9 @@ in {
       on-click-right = "${config.home.homeDirectory}/.config/waybar/scripts/volume-popup.sh";
     }
     # Surface's 3-finger tap = middle-click compositor-wide (see
-    # home/niri/config.kdl.nix), so pavucontrol moves to double-click there.
+    # home/niri/config.kdl.nix), so the mixer moves to double-click there.
     // (if config.myConfig.hasTouch
-        then { on-double-click-middle = "${pkgs.pavucontrol}/bin/pavucontrol"; }
-        else { on-click-middle = "${pkgs.pavucontrol}/bin/pavucontrol"; });
+        then { on-double-click-middle = "${pkgs.pwvucontrol}/bin/pwvucontrol"; }
+        else { on-click-middle = "${pkgs.pwvucontrol}/bin/pwvucontrol"; });
   };
 }

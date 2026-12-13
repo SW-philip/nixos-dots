@@ -23,6 +23,7 @@ from .clock import clock_text, date_text
 from .colors import css_rgba, hex_to_rgb
 from .mark import tint_svg
 from .palette import Palette
+from .sessions import pinned_index
 from .snark import pick_snark_line
 
 WALLPAPER = "/run/greeter/wallpaper-img"
@@ -42,8 +43,10 @@ def _css_rgb(hex_color: str) -> str:
 
 class GreeterWindow(Gtk.ApplicationWindow):
     def __init__(self, app, palette: Palette, users, sessions, ipc, on_success,
-                 scale=1.0, field_scale=None, default_user=None):
+                 scale=1.0, field_scale=None, default_user=None, pins=None, windowed=False):
         super().__init__(application=app)
+        self.pins = pins or {}
+        self.windowed = windowed
         self.palette = palette
         self.users = users or ["user"]
         self.sessions = sessions or [{"id": "niri", "name": "Niri", "exec": "niri-session"}]
@@ -53,11 +56,15 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.field_scale = field_scale if field_scale and field_scale > 0 else self.scale
         self.user_idx = self.users.index(default_user) if default_user in self.users else 0
         self.session_idx = 0
+        self._sync_pin()
 
         self._apply_css()
         # Layer-shell (all edges, overlay) when the compositor advertises it, which
-        # is how sway runs the greeter; plain fullscreen otherwise.
-        if _HAVE_LAYER_SHELL and LayerShell.is_supported():
+        # is how sway runs the greeter; plain fullscreen otherwise. Windowed does
+        # neither, so sway tiles it and an on-screen keyboard can take its share.
+        if windowed:
+            pass
+        elif _HAVE_LAYER_SHELL and LayerShell.is_supported():
             LayerShell.init_for_window(self)
             LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
             for edge in ("LEFT", "RIGHT", "TOP", "BOTTOM"):
@@ -126,7 +133,7 @@ class GreeterWindow(Gtk.ApplicationWindow):
 
     def _nix_mark_path(self) -> str:
         """The shared nix-flake SVG recoloured to the palette's muted ink
-        (REST role, self.palette.date), written to the runtime dir. Falls
+        (HAZE role, self.palette.date), written to the runtime dir. Falls
         back to the untinted asset on any read/write error."""
         src = resources.files("greeter") / "assets" / "nix-flake.svg"
         try:
@@ -208,6 +215,7 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.session_btn.set_halign(Gtk.Align.CENTER)
         self.session_btn.connect("clicked", self._cycle_session)
         auth.append(self.session_btn)
+        self._sync_pin()
 
         # ── overlay: wallpaper (or .root ground) · band · auth · power ──
         overlay = Gtk.Overlay()
@@ -219,8 +227,19 @@ class GreeterWindow(Gtk.ApplicationWindow):
             overlay.set_child(paper)
         else:
             overlay.set_child(Gtk.Box(hexpand=True, vexpand=True))
-        overlay.add_overlay(band)
-        overlay.add_overlay(auth)
+        if self.windowed:
+            # The window can lose half its height to a keyboard, so one centred
+            # column: the offsets above assume the whole screen.
+            band.remove_css_class("scrim")
+            auth.set_margin_top(round(14 * s))
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            column.set_valign(Gtk.Align.CENTER)
+            column.append(band)
+            column.append(auth)
+            overlay.add_overlay(column)
+        else:
+            overlay.add_overlay(band)
+            overlay.add_overlay(auth)
 
         power = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=round(10 * s))
         power.set_halign(Gtk.Align.END)
@@ -241,9 +260,20 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.date_lbl.set_label(date_text())
         return GLib.SOURCE_CONTINUE
 
+    def _sync_pin(self):
+        """Lock the session to the selected user's pin; refuse, not just default."""
+        idx = pinned_index(self.sessions, self.pins, self.users[self.user_idx])
+        if idx is not None:
+            self.session_idx = idx
+        btn = getattr(self, "session_btn", None)
+        if btn is not None:
+            btn.set_label(f"{self.sessions[self.session_idx]['name']}  ▾")
+            btn.set_sensitive(idx is None)
+
     def _cycle_user(self, _btn):
         self.user_idx = (self.user_idx + 1) % len(self.users)
         self.user_btn.set_label(f"{self.users[self.user_idx]}  ▾")
+        self._sync_pin()
         self.pw.remove_css_class("fail")
         try:
             self.ipc.cancel_session()
@@ -274,6 +304,7 @@ class GreeterWindow(Gtk.ApplicationWindow):
                     None if amt in ("info", "error") else password)
                 resp = self.ipc.post_response(answer)
             if resp.get("type") == "success":
+                self._sync_pin()
                 session = self.sessions[self.session_idx]
                 cmd = session["exec"].split() or ["niri-session"]
                 start = self.ipc.start_session(cmd)
@@ -290,8 +321,10 @@ class GreeterWindow(Gtk.ApplicationWindow):
 
 class GreeterApp(Gtk.Application):
     def __init__(self, palette, users, sessions, ipc, scale=1.0, field_scale=None,
-                 default_user=None):
+                 default_user=None, pins=None, windowed=False):
         super().__init__(application_id="dev.prepko.greeter")
+        self._pins = pins
+        self._windowed = windowed
         self._args = (palette, users, sessions, ipc)
         self._scale = scale
         self._field_scale = field_scale
@@ -300,7 +333,8 @@ class GreeterApp(Gtk.Application):
     def do_activate(self):
         win = GreeterWindow(self, *self._args, on_success=self.quit,
                             scale=self._scale, field_scale=self._field_scale,
-                            default_user=self._default_user)
+                            default_user=self._default_user, pins=self._pins,
+                            windowed=self._windowed)
         win.present()
         GLib.timeout_add_seconds(_CLOCK_TICK_S, win.tick_clock)
 

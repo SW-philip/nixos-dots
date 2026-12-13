@@ -18,7 +18,7 @@ JSON
 shim pw-dump 'cat "$PW_JSON"'
 export PW_JSON="$T/pw.json"
 shim wpctl 'echo "Volume: 0.50"'
-shim pavucontrol
+shim pwvucontrol
 shim setsid
 shim notify-send
 
@@ -55,7 +55,7 @@ assert_has "volume up" "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" "$(cat
 
 : > "$FAKE_LOG"; printf 'Open mixer\n' > "$PICKS"
 bash "$H"
-assert_has "mixer launched" "pavucontrol" "$(cat "$FAKE_LOG")"
+assert_has "mixer launched" "pwvucontrol" "$(cat "$FAKE_LOG")"
 
 : > "$PICKS"
 bash "$H"; rc=$?

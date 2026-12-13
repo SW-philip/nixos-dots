@@ -7,6 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/settings_testlib.sh"
 H="$SETTINGS_DIR/display.sh"
 
 shim kanshictl
+shim monitor-port 'echo DP-2'
 shim niri '[[ "$*" == *focused-output* ]] && echo "{\"name\":\"DP-1\"}"
 [[ "$*" == *"--json outputs"* ]] && echo "{\"DP-2\":{\"logical\":{\"scale\":${DP2_SCALE:-1.25}}}}"
 exit 0'
@@ -17,7 +18,7 @@ FLAG="$XDG_RUNTIME_DIR/sunshine-streaming"
 
 out=$(SETTINGS_CAPS="desktop" bash "$H" --list)
 assert_has "desktop: both monitors" "Both monitors" "$out"
-assert_has "desktop: dp-2 only" "DP-2 only" "$out"
+assert_has "desktop: right monitor only" "Right monitor only" "$out"
 assert_has "desktop: moonlight toggle" "Moonlight mode: off" "$out"
 assert_has "desktop: scale submenu" "Scale" "$out"
 assert_lacks "desktop: no brightness" "Brightness" "$out"

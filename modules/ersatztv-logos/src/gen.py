@@ -3,7 +3,7 @@
 # Run: nix-shell -p "python3.withPackages (ps: [ ps.fonttools ])" librsvg --run "python3 gen.py <fontdir> <outdir> [n...]",
 # then rsvg-convert -w 800 each SVG and trim (magick -trim) into ../<n>.png.
 #!/usr/bin/env python3
-"""ErsatzTV channel logos 1-5, 8, 9, 21: one distinct typeface, palette and
+"""ErsatzTV channel logos 1-9, 21: one distinct typeface, palette and
 icon each. Text is converted to outlines so the SVGs need no fonts.
 
     gen.py <fontdir> <outdir> [n...]     # only those channels, else all
@@ -132,11 +132,9 @@ def little_kids():
     return svg(max(x1, x2) + 30, 275, "".join(body))
 
 
-# 3 Big Kids: comic starburst, Bangers, rocket
-def big_kids():
+# 3 Cartoons: comic starburst, Bangers, rocket
+def cartoons():
     F = "Bangers-Regular.ttf"
-    l1 = text(F, "BIG", 150, 0, 0, 6)
-    l2 = text(F, "KIDS!", 150, 0, 0, 6)
     cx, cy, R = 150, 150, 135
     pts = []
     for i in range(32):
@@ -158,10 +156,8 @@ def big_kids():
                 '<circle cx="0" cy="-22" r="17" fill="#3a86ff" stroke="#111" stroke-width="8"/>'
                 '<path d="M-16 52 Q0 105 16 52 Z" fill="#ff7b00" stroke="#111" stroke-width="7" stroke-linejoin="round"/></g>')
     x0 = 310
-    d1, *_ = text(F, "BIG", 150, x0, 140, 6)
-    d2, _, x2, *_ = text(F, "KIDS!", 150, x0 + 20, 285, 6)
-    for d in (d1, d2):
-        body.append(f'<g transform="skewX(-8)">{layered(d, "#e63946", outline="#111", ow=14, shadow="#1d4ed8", dx=9, dy=9)}</g>')
+    d, _, x2, *_ = text(F, "CARTOONS!", 170, x0 + 20, 212, 6)
+    body.append(f'<g transform="skewX(-8)">{layered(d, "#e63946", outline="#111", ow=14, shadow="#1d4ed8", dx=9, dy=9)}</g>')
     return svg(x2 + 30, 310, "".join(body))
 
 
@@ -229,6 +225,38 @@ def music_videos():
     return svg(W, H, "".join(body), defs)
 
 
+# 6 Kids Live Action: clapperboard, Luckiest Guy
+def live_action():
+    F = "LuckiestGuy-Regular.ttf"
+    ink, sun, coral, sky = "#1b1f3b", "#ffd23f", "#ff5a5f", "#22b8f0"
+    body = [f'<rect x="20" y="120" width="250" height="160" rx="18" fill="{sky}" stroke="{ink}" stroke-width="12"/>']
+    bar = "".join(f'<path d="M{20 + i * 62} 0 h31 l-22 44 h-31 Z" fill="#ffffff"/>' for i in range(1, 4))
+    for tf in ("translate(20 76)", "translate(20 74) rotate(-14 0 44)"):
+        body.append(f'<g transform="{tf}"><rect width="250" height="44" rx="8" fill="{ink}" stroke="{ink}" stroke-width="12"/>{bar}</g>')
+    body.append(f'<path d="M118 165 L188 202 L118 239 Z" fill="{sun}" stroke="{ink}" stroke-width="10" stroke-linejoin="round"/>')
+    d1, _, a1, *_ = text(F, "KIDS LIVE", 110, 310, 150, 3)
+    d2, _, a2, *_ = text(F, "ACTION", 130, 310, 275, 4)
+    body.append(layered(d1, sun, outline=ink, ow=16, shadow=coral, dx=6, dy=6))
+    body.append(layered(d2, coral, outline=ink, ow=16, shadow=sky, dx=6, dy=6))
+    return svg(max(a1, a2) + 30, 310, "".join(body))
+
+
+# 7 Anime: blue speed lines around a yellow disc, Bangers
+def anime():
+    F = "Bangers-Regular.ttf"
+    ink, red, pink, cream, sky, sun = "#1a1030", "#e6263f", "#ff6fa8", "#fff4e0", "#22b8f0", "#ffd84d"
+    cx, cy = 150, 150
+    body = [f'<circle cx="{cx}" cy="{cy}" r="132" fill="{cream}" stroke="{ink}" stroke-width="11"/>']
+    for i in range(16):
+        a, b = (i / 16 * 2 * math.pi, (i + 0.5) / 16 * 2 * math.pi)
+        body.append(f'<polygon points="{cx},{cy} {cx + 126 * math.cos(a):.1f},{cy + 126 * math.sin(a):.1f} '
+                    f'{cx + 126 * math.cos(b):.1f},{cy + 126 * math.sin(b):.1f}" fill="{sky}"/>')
+    body.append(f'<circle cx="{cx}" cy="{cy}" r="66" fill="{sun}" stroke="{ink}" stroke-width="10"/>')
+    d, _, x1, *_ = text(F, "ANIME", 210, 340, 225, 8)
+    body.append(f'<g transform="skewX(-8)">{layered(d, red, outline=ink, ow=18, shadow=pink, dx=9, dy=9)}</g>')
+    return svg(x1 + 30, 300, "".join(body))
+
+
 # 8 Science!: flask + Audiowide
 def science():
     F = "Audiowide-Regular.ttf"
@@ -293,8 +321,8 @@ def movie_night():
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-LOGOS = {"1": kids_movies, "2": little_kids, "3": big_kids, "4": retro_toons,
-         "5": music_videos, "8": science, "9": retro, "21": movie_night}
+LOGOS = {"1": kids_movies, "2": little_kids, "3": cartoons, "4": retro_toons,
+         "5": music_videos, "6": live_action, "7": anime, "8": science, "9": retro, "21": movie_night}
 for n, fn in LOGOS.items():
     if sys.argv[3:] and n not in sys.argv[3:]:
         continue

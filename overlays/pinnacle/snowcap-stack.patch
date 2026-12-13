@@ -1,0 +1,119 @@
+diff --git a/snowcap/api/lua/snowcap/widget.lua b/snowcap/api/lua/snowcap/widget.lua
+index 44fbdfd7..156b25da 100644
+--- a/snowcap/api/lua/snowcap/widget.lua
++++ b/snowcap/api/lua/snowcap/widget.lua
+@@ -39,6 +39,10 @@
+ ---@field mouse_area snowcap.widget.MouseArea?
+ ---@field text_input snowcap.widget.TextInput?
+ ---@field touch_area snowcap.widget.TouchArea?
++---@field stack snowcap.widget.Stack?
++
++---@class snowcap.widget.Stack
++---@field children snowcap.widget.WidgetDef[]
+ 
+ ---@class snowcap.widget.Border
+ ---@field color snowcap.widget.Color?
+@@ -920,6 +924,17 @@ local function touch_area_into_api(def)
+     }
+ end
+ 
++---@param def snowcap.widget.Stack
++---@return snowcap.widget.v1.Stack
++local function stack_into_api(def)
++    local children = {}
++    for _, child in ipairs(def.children or {}) do
++        table.insert(children, widget.widget_def_into_api(child))
++    end
++    ---@type snowcap.widget.v1.Stack
++    return { children = children }
++end
++
+ ---@param def snowcap.widget.WidgetDef
+ ---@return snowcap.widget.v1.WidgetDef
+ function widget.widget_def_into_api(def)
+@@ -956,6 +971,9 @@ function widget.widget_def_into_api(def)
+     if def.touch_area then
+         def.touch_area = touch_area_into_api(def.touch_area)
+     end
++    if def.stack then
++        def.stack = stack_into_api(def.stack)
++    end
+ 
+     return def --[[@as snowcap.widget.v1.WidgetDef]]
+ end
+@@ -1117,6 +1135,15 @@ function widget.touch_area(touch_area)
+     }
+ end
+ 
++---@param stack snowcap.widget.Stack
++---
++---@return snowcap.widget.WidgetDef
++function widget.stack(stack)
++    return {
++        stack = stack,
++    }
++end
++
+ ---@private
+ ---@lcat nodoc
+ ---@param wgt snowcap.widget.WidgetDef
+@@ -1144,6 +1171,10 @@ function widget._traverse_widget_tree(wgt, callbacks, with_widget)
+         widget._traverse_widget_tree(wgt.mouse_area.child, callbacks, with_widget)
+     elseif wgt.touch_area then
+         widget._traverse_widget_tree(wgt.touch_area.child, callbacks, with_widget)
++    elseif wgt.stack then
++        for _, w in ipairs(wgt.stack.children or {}) do
++            widget._traverse_widget_tree(w, callbacks, with_widget)
++        end
+     end
+ end
+ 
+diff --git a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
+index c08ed13d..a02b9362 100644
+--- a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
++++ b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
+@@ -169,9 +169,15 @@ message WidgetDef {
+     MouseArea mouse_area = 10;
+     TextInput text_input = 11;
+     TouchArea touch_area = 12;
++    Stack stack = 13;
+   }
+ }
+ 
++// Children drawn over one another; the first sets the size.
++message Stack {
++  repeated WidgetDef children = 1;
++}
++
+ message Text {
+   string text = 1;
+   optional Length width = 2;
+diff --git a/snowcap/src/api/widget/v1.rs b/snowcap/src/api/widget/v1.rs
+index f24cc687..d420fe42 100644
+--- a/snowcap/src/api/widget/v1.rs
++++ b/snowcap/src/api/widget/v1.rs
+@@ -686,6 +686,24 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+ 
+             Some(f)
+         }
++        widget_def::Widget::Stack(widget::v1::Stack { children }) => {
++            let children_widget_fns = children
++                .into_iter()
++                .flat_map(widget_def_to_fn)
++                .collect::<Vec<_>>();
++
++            let f: ViewFn = Box::new(move || {
++                let mut stack = iced::widget::Stack::new().clip(true);
++
++                for child in children_widget_fns.iter() {
++                    stack = stack.push(child());
++                }
++
++                stack.into()
++            });
++
++            Some(f)
++        }
+         widget_def::Widget::InputRegion(input_region) => {
+             let widget::v1::InputRegion {
+                 add,

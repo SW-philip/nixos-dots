@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from theme_lib.legibility import legibility_problems
-from theme_lib.musical import to_musical
+from theme_lib.sky import to_sky
 from theme_lib.naming import slugify
 from theme_lib.palette_files import SEED_KEYS, write_nix, write_sh
 from theme_lib.paths import DARK_DIR, MAKE_WALLPAPER, NIXOS_ROOT, THEMES_ROOT
@@ -39,7 +39,7 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
 
     `raw_seeds`, when given, are the caller's pre-derivation input colors — pass
     these whenever `palette` went through `derive_full_palette`'s accent
-    harmonizer, since the harmonizer can move TONIC/MEDIANT/DOMINANT/SUBDOMINANT
+    harmonizer, since the harmonizer can move MARS/VENUS/NEPTUNE/URANUS
     to different hues and `palette` no longer reflects what was actually fed in.
     Without this, the recorded SEED_* values silently drift from the real seeds,
     making a later `--batch --force` re-derive non-idempotent.
@@ -55,14 +55,14 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
     else:
         for msg in legibility_problems(palette):
             print(f"  ⚠️  {slug}: {msg}")
-        musical = to_musical(palette)
+        sky = to_sky(palette)
         source_dict = raw_seeds if raw_seeds is not None else palette
         seeds = {k: source_dict[k] for k in SEED_KEYS if k in source_dict}
         nix = theme_dir / f"palette-{slug}.nix"
         # write_nix knows nothing of PAIR; a --force re-derive would orphan the pair.
         pair = re.search(r'^\s*PAIR\s*=\s*"([^"]+)"', nix.read_text(), re.MULTILINE) if nix.exists() else None
-        write_nix(nix, musical, name)
-        write_sh(theme_dir / f"palette-{slug}.sh", musical, name, seeds=seeds)
+        write_nix(nix, sky, name)
+        write_sh(theme_dir / f"palette-{slug}.sh", sky, name, seeds=seeds)
         if pair:
             set_pair(theme_dir, pair.group(1))
 

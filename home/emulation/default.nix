@@ -1,10 +1,18 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, osConfig, ... }:
+let
+  # cheevos_username / cheevos_password, rendered by hosts/desktop/config.nix.
+  # RetroArch can't log in with the RA web API key, and with
+  # config_save_on_exit off it never keeps the token it gets back, so the
+  # password itself has to be in the config.
+  cheevosLogin = osConfig.sops.templates."retroarch-cheevos.cfg".path or "/run/secrets/rendered/retroarch-cheevos.cfg";
+in
 {
   options.emulation.saveDir = lib.mkOption {
     type = lib.types.str;
     default = "/srv/game-saves";
     description = "RetroArch's savefile_directory: the shared store, or a private dir for an account that must not touch it (the guest).";
   };
+  options.emulation.cheevos = lib.mkEnableOption "RetroAchievements (hardcore) in RetroArch, logged in from the retroachievements_password sops secret";
 
   # Emulator + Pegasus library setup for prepko's niri session on desktop
   # (home/pegasus). Split out from home/pegasus itself so it can still be
@@ -17,10 +25,10 @@
 
       # Standalone emulators
       dolphin-emu
-      # pcsx2/rpcs3 carry the ffmpeg_7 pin from overlays/emulator-ffmpeg7.nix.
+      # pcsx2 carries the ffmpeg_7 pin from overlays/emulator-ffmpeg7.nix.
       pcsx2
       ppsspp
-      rpcs3
+      vita3k
       cemu
       xemu
       azahar
@@ -31,6 +39,7 @@
       libretro.bsnes
       libretro.genesis-plus-gx
       libretro.mgba
+      libretro.melonds
       libretro.beetle-psx
       libretro.mupen64plus
       libretro.yabause
@@ -62,6 +71,10 @@
         joypad_autoconfig_dir = "${pkgs.retroarch-joypad-autoconfig}/share/libretro/autoconfig"
         config_save_on_exit = "false"
         savefile_directory = "${config.emulation.saveDir}"
+      '' + lib.optionalString config.emulation.cheevos ''
+        cheevos_enable = "true"
+        cheevos_hardcore_mode_enable = "true"
+        #include "${cheevosLogin}"
       '';
     };
 
@@ -165,13 +178,14 @@
       /srv/roms/snes
       /srv/roms/genesis
       /srv/roms/gba
+      /srv/roms/nds
       /srv/roms/psx
       /srv/roms/n64
       /srv/roms/saturn
       /srv/roms/gamecube-wii
       /srv/roms/ps2
       /srv/roms/psp
-      /srv/roms/ps3
+      /srv/roms/vita
       /srv/roms/wiiu
       /srv/roms/xbox
       /srv/roms/3ds

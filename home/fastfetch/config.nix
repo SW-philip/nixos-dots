@@ -40,13 +40,13 @@ let
   fleetHosts = [ "desktop" "surface" "retro" "pi" ];
   fleetBlock = [
     "break"
-    { type = "custom"; format = "${an p.SOTTO}${rule "󰒍" "FLEET"}${rs}"; }
+    { type = "custom"; format = "${an p.METEOR}${rule "󰒍" "FLEET"}${rs}"; }
   ] ++ map (h: { type = "command"; key = "󰒋  ${h}"; text = "${f.fleet}/bin/ff-fleet ${h}"; }) fleetHosts
     ++ [ { type = "command"; key = "󰓦  sync"; text = "${f.sync}/bin/ff-sync"; } ];
 
   desktopBlock = [
     "break"
-    { type = "custom"; format = "${an p.FIFTH}${rule "󰸉" "DESKTOP"}${rs}"; }
+    { type = "custom"; format = "${an p.MOON}${rule "󰸉" "DESKTOP"}${rs}"; }
     { type = "wm"; key = "󰖲  WM"; }
     { type = "shell"; key = "󱆃  Shell"; }
     { type = "terminal"; key = "󰆿  Terminal"; }
@@ -58,18 +58,19 @@ let
   # inside an ssh login there is no desktop to query: show where we are attached instead
   sessionBlock = [
     "break"
-    { type = "custom"; format = "${an p.FIFTH}${rule "󰌘" "SESSION"}${rs}"; }
+    { type = "custom"; format = "${an p.MOON}${rule "󰌘" "SESSION"}${rs}"; }
     { type = "command"; key = "󰁔  From"; text = "${f.sessionFrom}/bin/ff-session-from"; }
     { type = "command"; key = "󰀉  Others"; text = "${f.sessionOthers}/bin/ff-session-others"; }
     { type = "shell"; key = "󱆃  Shell"; }
     { type = "custom"; key = "󰏘  Theme"; format = "${t.slug}"; }
   ];
 in builtins.toJSON {
-  logo    = { source = "${homeDir}/.local/share/fastfetch/logo.png"; type = "kitty"; width = 22; height = 16; padding = { right = 4; top = 9; }; };
-  display = { separator = "  "; key.width = 13; color.keys = p.ROOT; };
+  # width only: fastfetch derives the height from the image, so the round mark stays round
+  logo    = { source = "${homeDir}/.local/share/fastfetch/logo.png"; type = "kitty"; width = 22; padding = { left = 2; right = 4; top = 12; }; };
+  display = { separator = "  "; key.width = 13; color.keys = p.SUN; };
   modules = [
-    { type = "title"; format = titleFmt; color = { user = p.FORTE; host = p.ROOT; }; }
-    { type = "custom"; format = "${an p.SEVENTH}${rule "󰒋" "SYSTEM"}${rs}"; }
+    { type = "title"; format = titleFmt; color = { user = p.FLARE; host = p.SUN; }; }
+    { type = "custom"; format = "${an p.STAR}${rule "󰒋" "SYSTEM"}${rs}"; }
     { type = "host"; key = "󰋑  Host"; }
     { type = "cpu"; key = "󰻠  CPU"; }
     { type = "gpu"; key = "󰾲  GPU"; }
@@ -87,7 +88,7 @@ in builtins.toJSON {
     { type = "command"; key = "󱁤  Rebuild"; text = "${s.rebuild}"; }
   ] ++ fleetBlock ++ (if ssh then sessionBlock else desktopBlock) ++ [
     "break"
-    { type = "custom"; format = "${an p.ROOT}╚${bar boxW}╝${rs}"; }
-    { type = "custom"; format = "  ${an p.FORTE}██████${an p.SOTTO}██████${an p.PIANO}██████${an p.SEVENTH}██████${an p.FIFTH}██████${an p.ROOT}██████${rs}"; }
+    { type = "custom"; format = "${an p.SUN}╚${bar boxW}╝${rs}"; }
+    { type = "custom"; format = "  ${an p.FLARE}██████${an p.METEOR}██████${an p.SPOT}██████${an p.STAR}██████${an p.MOON}██████${an p.SUN}██████${rs}"; }
   ];
 }

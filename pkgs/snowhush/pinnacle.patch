@@ -1,0 +1,128 @@
+diff --git a/linux/src/main.rs b/linux/src/main.rs
+index 5d56274..79d3b47 100644
+--- a/linux/src/main.rs
++++ b/linux/src/main.rs
+@@ -7,6 +7,7 @@ mod light;
+ mod log;
+ mod niri;
+ mod picture;
++mod pinnacle;
+ mod prefs;
+ mod render;
+ mod screen;
+diff --git a/linux/src/pinnacle.rs b/linux/src/pinnacle.rs
+new file mode 100644
+index 0000000..2a936c4
+--- /dev/null
++++ b/linux/src/pinnacle.rs
+@@ -0,0 +1,35 @@
++//! Pinnacle's windows. Pinnacle has no IPC an app can read windows from, so its Lua config tells them: it connects to
++//! the socket named by `$SNOWHUSH_PINNACLE_SOCKET` and writes one `Report`, as JSON, per line, each time something
++//! moves. The pointer isn't told.
++
++use std::io::{BufRead, BufReader};
++use std::os::unix::net::UnixListener;
++use std::path::PathBuf;
++use std::sync::Arc;
++
++use crate::log;
++use crate::source::{Report, Shared};
++
++pub fn socket() -> Option<PathBuf> {
++    std::env::var_os("SNOWHUSH_PINNACLE_SOCKET").filter(|path| !path.is_empty()).map(PathBuf::from)
++}
++
++pub fn start(shared: Arc<Shared>, path: PathBuf) -> Result<(), String> {
++    let _ = std::fs::remove_file(&path);
++    let listener = UnixListener::bind(&path).map_err(|error| format!("{}: {error}", path.display()))?;
++    std::thread::Builder::new()
++        .name("pinnacle".into())
++        .spawn(move || {
++            // One config at a time: a reloaded one connects again.
++            for stream in listener.incoming().flatten() {
++                for line in BufReader::new(stream).lines().map_while(Result::ok) {
++                    match serde_json::from_str::<Report>(&line) {
++                        Ok(report) => shared.publish(report),
++                        Err(error) => log!("pinnacle: unreadable report: {error}"),
++                    }
++                }
++            }
++        })
++        .map_err(|error| error.to_string())?;
++    Ok(())
++}
+diff --git a/linux/src/snow.rs b/linux/src/snow.rs
+index a41bb6e..ff7928f 100644
+--- a/linux/src/snow.rs
++++ b/linux/src/snow.rs
+@@ -152,9 +152,18 @@ pub fn run(link: Option<String>) -> Result<(), String> {
+     // First of all: the signals are blocked on this thread so the loop can take them, and threads started
+     // later (D-Bus, the tray, the graphics driver's) inherit that, or a quit would kill the app on the spot
+     // and leave its script in KWin.
+-    let signals =
+-        calloop::signals::Signals::new(&[calloop::signals::Signal::SIGINT, calloop::signals::Signal::SIGTERM]).map_err(|error| error.to_string())?;
+-    event_loop.handle().insert_source(signals, |_, _, app| app.quit = true).map_err(|error| error.to_string())?;
++    // SIGUSR1 stops the fall and leaves what lies where it is; SIGUSR2 clears it away.
++    use calloop::signals::Signal;
++    let signals = calloop::signals::Signals::new(&[Signal::SIGINT, Signal::SIGTERM, Signal::SIGUSR1, Signal::SIGUSR2])
++        .map_err(|error| error.to_string())?;
++    event_loop
++        .handle()
++        .insert_source(signals, |event, _, app| match event.signal() {
++            Signal::SIGUSR1 => app.command(Command::Intensity(0.0)),
++            Signal::SIGUSR2 => app.command(Command::ClearSnow(false)),
++            _ => app.quit = true,
++        })
++        .map_err(|error| error.to_string())?;
+     let (ping, ping_source) = calloop::ping::make_ping().map_err(|error| error.to_string())?;
+     event_loop.handle().insert_source(ping_source, |_, _, _| {}).map_err(|error| error.to_string())?;
+     let shared = Arc::new(Shared::new(ping));
+diff --git a/linux/src/source.rs b/linux/src/source.rs
+index 2fbc662..f009bd1 100644
+--- a/linux/src/source.rs
++++ b/linux/src/source.rs
+@@ -11,7 +11,7 @@ use calloop::ping::Ping;
+ use serde::Deserialize;
+ use zbus::blocking::Connection as Bus;
+ 
+-use crate::{hyprland, kwin, log, niri, sway};
++use crate::{hyprland, kwin, log, niri, pinnacle, sway};
+ 
+ /// A display, in logical pixels on the shared desktop: its bounds and its work area, the part panels leave
+ /// free, whose bottom is the ground the snow settles on.
+@@ -240,6 +240,7 @@ fn pack(x: f32, y: f32) -> u64 {
+ /// The compositor the windows come from, picked by what the session says it runs. A compositor started
+ /// inside another leaves its own variable to the apps in it, so the innermost is asked first.
+ pub enum Source {
++    Pinnacle,
+     Hyprland,
+     Niri,
+     Sway,
+@@ -250,7 +251,10 @@ impl Source {
+     pub fn start(bus: &Bus, shared: Arc<Shared>, show_in_screenshots: bool) -> Source {
+         // Hyprland's instance is checked against the app's own Wayland socket, so it is right wherever it runs.
+         let hyprland = hyprland::instance();
+-        let source = if hyprland.is_some() {
++        let pinnacle = pinnacle::socket();
++        let source = if pinnacle.is_some() {
++            Source::Pinnacle
++        } else if hyprland.is_some() {
+             Source::Hyprland
+         } else if std::env::var_os("NIRI_SOCKET").is_some() {
+             Source::Niri
+@@ -260,6 +264,7 @@ impl Source {
+             Source::KWin
+         };
+         let started = match source {
++            Source::Pinnacle => pinnacle.ok_or_else(|| "no socket".to_string()).and_then(|path| pinnacle::start(shared, path)),
+             Source::Hyprland => hyprland.ok_or_else(|| "no Hyprland instance".to_string()).and_then(|folder| hyprland::start(shared, folder)),
+             Source::Niri => niri::start(shared),
+             Source::Sway => sway::start(shared),
+@@ -274,6 +279,7 @@ impl Source {
+ 
+     fn name(&self) -> &'static str {
+         match self {
++            Source::Pinnacle => "Pinnacle",
+             Source::Hyprland => "Hyprland",
+             Source::Niri => "niri",
+             Source::Sway => "Sway",

@@ -11,10 +11,10 @@
 # 1, 2, 5 and 8 are visible to every Jellyfin user; 3, 4 and 9 are group
 # `Big`, blocked for Kid under Parental Controls. Channels from mom_and_dad must get their
 # own group, blocked for every kid user.
-# Little Kids, Big Kids, Science! and Retro run by time of day (`dayparts`):
+# Little Kids, Cartoons, Kids Live Action, Anime, Science! and Retro run by time of day (`dayparts`):
 # calm shows and storybooks mornings and nights, livelier shows and brain
 # breaks by day.
-{ config, lib, pkgs, ports, ...}:
+{ config, lib, pkgs, ports, sandbox, ...}:
 let
 
   show = t: ''show_title:"${t}"'';
@@ -66,7 +66,7 @@ let
     "Bluey" = { eps = 141; mins = 7.3; };
     "Sesame Street" = { eps = 104; mins = 26.0; };
     "Eureeka's Castle" = { eps = 24; mins = 24.8; };
-    "Frog & Toad" = { eps = 17; mins = 23.2; };
+    "Frog and Toad" = { eps = 17; mins = 23.2; };
     "Sago Mini Friends" = { eps = 10; mins = 23.3; };
     "Toca Life Stories" = { eps = 42; mins = 4.0; };
     "LEGO Friends: The Next Chapter" = { eps = 51; mins = 16.2; };
@@ -80,20 +80,39 @@ let
     # TVOKids playlists (tv-show, assets/yt-curate/show-finding-stuff-out.txt)
     "Finding Stuff Out" = { eps = 29; mins = 21.6; };
     # tv-show, assets/yt-curate/show-the-magic-school-bus.txt
-    "The Magic School Bus" = { eps = 13; mins = 22.1; };
+    "The Magic School Bus" = { eps = 25; mins = 26.0; };
     "My Brother and Me" = { eps = 13; mins = 24.5; };
+    # measured 2026-11-24
+    "Mickey Mouse Clubhouse" = { eps = 119; mins = 24.2; };
+    "The Powerpuff Girls" = { eps = 141; mins = 13.1; };
+    "The InBESTigators" = { eps = 20; mins = 29.6; };
+    "Avatar: The Last Airbender" = { eps = 61; mins = 24.0; };
+    "Little Witch Academia" = { eps = 25; mins = 24.0; };
+    "Cardcaptor Sakura" = { eps = 70; mins = 25.0; };
+    "Little Lunch" = { eps = 27; mins = 13.2; };
   };
 
   # Energy tiers, a first guess until pacing is measured.
   little = {
-    calm = [ "Frog & Toad" "Sago Mini Friends" "Eureeka's Castle" ];
-    medium = [ "Sesame Street" "Toca Life Stories" ];
+    calm = [ "Frog and Toad" "Sago Mini Friends" "Eureeka's Castle" ];
+    medium = [ "Sesame Street" "Toca Life Stories" "Mickey Mouse Clubhouse" ];
     lively = [ "Bluey" "LEGO Friends: The Next Chapter" ];
   };
-  big = {
-    calm = [ "Are You Afraid of the Dark?" "Wishbone" ];
-    medium = [ "Pokémon" "Gravity Falls" "Regular Show" ];
-    lively = [ "Big City Greens" ];
+  cartoons = {
+    medium = [ "Gravity Falls" "Regular Show" "Avatar: The Last Airbender" ];
+    lively = [ "Big City Greens" "The Powerpuff Girls" ];
+  };
+  anime = {
+    day = [ "Pokémon" "Little Witch Academia" "Cardcaptor Sakura" ];
+    # from 8 PM: Yu Yu Hakusho once it's on disk (add its `runtime` too).
+    # Until then night repeats the day's shows.
+    night = [ ];
+  };
+  # older kids' live action
+  live = {
+    spooky = [ "Are You Afraid of the Dark?" ];
+    calm = [ "Wishbone" ];
+    comedy = [ "The InBESTigators" "Little Lunch" "My Brother and Me" ];
   };
 
   # A daypart plays `pattern` (episodes are "main", anything else a pool)
@@ -115,18 +134,46 @@ let
         pattern = [ "main" "main" "stories" "stories" ];
         pad = "stories"; }
     ];
-    big = [
-      { name = "morning"; from = 6; until = 9; shows = big.medium ++ [ "Wishbone" ];
+    cartoons = [
+      { name = "morning"; from = 6; until = 9; shows = cartoons.medium;
         pattern = [ "main" "kidShorts" "main" "stories" ];
         pad = "previews"; }
-      { name = "day"; from = 9; until = 17; shows = big.medium ++ big.lively;
+      { name = "day"; from = 9; until = 17; shows = cartoons.medium ++ cartoons.lively;
         pattern = [ "main" "kidShorts" "main" "previews" "main" "monsterJam" "main" "kidShorts"
                     "main" "previews" "main" "brainBreaks" ];
         pad = "previews"; }
-      { name = "evening"; from = 17; until = 19; shows = big.medium;
+      { name = "evening"; from = 17; until = 19; shows = cartoons.medium ++ [ "The Powerpuff Girls" ];
         pattern = [ "main" "kidShorts" "main" "previews" "main" "stories" ];
         pad = "previews"; }
-      { name = "night"; from = 19; until = 30; shows = big.calm ++ [ "Gravity Falls" ];
+      { name = "night"; from = 19; until = 30; shows = cartoons.medium;
+        pattern = [ "main" "main" "stories" "stories" ];
+        pad = "stories"; }
+    ];
+    # no storybooks at night: the 8 PM block is for older shows
+    anime = [
+      { name = "morning"; from = 6; until = 9; shows = anime.day;
+        pattern = [ "main" "kidShorts" "main" "previews" ];
+        pad = "previews"; }
+      { name = "day"; from = 9; until = 20; shows = anime.day;
+        pattern = [ "main" "previews" "main" "kidShorts" "main" "brainBreaks" ];
+        pad = "previews"; }
+      { name = "night"; from = 20; until = 30;
+        shows = if anime.night == [ ] then anime.day else anime.night;
+        pattern = [ "main" "main" "previews" ];
+        pad = "previews"; }
+    ];
+    # Are You Afraid of the Dark? only after 7
+    live = [
+      { name = "morning"; from = 6; until = 9; shows = live.calm ++ live.comedy;
+        pattern = [ "main" "kidShorts" "main" "stories" ];
+        pad = "previews"; }
+      { name = "day"; from = 9; until = 17; shows = live.calm ++ live.comedy;
+        pattern = [ "main" "kidShorts" "main" "previews" "main" "brainBreaks" "main" "previews" ];
+        pad = "previews"; }
+      { name = "evening"; from = 17; until = 19; shows = live.comedy;
+        pattern = [ "main" "kidShorts" "main" "previews" ];
+        pad = "previews"; }
+      { name = "night"; from = 19; until = 30; shows = live.spooky ++ live.calm;
         pattern = [ "main" "main" "stories" "stories" ];
         pad = "stories"; }
     ];
@@ -175,10 +222,12 @@ let
     # "coming attractions" to the next :00 or :30, so movies start on the clock
     "1" = { name = "Kids Movies"; query = "type:movie AND library_id:1"; padTo = { mins = 30; content = "previews"; }; };
     "2" = { name = "Little Kids"; dayparts = "little"; };
-    "3" = { name = "Big Kids"; dayparts = "big"; };
+    "3" = { name = "Cartoons"; dayparts = "cartoons"; };
     "4" = { name = "Retro Cartoons"; query = show "Aaahh!!! Real Monsters"; pattern = "retro"; };
     # the whole Music Videos library, back to back
     "5" = { name = "Music Videos"; query = musicVideos; };
+    "6" = { name = "Kids Live Action"; dayparts = "live"; };
+    "7" = { name = "Anime"; dayparts = "anime"; };
     # kid_and_henry/channels/science, filled by scripts/yt-curate.sh
     "8" = { name = "Science!"; dayparts = "science"; };
     # live-action older shows
@@ -192,10 +241,7 @@ let
     "21" = { name = "Movie Night"; query = "type:movie AND NOT library_id:1"; pattern = "cinema"; };
     "22" = { name = "Community"; query = show "Community"; pattern = "grown"; };
     "23" = { name = "Letterkenny"; query = show "Letterkenny"; pattern = "grown"; };
-    "24" = { name = "The IT Crowd"; query = show "The IT Crowd"; pattern = "grown"; };
-    "25" = { name = "Spaced"; query = show "Spaced"; pattern = "grown"; };
     "26" = { name = "Party Down"; query = show "Party Down"; pattern = "grown"; };
-    "27" = { name = "Better Off Ted"; query = show "Better Off Ted"; pattern = "grown"; };
     "28" = { name = "Firefly"; query = show "Firefly"; order = "chronological"; pattern = "grown"; };
     # by air date, so Ashes to Ashes picks up where Life on Mars ends
     "29" = {
@@ -206,7 +252,6 @@ let
     };
     "30" = { name = "Game of Thrones"; query = show "Game of Thrones"; order = "chronological"; pattern = "grown"; };
     "31" = { name = "House of the Dragon"; query = show "House of the Dragon"; order = "chronological"; pattern = "grown"; };
-    "32" = { name = "Euphoria"; query = show "Euphoria"; order = "chronological"; pattern = "grown"; };
     # by air date, so each Untucked follows its episode
     "33" = {
       name = "Drag Race";
@@ -214,6 +259,7 @@ let
       order = "chronological";
       pattern = "grown";
     };
+    "34" = { name = "New Girl"; query = show "New Girl"; pattern = "grown"; };
   };
 
   search = key: query: order: { search = ""; inherit key query order; };
@@ -377,26 +423,11 @@ in
   systemd.services.ersatztv-logos = {
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
-    serviceConfig = {
+    serviceConfig = sandbox // {
       ExecStart = "${pkgs.python3}/bin/python3 ${logoServer} ${toString ports.ersatztv-logos} ${logos}";
       DynamicUser = true;
       Restart = "on-failure";
-      CapabilityBoundingSet = "";
-      PrivateDevices = true;
-      ProtectHome = true;
-      ProtectClock = true;
-      ProtectHostname = true;
-      ProtectKernelLogs = true;
-      ProtectKernelModules = true;
-      ProtectKernelTunables = true;
-      ProtectControlGroups = true;
-      ProtectProc = "invisible";
-      ProcSubset = "pid";
       RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
-      RestrictNamespaces = true;
-      RestrictRealtime = true;
-      LockPersonality = true;
-      SystemCallArchitectures = "native";
       SystemCallFilter = [ "@system-service" "~@privileged @resources" ];
       IPAddressAllow = "localhost";
       IPAddressDeny = "any";
@@ -410,7 +441,7 @@ in
   # just takes a new snapshot.
   systemd.services.ersatztv-guide-sync = {
     after = [ "podman-ersatztv.service" "jellyfin.service" ];
-    serviceConfig = {
+    serviceConfig = sandbox // {
       Type = "oneshot";
       ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/ersatztv-guide-sync.py}";
       Environment = [
@@ -420,20 +451,7 @@ in
       LoadCredential = "jellyfin-key:${config.sops.secrets.jellyfin_api_key.path}";
       DynamicUser = true;
       StateDirectory = "ersatztv-guide-sync";
-      CapabilityBoundingSet = "";
-      PrivateDevices = true;
-      ProtectHome = true;
-      ProtectClock = true;
-      ProtectHostname = true;
-      ProtectKernelLogs = true;
-      ProtectKernelModules = true;
-      ProtectKernelTunables = true;
-      ProtectControlGroups = true;
-      ProtectProc = "invisible";
       RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
-      RestrictNamespaces = true;
-      LockPersonality = true;
-      SystemCallArchitectures = "native";
       SystemCallFilter = [ "@system-service" "~@privileged @resources" ];
       # podman DNATs 127.0.0.1:<port> to the container before the cgroup egress
       # filter sees it, so localhost alone drops every SYN (connect timeout)

@@ -1,6 +1,5 @@
-{ config, lib, inventory, ... }:
+{ config, lib, ... }:
 let
-  self = lib.findFirst (n: inventory.${n}.nick == config.networking.hostName) null (lib.attrNames inventory);
   # Secrets added with `secrets add` (scripts/secrets.py): names and hosts only, values stay in sops.
   file = ../secrets/registry.json;
   registry = lib.optionals (builtins.pathExists file) (builtins.fromJSON (builtins.readFile file));
@@ -11,5 +10,5 @@ in
       sopsFile = ../. + "/${e.file}";
       owner = config.myConfig.user;
     })
-    (lib.filter (e: lib.elem self e.hosts) registry));
+    (lib.filter (e: lib.elem config.myConfig.host e.hosts) registry));
 }

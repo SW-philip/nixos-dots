@@ -13,7 +13,7 @@ from theme_lib.paths import (
     RP_FALLBACK,
 )
 
-SEED_KEYS = ("HALL", "TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT")
+SEED_KEYS = ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS")
 
 
 def _result_from_colors(query: str, palette_name: str, tags: list,

@@ -30,7 +30,7 @@ clients=${DNS_CLIENTS_JSON:-$HOME/.config/dnslog/clients.json}
 if [ -r "$clients" ]; then
   names=$(jq -c 'with_entries({key: .value, value: .key})' "$clients")
 else
-  names=$(jq -c 'with_entries({key: .value.ip, value: .key})' "$fleet" 2>/dev/null || echo '{}')
+  names=$(jq -c 'with_entries(select(.value.ip != null) | {key: .value.ip, value: .key})' "$fleet" 2>/dev/null || echo '{}')
 fi
 since=$(date -d "-$days days" +%F)
 recent=$(date -d "-1 day" +%F)

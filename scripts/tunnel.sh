@@ -2,6 +2,7 @@
 # ssh-tunnel — pick a host and port in the menu, forward localhost:<port> to it over ssh, open the browser.
 # Re-run to close a running tunnel. Tunnels are transient user units named tunnel-<host>-<port>.
 # "Ports" lists listening ports here and checks a typed number against them and the flake.
+# The subcommands (hosts, active, open, close, ports) are the Pinnacle panel's Tunnels page.
 set -euo pipefail
 
 FLEET_JSON=${FLEET_JSON:-/etc/fleet.json}
@@ -9,6 +10,8 @@ FLEET_JSON=${FLEET_JSON:-/etc/fleet.json}
 mapfile -t HOSTS < <(jq -r 'keys | (map(select(. == "pi")) + map(select(. != "pi")))[]' "$FLEET_JSON")
 DEFAULT_PORT=${TUNNEL_DEFAULT_PORT:?set by home/tunnel.nix from hosts/ports.nix}
 menu=(menu --dmenu --width 42)
+# port rows run to ~74 columns with an IPv6 address; the rest is window padding
+wide_menu=(menu --dmenu --width 90)
 FLAKE=${NH_FLAKE:-$HOME/nixos}
 # polkit gates this on every run (modules/port-viewer.nix); root's ss sees every process name
 PKEXEC=/run/wrappers/bin/pkexec
@@ -41,7 +44,7 @@ check_port() {
   else
     out+=("not mentioned in the flake")
   fi
-  printf '%s\n' "${out[@]}" | "${menu[@]}" --lines "${#out[@]}" --prompt "Port $port › " >/dev/null || true
+  printf '%s\n' "${out[@]}" | "${wide_menu[@]}" --lines "${#out[@]}" --prompt "Port $port › " >/dev/null || true
 }
 
 # A restarted polkitd (every nrs activation, plus its own idle exits) forgets the agent, and
@@ -84,7 +87,7 @@ ports_menu() {
   rows=$(ss -tulnpH | format_ports)
   while true; do
     listing=$(printf '%s\n' "󰌾  Show system processes (password)" "$rows")
-    sel=$(printf '%s\n' "$listing" | "${menu[@]}" --lines 15 --prompt "Ports (type a number to check) › ") || return 0
+    sel=$(printf '%s\n' "$listing" | "${wide_menu[@]}" --lines 10 --prompt "Ports (type a number to check) › ") || return 0
     [ -z "$sel" ] && return 0
     if [[ "$sel" == 󰌾* ]]; then
       if root=$(root_ports); then
@@ -101,8 +104,70 @@ ports_menu() {
   done
 }
 
-active=$(systemctl --user list-units 'tunnel-*.service' --state=active --plain --no-legend 2>/dev/null \
-  | awk '{print $1}' | sed -E 's/^tunnel-//; s/\.service$//' || true)
+active_tunnels() {
+  systemctl --user list-units 'tunnel-*.service' --state=active --plain --no-legend 2>/dev/null \
+    | awk '{print $1}' | sed -E 's/^tunnel-//; s/\.service$//' || true
+}
+
+close_tunnel() {
+  systemctl --user stop "tunnel-$1.service"
+  notify-send -a tunnel "Tunnel" "Closed — $1" -i network-vpn-off
+}
+
+# host port: forward localhost:port to the host's port, then open it in the browser
+open_tunnel() {
+  local host=$1 port=$2 unit
+  if ! [[ "$port" =~ ^[0-9]+$ ]] || ((port < 1 || port > 65535)); then
+    notify-send -a tunnel "Tunnel" "Bad port: $port" -i network-error
+    return 1
+  fi
+  unit="tunnel-$host-$port"
+  if ss -tln "sport = :$port" | grep -q LISTEN; then
+    notify-send -a tunnel "Tunnel" "localhost:$port is already in use" -i network-error
+    return 1
+  fi
+
+  systemd-run --user --quiet --unit "$unit" \
+    ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L "$port:localhost:$port" "$host"
+
+  for _ in $(seq 1 20); do
+    ss -tln "sport = :$port" | grep -q LISTEN && break
+    sleep 0.25
+  done
+  if ! ss -tln "sport = :$port" | grep -q LISTEN; then
+    systemctl --user stop "$unit.service" 2>/dev/null || true
+    notify-send -a tunnel "Tunnel" "Couldn't reach $host" -i network-error
+    return 1
+  fi
+
+  notify-send -a tunnel "Tunnel" "$host → localhost:$port" -i network-vpn-symbolic
+  xdg-open "http://localhost:$port"
+}
+
+known_host() { local h; for h in "${HOSTS[@]}"; do [ "$h" = "$1" ] && return 0; done; return 1; }
+
+case ${1:-} in
+  hosts) printf '%s\n' "${HOSTS[@]}"; exit 0 ;;
+  active) active_tunnels; exit 0 ;;
+  open)
+    known_host "${2:-}" || { echo "ssh-tunnel: unknown host: ${2:-}" >&2; exit 2; }
+    open_tunnel "$2" "${3:-}"; exit ;;
+  close)
+    [[ "${2:-}" =~ ^[A-Za-z0-9._-]+-[0-9]+$ ]] || { echo "ssh-tunnel: bad tunnel name: ${2:-}" >&2; exit 2; }
+    close_tunnel "$2"; exit ;;
+  ports)
+    if [ "${2:-}" = --root ]; then
+      root=$(root_ports) || { cat "$ROOT_ERR_FILE" >&2; exit 1; }
+      format_ports <<<"$root"
+    else
+      ss -tulnpH | format_ports
+    fi
+    exit 0 ;;
+  "") ;;
+  *) echo "usage: ssh-tunnel [hosts | active | open <host> <port> | close <host>-<port> | ports [--root]]" >&2; exit 2 ;;
+esac
+
+active=$(active_tunnels)
 
 entries=("󰐕  New tunnel…" "󰒍  Ports")
 while read -r t; do
@@ -118,9 +183,7 @@ if [[ "$choice" == *"Ports" ]]; then
 fi
 
 if [[ "$choice" == *"[on]" ]]; then
-  name=$(sed -E 's/^[^A-Za-z]*//; s/  \[on\]$//' <<<"$choice")
-  systemctl --user stop "tunnel-$name.service"
-  notify-send -a tunnel "Tunnel" "Closed — $name" -i network-vpn-off
+  close_tunnel "$(sed -E 's/^[^A-Za-z]*//; s/  \[on\]$//' <<<"$choice")"
   exit 0
 fi
 
@@ -130,29 +193,4 @@ host=$(printf '%s\n' "${HOSTS[@]}" | "${menu[@]}" --lines "${#HOSTS[@]}" --promp
 [ -z "$host" ] && exit 0
 port=$(printf '%s\n' "$DEFAULT_PORT" | "${menu[@]}" --lines 1 --prompt "Port › ") || exit 0
 [ -z "$port" ] && exit 0
-if ! [[ "$port" =~ ^[0-9]+$ ]] || ((port < 1 || port > 65535)); then
-  notify-send -a tunnel "Tunnel" "Bad port: $port" -i network-error
-  exit 1
-fi
-
-unit="tunnel-$host-$port"
-if ss -tln "sport = :$port" | grep -q LISTEN; then
-  notify-send -a tunnel "Tunnel" "localhost:$port is already in use" -i network-error
-  exit 1
-fi
-
-systemd-run --user --quiet --unit "$unit" \
-  ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L "$port:localhost:$port" "$host"
-
-for _ in $(seq 1 20); do
-  ss -tln "sport = :$port" | grep -q LISTEN && break
-  sleep 0.25
-done
-if ! ss -tln "sport = :$port" | grep -q LISTEN; then
-  systemctl --user stop "$unit.service" 2>/dev/null || true
-  notify-send -a tunnel "Tunnel" "Couldn't reach $host" -i network-error
-  exit 1
-fi
-
-notify-send -a tunnel "Tunnel" "$host → localhost:$port" -i network-vpn-symbolic
-xdg-open "http://localhost:$port"
+open_tunnel "$host" "$port"

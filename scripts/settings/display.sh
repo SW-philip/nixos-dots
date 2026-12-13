@@ -22,17 +22,22 @@ scale_menu() {
   printf '%s\n' 1.0 1.25 1.5 1.75 2.0 | awk '{printf "󰍹 %s\tscale %s\n", $1, $1}' | run_menu "Scale (focused monitor)"
 }
 
-# Moonlight mode = DP-2 alone at the TV's couch scale (desktop-stream). DP-2
-# stays enabled both ways, so it's safe mid-stream. Leaving mid-stream only
-# drops the scale: a kanshi switch would run single-dp2's exec, which forces
-# the S/PDIF sink and stalls Sunshine's audio.
-dp2_scale() { niri msg --json outputs | jq -r '.["DP-2"].logical.scale // empty'; }
-moonlight_on() { [[ "$(dp2_scale)" == 1.75 ]]; }
+# Moonlight mode = the right monitor alone at the TV's couch scale
+# (desktop-stream). It stays enabled both ways, so it's safe mid-stream. Leaving
+# mid-stream only drops the scale: a kanshi switch would run single-dp2's exec,
+# which forces the S/PDIF sink and stalls Sunshine's audio. Its connector comes
+# from monitor-port (lib/monitors.nix): it changes when the cable moves.
+right_scale() {
+  local port
+  port=$(monitor-port right) || return 0
+  niri msg --json outputs | jq -r --arg p "$port" '.[$p].logical.scale // empty'
+}
+moonlight_on() { [[ "$(right_scale)" == 1.75 ]]; }
 moonlight() {
   if ! moonlight_on; then
     kanshictl switch desktop-stream; toast "Display" "Moonlight mode on"
   elif [[ -e "$STREAM_FLAG" ]]; then
-    niri msg output DP-2 scale 1.25; toast "Display" "Moonlight mode off"
+    niri msg output "$(monitor-port right)" scale 1.25; toast "Display" "Moonlight mode off"
   else
     kanshictl switch desktop-dual; toast "Display" "Moonlight mode off"
   fi
@@ -70,7 +75,7 @@ rows() {
       printf '󰆴 Clear stale stream flag\tclear_stream_flag\n'
     else
       printf '󰍹 Both monitors\tprofile desktop-dual\n'
-      printf '󰍹 DP-2 only\tprofile desktop-single-dp2\n'
+      printf '󰍹 Right monitor only\tprofile desktop-single-dp2\n'
       moonlight_row
       printf '󰍹 Scale\tscale_menu\n'
     fi
@@ -96,6 +101,7 @@ rows() {
 case "${1:-}" in
   --help) echo "usage: settings-display [--list]"; exit 0 ;;
   --list) export SETTINGS_LIST=1; rows | run_menu "Display" ;;
+  --do) shift; "$@" ;;  # one function, for the settings window
   "") rows | run_menu "Display" ;;
   *) echo "usage: settings-display [--list]" >&2; exit 2 ;;
 esac

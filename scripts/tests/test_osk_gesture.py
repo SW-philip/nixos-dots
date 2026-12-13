@@ -70,6 +70,9 @@ class TestTapDetector(unittest.TestCase):
     def test_three_finger_swipe_does_not_fire(self):
         self.assertEqual(run(touch([0, 1, 2], 1.0, 0.2, travel=900)), 0)
 
+    def test_a_swipe_just_long_enough_for_the_compositor_does_not_fire(self):
+        self.assertEqual(run(touch([0, 1, 2], 1.0, 0.2, travel=420)), 0)
+
     def test_three_separate_single_taps_do_not_fire(self):
         ev = (touch([0], 1.00, 0.06) + touch([0], 1.14, 0.06)
               + touch([0], 1.28, 0.06))

@@ -18,25 +18,25 @@
       case "''${1:-aurora}" in
         aurora)
           # each stick gets a different palette accent — follows active theme
-          direct 0 "$(hex "$FORTE")"
-          direct 1 "$(hex "$SEVENTH")"
-          direct 2 "$(hex "$FIFTH")"
-          direct 3 "$(hex "$ROOT")"
+          direct 0 "$(hex "$FLARE")"
+          direct 1 "$(hex "$STAR")"
+          direct 2 "$(hex "$MOON")"
+          direct 3 "$(hex "$SUN")"
           ;;
         pulse)
           for d in "''${DEVICES[@]}"; do
-            openrgb --device "$d" --mode "Color Pulse" --color "$(hex "$FIFTH"),$(hex "$SEVENTH")"
+            openrgb --device "$d" --mode "Color Pulse" --color "$(hex "$MOON"),$(hex "$STAR")"
           done
           ;;
         wave)
-          COLORS="$(hex "$FORTE"),$(hex "$FIFTH"),$(hex "$SEVENTH"),$(hex "$ROOT"),$(hex "$PIANO")"
+          COLORS="$(hex "$FLARE"),$(hex "$MOON"),$(hex "$STAR"),$(hex "$SUN"),$(hex "$SPOT")"
           for d in "''${DEVICES[@]}"; do
             openrgb --device "$d" --mode "Color Wave" --color "$COLORS"
           done
           ;;
         static)
           for d in "''${DEVICES[@]}"; do
-            direct "$d" "''${2:-$(hex "$ROOT")}"
+            direct "$d" "''${2:-$(hex "$SUN")}"
           done
           ;;
         off)

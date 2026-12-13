@@ -4,9 +4,9 @@
 # or any NixOS live USB). Sudo will be prompted as needed.
 set -euo pipefail
 
-LUKS_UUID="d8543351-206f-4b3e-884f-9d0ea8c2eebd"
+LUKS_UUID="5cabfde8-3c98-4b1c-bc32-f69316a3f5c0"
 LUKS_NAME="cryptroot-desktop"
-EFI_UUID="2FA5-FDF9"
+EFI_UUID="D03D-FC27"
 MOUNT="/mnt/desktop"
 
 cleanup() {

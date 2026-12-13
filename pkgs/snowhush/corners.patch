@@ -1,0 +1,209 @@
+diff --git a/core/src/layer.rs b/core/src/layer.rs
+index ce4661b..c586392 100644
+--- a/core/src/layer.rs
++++ b/core/src/layer.rs
+@@ -100,7 +100,7 @@ pub struct SnowLayer {
+     capacity: Vec<f32>,
+     depth: f32,
+     phases: (f32, f32),
+-    corner: (f32, f32),
++    corner: (f32, f32, f32),
+     supported: Vec<bool>,
+     supported_range: Option<(usize, usize)>,
+     parity: bool,
+@@ -150,7 +150,7 @@ impl SnowLayer {
+             capacity: Vec::new(),
+             depth,
+             phases,
+-            corner: (0.0, 2.0),
++            corner: (0.0, 0.0, 2.0),
+             supported: vec![false; columns],
+             supported_range: None,
+             parity: false,
+@@ -200,12 +200,12 @@ impl SnowLayer {
+         self.base().y + self.bed[i] + self.heights[i]
+     }
+ 
+-    /// Rounds the bed's ends like the window's corners: a superellipse quadrant of the given radius.
+-    pub fn shape_corners(&mut self, radius: f32, exponent: f32) {
+-        if radius == self.corner.0 && exponent == self.corner.1 {
++    /// Rounds the bed's ends like the window's corners: a superellipse quadrant of each end's radius.
++    pub fn shape_corners(&mut self, left: f32, right: f32, exponent: f32) {
++        if (left, right, exponent) == self.corner {
+             return;
+         }
+-        self.corner = (radius, exponent);
++        self.corner = (left, right, exponent);
+         self.update_bed();
+     }
+ 
+@@ -576,16 +576,16 @@ impl SnowLayer {
+     }
+ 
+     fn update_bed(&mut self) {
+-        let (radius, exponent) = self.corner;
++        let (left, right, exponent) = self.corner;
+         let span = self.width();
+         let column_width = self.column_width;
+         self.bed = (0..self.heights.len())
+             .map(|i| {
++                let x = (i as f32 + 0.5) * column_width;
++                let (radius, inset) = if x < span / 2.0 { (left, x) } else { (right, span - x) };
+                 if radius <= 0.0 {
+                     return 0.0;
+                 }
+-                let x = (i as f32 + 0.5) * column_width;
+-                let inset = x.min(span - x);
+                 if inset >= radius {
+                     return 0.0;
+                 }
+diff --git a/core/src/simulation.rs b/core/src/simulation.rs
+index ba7d560..190ff1c 100644
+--- a/core/src/simulation.rs
++++ b/core/src/simulation.rs
+@@ -285,6 +285,8 @@ pub struct WindowSurface {
+     /// Frames of windows in front of any part of this one: what hides a drop running down it.
+     pub cover: Vec<Rect>,
+     pub corner_radius: f32,
++    /// The right corner's, where it differs from the left's.
++    pub corner_radius_right: Option<f32>,
+     pub corner_exponent: f32,
+ }
+ 
+@@ -1262,7 +1264,7 @@ impl SnowSimulation {
+             };
+             let ledge = &mut self.layers[li];
+             ledge.right = right;
+-            ledge.shape_corners(surface.corner_radius, surface.corner_exponent);
++            ledge.shape_corners(surface.corner_radius, surface.corner_radius_right.unwrap_or(surface.corner_radius), surface.corner_exponent);
+             let blockers: Vec<[f32; 4]> = surface.blockers.iter().map(|b| [b.min_x(), b.min_y(), b.max_x(), b.max_y()]).collect();
+             ledge.occluders = blockers.iter().take(16).copied().collect();
+             ledge.face = surface.frame.height;
+diff --git a/core/src/simulation/pumpkins.rs b/core/src/simulation/pumpkins.rs
+index c3bb5b3..2eb5293 100644
+--- a/core/src/simulation/pumpkins.rs
++++ b/core/src/simulation/pumpkins.rs
+@@ -130,6 +130,7 @@ mod tests {
+             blockers: Vec::new(),
+             cover: Vec::new(),
+             corner_radius: 8.0,
++            corner_radius_right: None,
+             corner_exponent: 2.0,
+         };
+         simulation.update_windows(&[shelf], 0.1, &HashSet::new(), &HashSet::new(), false);
+diff --git a/core/src/simulation/rain.rs b/core/src/simulation/rain.rs
+index e763275..98b56eb 100644
+--- a/core/src/simulation/rain.rs
++++ b/core/src/simulation/rain.rs
+@@ -1000,7 +1000,7 @@ mod tests {
+             t += DT;
+             let x = 300.0 + 150.0 * (std::f32::consts::TAU * 4.0 * t).sin();
+             let frame = Rect { x, y: 400.0, width: 500.0, height: 300.0 };
+-            let window = WindowSurface { id: 1, frame, blockers: Vec::new(), cover: Vec::new(), corner_radius: 8.0, corner_exponent: 2.5 };
++            let window = WindowSurface { id: 1, frame, blockers: Vec::new(), cover: Vec::new(), corner_radius: 8.0, corner_radius_right: None, corner_exponent: 2.5 };
+             simulation.update_windows(&[window], DT, &none, &none, false);
+             let before = simulation.layers[1].track_velocity;
+             simulation.step(DT, V2::new(-10_000.0, -10_000.0));
+diff --git a/core/src/tests.rs b/core/src/tests.rs
+index b1b4a9b..8a85179 100644
+--- a/core/src/tests.rs
++++ b/core/src/tests.rs
+@@ -20,6 +20,7 @@ fn surface(id: isize, x: f32, top: f32, width: f32) -> WindowSurface {
+         blockers: Vec::new(),
+         cover: Vec::new(),
+         corner_radius: 8.0,
++        corner_radius_right: None,
+         corner_exponent: 2.5,
+     }
+ }
+@@ -887,6 +888,7 @@ fn step_cost() {
+         blockers: Vec::new(),
+         cover: Vec::new(),
+         corner_radius: 8.0,
++        corner_radius_right: None,
+         corner_exponent: 2.5,
+     }];
+     simulation.update_windows(&window, 0.2, &none, &none, false);
+diff --git a/linux/src/hyprland.rs b/linux/src/hyprland.rs
+index 2c2eea2..7e108d8 100644
+--- a/linux/src/hyprland.rs
++++ b/linux/src/hyprland.rs
+@@ -349,6 +349,7 @@ fn reported(client: &Client, decoration: Decoration) -> Window {
+         decorated: border > 0.0,
+         maximized: client.fullscreen() == 1,
+         radius: Some(radius as f32),
++        radius_right: None,
+     }
+ }
+ 
+diff --git a/linux/src/niri.rs b/linux/src/niri.rs
+index e38f827..edd47f7 100644
+--- a/linux/src/niri.rs
++++ b/linux/src/niri.rs
+@@ -212,6 +212,7 @@ impl State {
+                 decorated: false,
+                 maximized: false,
+                 radius: Some(0.0),
++                radius_right: None,
+             });
+         }
+         report
+diff --git a/linux/src/source.rs b/linux/src/source.rs
+index f009bd1..452d191 100644
+--- a/linux/src/source.rs
++++ b/linux/src/source.rs
+@@ -45,6 +45,9 @@ pub struct Window {
+     /// The corner radius, where the compositor's is known; otherwise the decoration's is guessed.
+     #[serde(default)]
+     pub radius: Option<f32>,
++    /// The top-right corner's, where it differs from `radius` (the top-left's then).
++    #[serde(default)]
++    pub radius_right: Option<f32>,
+ }
+ 
+ /// A panel's window, which takes in the gaps around a floating panel.
+diff --git a/linux/src/sway.rs b/linux/src/sway.rs
+index 954143d..fe40e2d 100644
+--- a/linux/src/sway.rs
++++ b/linux/src/sway.rs
+@@ -245,6 +245,7 @@ fn reported(node: &Node) -> Window {
+         decorated: title > 0.0,
+         maximized: false,
+         radius: Some(0.0),
++        radius_right: None,
+     }
+ }
+ 
+diff --git a/linux/src/windows.rs b/linux/src/windows.rs
+index e978683..e97f351 100644
+--- a/linux/src/windows.rs
++++ b/linux/src/windows.rs
+@@ -134,6 +134,7 @@ pub fn surfaces(report: &Report, area: &Area, shelf: Option<&Shelf>, display: &s
+             blockers: Vec::new(),
+             cover: Vec::new(),
+             corner_radius: shelf.radius,
++            corner_radius_right: None,
+             corner_exponent: 2.0,
+         });
+         blockers.push(frame);
+@@ -156,14 +157,18 @@ pub fn surfaces(report: &Report, area: &Area, shelf: Option<&Shelf>, display: &s
+         let here = owner(report, window).is_none_or(|owner| owner == display);
+         if here && room_above && on_screen && !fills_screen && window.solid && frame.width >= 80.0 && frame.height >= 40.0 {
+             let rounded = window.decorated && !window.maximized;
+-            let radius = window.radius.unwrap_or(if rounded { CORNER_RADIUS } else { 0.0 }).min(frame.width / 2.0).min(frame.height / 2.0);
+-            let region = Rect { x: frame.x, y: frame.max_y() - radius, width: frame.width, height: 40.0 + radius };
++            let limit = |r: f32| r.min(frame.width / 2.0).min(frame.height / 2.0);
++            let radius = limit(window.radius.unwrap_or(if rounded { CORNER_RADIUS } else { 0.0 }));
++            let radius_right = window.radius_right.map(limit);
++            let radius_top = radius.max(radius_right.unwrap_or(0.0));
++            let region = Rect { x: frame.x, y: frame.max_y() - radius_top, width: frame.width, height: 40.0 + radius_top };
+             surfaces.push(WindowSurface {
+                 id: window_id(&window.id),
+                 frame,
+                 blockers: blockers.iter().filter(|b| intersects(b, &region)).copied().collect(),
+                 cover: blockers.iter().filter(|b| intersects(b, &frame)).copied().collect(),
+                 corner_radius: radius,
++                corner_radius_right: radius_right,
+                 corner_exponent: 2.0,
+             });
+         }

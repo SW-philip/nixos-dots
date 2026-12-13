@@ -6,25 +6,25 @@
 # priority instead of relying on @define-color alone. No hardcoded hex.
 { p }:
 ''
-  @define-color theme_base_color ${p.HALL};
-  @define-color theme_fg_color ${p.SCORE};
-  @define-color theme_selected_bg_color ${p.STAGE};
-  @define-color theme_selected_fg_color ${p.SCORE};
-  @define-color borders alpha(${p.SCORE}, 0.15);
+  @define-color theme_base_color ${p.NIGHT};
+  @define-color theme_fg_color ${p.LIGHT};
+  @define-color theme_selected_bg_color ${p.DUSK};
+  @define-color theme_selected_fg_color ${p.LIGHT};
+  @define-color borders alpha(${p.LIGHT}, 0.15);
 
   sq_view {
-    background-color: ${p.HALL};
-    box-shadow: inset 0 1px 0 0 alpha(${p.SCORE}, 0.15);
+    background-color: ${p.NIGHT};
+    box-shadow: inset 0 1px 0 0 alpha(${p.LIGHT}, 0.15);
   }
 
   sq_button {
-    color: ${p.SCORE};
-    background: alpha(${p.SCORE}, 0.08);
-    box-shadow: 0 1px 0 0 rgba(${p.STAFF}, 0.35);
+    color: ${p.LIGHT};
+    background: alpha(${p.LIGHT}, 0.08);
+    box-shadow: 0 1px 0 0 rgba(${p.UMBRA_RGB}, 0.35);
   }
 
   sq_button:active {
-    background: alpha(${p.SCORE}, 0.16);
+    background: alpha(${p.LIGHT}, 0.16);
   }
 
   sq_button.altline,
@@ -37,7 +37,7 @@
   sq_button.change-view-3,
   sq_button.emoji-group,
   sq_button.character-group {
-    background: alpha(${p.SCORE}, 0.16);
+    background: alpha(${p.LIGHT}, 0.16);
   }
 
   sq_button.altline:active,
@@ -50,24 +50,24 @@
   sq_button.change-view-3:active,
   sq_button.emoji-group:active,
   sq_button.character-group:active {
-    background: alpha(${p.SCORE}, 0.28);
+    background: alpha(${p.LIGHT}, 0.28);
   }
 
   sq_button.latched {
-    background: alpha(${p.SCORE}, 0.25);
+    background: alpha(${p.LIGHT}, 0.25);
   }
 
   sq_button.locked {
-    background: ${p.SCORE};
-    color: ${p.HALL};
+    background: ${p.LIGHT};
+    color: ${p.NIGHT};
   }
 
   #Return {
-    background: ${p.STAGE};
-    color: ${p.SCORE};
+    background: ${p.DUSK};
+    color: ${p.LIGHT};
   }
 
   #Return:active {
-    background: ${p.WING};
+    background: ${p.FADE};
   }
 ''

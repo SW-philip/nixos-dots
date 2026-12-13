@@ -50,7 +50,7 @@ in
   # Squeekboard shows itself on text-field focus (input-method-v2) while running.
   ########################################
   systemd.user.services.squeekboard = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "On-screen keyboard (squeekboard)";
     };
     Service = {
@@ -85,6 +85,8 @@ in
       Description = "Squeekboard auto-shows only while a browser has focus";
       PartOf = [ "squeekboard.service" ];
       After = [ "squeekboard.service" ];
+      # Follows niri's event stream; Pinnacle's config does this itself (osk.lua).
+      ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
     };
     Service = {
       Type = "simple";
@@ -118,7 +120,7 @@ in
   # Type Cover keyboard monitor
   ########################################
   systemd.user.services.surface-kbd-monitor = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
       Description = "Run squeekboard only while the Surface Type Cover is detached";
     };
     Service = {

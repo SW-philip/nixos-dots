@@ -1,9 +1,8 @@
 # IPTV stack (m3u file server + EPG/playlist updaters). Off while the sources
 # are unstable — set `iptv.enable = true` to bring it back. The iptv-serve port (hosts/ports.nix) is opened
 # by hosts/desktop/services.nix when this is on.
-{ config, pkgs, lib, ports, ... }:
+{ config, pkgs, lib, ports, sandbox, ... }:
 let
-  sandbox = import ../../lib/sandbox.nix;
   netOnly = [ "AF_INET" "AF_INET6" ];
 in
 {
@@ -25,7 +24,7 @@ in
         ExecStart = "${pkgs.python3}/bin/python3 -m http.server ${toString ports.iptv-serve} --directory /srv/live";
         Restart = "on-failure";
         RestartSec = "2s";
-        User = "prepko";
+        User = config.myConfig.user;
       } // sandbox // {
         # Static file server: read-only view of /srv/live, no writes anywhere.
         ProtectHome = "read-only";
@@ -52,7 +51,7 @@ in
         ReadWritePaths = [ "/srv/live" ];
         RestrictAddressFamilies = netOnly ++ [ "AF_UNIX" ];
         Type = "oneshot";
-        User = "prepko";
+        User = config.myConfig.user;
         UMask = "0133";
         ExecStart = let
           script = pkgs.writeShellScript "epg-update" ''
@@ -106,7 +105,7 @@ in
         ReadWritePaths = [ "/srv/live" ];
         RestrictAddressFamilies = netOnly ++ [ "AF_UNIX" ];
         Type = "oneshot";
-        User = "prepko";
+        User = config.myConfig.user;
         UMask = "0133";
         ExecStart = let
           script = pkgs.writeShellScript "iptv-update" ''

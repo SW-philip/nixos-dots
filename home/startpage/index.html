@@ -207,6 +207,18 @@
                 border: 2px solid #000000;
             }
 
+            .handoff {
+                display: flex;
+                gap: 0.5rem;
+                margin-top: 0.5rem;
+            }
+
+            .handoff .ctrl-btn {
+                flex: 1;
+                font-size: 0.75rem;
+                text-transform: lowercase;
+            }
+
             .audio-controls {
                 display: grid;
                 grid-template-columns: repeat(4, 1fr);
@@ -282,6 +294,7 @@
                     <div class="grid">
                         <a href="http://localhost:8096" class="card">Jellyfin</a>
                         <a href="http://localhost:8409" class="card">ErsatzTV</a>
+                        <a href="@immichUrl@" class="card">Immich</a>
                         <a href="http://localhost:8080" class="card">qBittorrent</a>
                         <a href="http://localhost:9117" class="card">Jackett</a>
                         <a href="https://localhost:47990" class="card">Sunshine</a>
@@ -340,6 +353,7 @@
                                 ⏭
                             </button>
                         </div>
+                        <div class="handoff" id="radio-handoff"></div>
                     </div>
                 </div>
 
@@ -464,11 +478,21 @@
             // SQLCH DAEMON CONTROL BRIDGE HOOK
             const BRIDGE_URL = "http://localhost:8766";
 
+            // Host the widget shows and its buttons drive: this one when it
+            // plays, else whichever peer is playing.
+            let radioHost = null;
+
             async function updateRadioWidget() {
                 try {
-                    const response = await fetch(`${BRIDGE_URL}/status`);
+                    const response = await fetch(`${BRIDGE_URL}/fleet`);
                     if (!response.ok) throw new Error();
-                    const data = await response.json();
+                    const fleet = await response.json();
+                    const playing = (h) => !!fleet.hosts[h]?.current;
+                    const host = playing(fleet.self)
+                        ? fleet.self
+                        : Object.keys(fleet.hosts).find(playing) || fleet.self;
+                    const data = fleet.hosts[host];
+                    radioHost = host;
 
                     const isPlaying = !!data.current;
                     const stationName =
@@ -481,12 +505,26 @@
                     document.getElementById("stream-meta").textContent =
                         trackInfo || (isPlaying ? "No track info" : "—");
 
+                    renderHandoff(
+                        isPlaying
+                            ? Object.keys(fleet.hosts).filter(
+                                  (h) => h !== host && fleet.hosts[h].ok,
+                              )
+                            : [],
+                    );
+
                     const statusTag = document.getElementById("radio-status");
-                    statusTag.textContent = isPlaying ? "playing" : "stopped";
+                    statusTag.textContent = !isPlaying
+                        ? "stopped"
+                        : host === fleet.self
+                          ? "playing"
+                          : `playing on ${host}`;
                     statusTag.style.color = isPlaying
                         ? "var(--root)"
                         : "var(--rest)";
                 } catch (err) {
+                    radioHost = null;
+                    renderHandoff([]);
                     document.getElementById("stream-title").textContent =
                         "Bridge Offline";
                     document.getElementById("stream-meta").textContent =
@@ -498,12 +536,52 @@
                 }
             }
 
+            // One "→ host" button per reachable host that isn't playing it.
+            // Rebuilt only when the set changes, so a click isn't lost to the
+            // 3s refresh swapping the button out from under it.
+            let handoffTargets = "";
+            function renderHandoff(targets) {
+                const key = targets.join(",");
+                if (key === handoffTargets) return;
+                handoffTargets = key;
+                const row = document.getElementById("radio-handoff");
+                row.replaceChildren(
+                    ...targets.map((h) => {
+                        const b = document.createElement("button");
+                        b.className = "ctrl-btn";
+                        b.textContent = `→ ${h}`;
+                        b.onclick = () => handoff(h);
+                        return b;
+                    }),
+                );
+            }
+
+            async function handoff(to) {
+                const meta = document.getElementById("stream-meta");
+                meta.textContent = `moving to ${to}…`;
+                let res;
+                try {
+                    const r = await fetch(`${BRIDGE_URL}/handoff`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ from: radioHost, to }),
+                    });
+                    res = await r.json();
+                    if (!res.ok) meta.textContent = res.error;
+                    else if (res.warning) meta.textContent = res.warning;
+                } catch (err) {
+                    meta.textContent = "handoff failed: bridge unreachable";
+                }
+                setTimeout(updateRadioWidget, res?.ok === false ? 3000 : 300);
+            }
+
             async function sendCmd(action) {
                 try {
                     const body =
                         action === "play"
                             ? { cmd: "play", query: "__last__" }
                             : { cmd: action };
+                    if (radioHost) body.host = radioHost;
                     await fetch(`${BRIDGE_URL}/command`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },

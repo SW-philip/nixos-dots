@@ -15,6 +15,7 @@ from uniremote.config import Config
 from uniremote.header import Header
 from uniremote.icons import IconCache
 from uniremote.niri_window import resize_own_window
+from uniremote.pinnacle_window import place_own_window
 from uniremote.recenter import center_own_window
 from uniremote.status import NOT_SET_UP, DeviceStatus, roku_status, samsung_status
 from uniremote.tablet import cover_detached, cover_path
@@ -37,6 +38,11 @@ def samsung_api() -> SamsungAPI | None:
     if _samsung is None or _samsung.ip != config.samsung_ip:
         _samsung = SamsungAPI(config.samsung_ip, config.samsung_token_file)
     return _samsung
+
+
+# A niri session nested under Pinnacle still has NIRI_SOCKET; trust that first.
+ON_PINNACLE = (not os.environ.get("NIRI_SOCKET")
+               and os.environ.get("XDG_CURRENT_DESKTOP", "").lower() == "pinnacle")
 
 
 def run_async(fn, *args, callback=None):
@@ -238,22 +244,30 @@ class MainWindow(Adw.ApplicationWindow):
         self._cover_watch.connect("changed", apply)
         apply()
 
-    def _recenter_soon(self):
-        # Let GTK finish resizing for the new CSS before niri re-centres.
-        GLib.timeout_add(250, lambda: run_async(center_own_window, os.getpid()) or False)
+    def _recenter_soon(self, width: int | None = None):
+        # Let GTK finish resizing for the new CSS before the compositor re-centres.
+        if ON_PINNACLE:
+            GLib.timeout_add(250, lambda: run_async(place_own_window, width) or False)
+        else:
+            GLib.timeout_add(250, lambda: run_async(center_own_window, os.getpid()) or False)
 
     def _sync_channels_button(self, *_):
         self._header.set_channels_available(self._stack.get_visible_child_name() == "roku")
 
     def _on_channels_toggled(self, active: bool):
+        width = None
         if active:
             self._base_width = self.get_width()
             self._pane_revealer.set_reveal_child(True)
-            run_async(resize_own_window, os.getpid(), self._base_width + PANE_WIDTH)
+            width = self._base_width + PANE_WIDTH
         else:
             self._pane_revealer.set_reveal_child(False)
-            if self._base_width:
-                run_async(resize_own_window, os.getpid(), self._base_width)
+            width = self._base_width or None
+        if ON_PINNACLE:
+            self._recenter_soon(width)
+            return
+        if width:
+            run_async(resize_own_window, os.getpid(), width)
         self._recenter_soon()
 
     def _request_icon(self, app_id: str):

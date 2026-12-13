@@ -29,8 +29,14 @@ gw_id() {
   echo "$gw $mac"
 }
 
-hyprlock_pid() { pidof -s hyprlock 2>/dev/null || true; }
+hyprlock_pid() { pidof -s hyprlock gtklock 2>/dev/null || true; }
 is_locked()    { [[ -n $(hyprlock_pid) ]]; }
+
+# desktop's hypridle flips this marker (`mark idle|active`); a locked desktop counts as idle
+IDLE_MARK=$RUN/lock-sync.idle
+peer_state() {
+  if is_locked || [[ -e $IDLE_MARK ]]; then echo idle; else echo active; fi
+}
 
 recv() {
   local sid pid
@@ -56,10 +62,11 @@ recv() {
         log "recv unlock: refused, hyprlock $pid wasn't started by a synced lock"; return 1
       fi
       rm -f "$OWNER"
-      pkill -USR1 -u "$UID" hyprlock
+      kill -USR1 "$pid"
       log "recv unlock: unlocked (hyprlock $pid)" ;;
     gw) gw_id ;;
-    *) echo "usage: lock-sync recv lock|unlock|gw" >&2; return 2 ;;
+    idle) echo "$(gw_id) $(peer_state)" ;;
+    *) echo "usage: lock-sync recv lock|unlock|gw|idle" >&2; return 2 ;;
   esac
 }
 
@@ -71,6 +78,28 @@ push() {
   if [[ $mine != "$theirs" ]]; then log "push $1: different network (here '$mine', desktop '$theirs'), not syncing"; return 0; fi
   if "${SSH[@]}" "$PEER" "$1" >/dev/null 2>&1; then log "push $1: synced"
   else log "push $1: desktop failed (see its journal: journalctl -t lock-sync)"; fi
+}
+
+# surface's idle-lock listener: hold the lock while desktop is being used, so working there
+# doesn't lock surface (and, via watch, desktop). Any doubt (no key, other network, desktop
+# unreachable) locks as before. hypridle's on-resume runs `cancel-defer`.
+DEFER_PID=$RUN/lock-sync.defer
+peer_active() {
+  local mine theirs
+  [[ -r $KEY ]] || return 1
+  mine=$(gw_id) || return 1
+  theirs=$("${SSH[@]}" "$PEER" idle 2>/dev/null) || return 1
+  [[ $theirs == "$mine active" ]]
+}
+
+defer_lock() {
+  local old
+  old=$(cat "$DEFER_PID" 2>/dev/null || true)
+  if [[ -n $old && $old != "$$" ]]; then kill "$old" 2>/dev/null || true; fi
+  echo $$ > "$DEFER_PID"
+  while peer_active && ! is_locked; do sleep 15; done
+  rm -f "$DEFER_PID"
+  is_locked || ${LOCK_SYNC_LOCK_CMD:-hyprlock}
 }
 
 watch_loop() {
@@ -91,11 +120,18 @@ watch_loop() {
 case ${1:-watch} in
   watch) [[ $SELF == SWsurface ]] || { echo "lock-sync: watch only runs on surface" >&2; exit 1; }
          watch_loop ;;
+  mark)  case ${2:-} in
+           idle) : > "$IDLE_MARK" ;;
+           active) rm -f "$IDLE_MARK" ;;
+           *) echo "usage: lock-sync mark idle|active" >&2; exit 2 ;;
+         esac ;;
+  defer-lock) defer_lock ;;
+  cancel-defer) if [[ -r $DEFER_PID ]]; then kill "$(cat "$DEFER_PID")" 2>/dev/null || true; rm -f "$DEFER_PID"; fi ;;
   recv)  shift; recv "${1:-}" ;;
-  # forced command of the authorized key: the client's words are data, only these three pass
+  # forced command of the authorized key: the client's words are data, only these four pass
   recv-ssh) case ${SSH_ORIGINAL_COMMAND:-} in
-              lock|unlock|gw) recv "$SSH_ORIGINAL_COMMAND" ;;
+              lock|unlock|gw|idle) recv "$SSH_ORIGINAL_COMMAND" ;;
               *) log "refused command from ${SSH_CLIENT%% *}: ${SSH_ORIGINAL_COMMAND:0:40}"; exit 1 ;;
             esac ;;
-  *) echo "usage: lock-sync [watch|recv lock|unlock|gw|recv-ssh]" >&2; exit 2 ;;
+  *) echo "usage: lock-sync [watch|mark idle|active|defer-lock|cancel-defer|recv lock|unlock|gw|idle|recv-ssh]" >&2; exit 2 ;;
 esac

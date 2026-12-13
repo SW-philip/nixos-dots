@@ -200,11 +200,11 @@ sync_cs() {
   if ! is_clean "$CS"; then
     git -C "$CS" add -A
     git -C "$CS" -c user.name="tree-sync ($HOST)" -c user.email="tree-sync@$HOST" \
-      commit -q -m "autosave $HOST $(date -u +%FT%TZ)"
+      -c commit.gpgsign=false commit -q -m "autosave $HOST $(date -u +%FT%TZ)"
   fi
   net "$CS" fetch -q "$CS_REMOTE" main 2>/dev/null || return 0
   if ! git -C "$CS" merge-base --is-ancestor "$CS_REMOTE/main" HEAD; then
-    if ! git -C "$CS" rebase -q "$CS_REMOTE/main" >/dev/null 2>&1; then
+    if ! git -C "$CS" -c commit.gpgsign=false rebase -q "$CS_REMOTE/main" >/dev/null 2>&1; then
       git -C "$CS" rebase --abort
       warn "claude-shared: same file edited on two hosts, nothing replayed; resolve in $CS (git pull --rebase)"
       return 2

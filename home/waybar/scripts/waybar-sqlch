@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 VERSION      = "0.2.0"
@@ -35,12 +36,12 @@ def _load_palette(path: Path) -> dict:
     return p
 
 _PAL = _load_palette(Path.home() / ".config/waybar/palette.sh")
-BAR  = _PAL.get("BAR",  "#6e6a86")
-REST = _PAL.get("REST", "#908caa")
-SCORE   = _PAL.get("SCORE",   "#e0def4")
-FIFTH   = _PAL.get("FIFTH",   "#9ccfd8")
-ROOT   = _PAL.get("ROOT",   "#c4a7e7")
-PIANO   = _PAL.get("PIANO",   "#f6c177")
+HORIZON  = _PAL.get("HORIZON",  "#6e6a86")
+HAZE = _PAL.get("HAZE", "#908caa")
+LIGHT   = _PAL.get("LIGHT",   "#e0def4")
+MOON   = _PAL.get("MOON",   "#9ccfd8")
+SUN   = _PAL.get("SUN",   "#c4a7e7")
+SPOT   = _PAL.get("SPOT",   "#f6c177")
 
 _xdg_data = os.environ.get("XDG_DATA_HOME")
 LIBRARY_PATH = (Path(_xdg_data) if _xdg_data else Path.home() / ".local" / "share") / "sqlch" / "library.json"
@@ -76,6 +77,49 @@ def daemon_send(msg: dict) -> dict | None:
         return json.loads(data.decode("utf-8", errors="replace"))
     except Exception:
         return None
+
+# Set only for an account allowed to see the fleet (waybar.sqlch.bridgePort).
+BRIDGE_PORT = os.environ.get("SQLCH_BRIDGE_PORT")
+# --stream ticks every 0.5s; a peer that's down costs the bridge's peer timeout,
+# so ask at this pace and reuse the answer between asks.
+FLEET_EVERY = 3.0
+_fleet_cache: tuple[float, tuple[str, dict] | None] = (float("-inf"), None)
+
+def _bridge(path: str, body: dict | None = None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{BRIDGE_PORT}{path}", data=data,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=2.5) as r:
+        return json.loads(r.read())
+
+def remote_playing() -> tuple[str, dict] | None:
+    """(host, status) of the first peer that's playing, or None."""
+    global _fleet_cache
+    if not BRIDGE_PORT:
+        return None
+    if time.monotonic() - _fleet_cache[0] < FLEET_EVERY:
+        return _fleet_cache[1]
+    found = None
+    try:
+        fleet = _bridge("/fleet")
+        for host, st in fleet.get("hosts", {}).items():
+            if host != fleet.get("self") and st.get("current"):
+                found = (host, st)
+                break
+    except (OSError, ValueError):
+        pass
+    _fleet_cache = (time.monotonic(), found)
+    return found
+
+def send_to(host: str | None, msg: dict) -> None:
+    """Run msg on this host's daemon (host None) or a peer's, via the bridge."""
+    if host is None:
+        daemon_send(msg)
+        return
+    try:
+        _bridge("/command", {**msg, "host": host})
+    except (OSError, ValueError):
+        pass
 
 def mpv_get(prop: str):
     if not MPV_SOCK.exists():
@@ -202,6 +246,32 @@ def _fmt_time(seconds) -> str:
     m, s = divmod(rem, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
+# Pinnacle's rail (--rail) draws a structured card from "popover" instead of
+# the tooltip markup (home/pinnacle/config/rail/view.lua, block types). Its own
+# buttons replace the tooltip's click/scroll hints.
+RAIL = "--rail" in sys.argv[1:]
+
+def _rail_card(glyph: str, title: str, lines=(), cells=(), badges=(), note=None) -> dict:
+    hero = {"type": "hero", "glyph": glyph, "title": title, "value": "",
+            "lines": [l for l in lines if l], "mark_line": 1,
+            "badges": [{"text": b, "key": "SUN"} for b in badges if b]}
+    blocks = [hero]
+    cells = [c for c in cells if c and c[1]]
+    if cells:
+        blocks += [{"type": "rule"}, {"type": "grid", "cells": cells}]
+    if note:
+        blocks += [{"type": "rule"}, {"type": "note", "text": note}]
+    return {"tabs": [{"name": "Now", "blocks": blocks}]}
+
+def _with_card(payload: dict, card: dict) -> dict:
+    if RAIL:
+        payload["popover"] = card
+    return payload
+
+def _stream_host(url: str) -> str:
+    m = re.match(r"^\w+://([^/:]+)", url or "")
+    return m.group(1).removeprefix("www.") if m else ""
+
 def _item_payload(resp: dict, item: dict, paused: bool) -> dict:
     """Non-radio playback (jellyfin, youtube, spotify, local): the daemon sends
     title/artist/album on the item, plus position/duration beside it."""
@@ -209,9 +279,9 @@ def _item_payload(resp: dict, item: dict, paused: bool) -> dict:
     artist = item.get("artist")
     line = f"{artist} — {title}" if artist else title
     icon = ICON_PAUSED if paused else ICON_PLAYING
-    rows = [f"<span foreground='{SCORE}'>{html.escape(line)}</span>"]
+    rows = [f"<span foreground='{LIGHT}'>{html.escape(line)}</span>"]
     if item.get("album"):
-        rows.append(f"<span foreground='{ROOT}'>{html.escape(item['album'])}</span>")
+        rows.append(f"<span foreground='{SUN}'>{html.escape(item['album'])}</span>")
     meta = []
     if item.get("source"):
         meta.append(str(item["source"]).title())
@@ -219,24 +289,69 @@ def _item_payload(resp: dict, item: dict, paused: bool) -> dict:
     if duration:
         meta.append(f"{_fmt_time(resp.get('position')) or '0:00'} / {duration}")
     if meta:
-        rows.append(f"<span foreground='{REST}'>{html.escape('  |  '.join(meta))}</span>")
+        rows.append(f"<span foreground='{HAZE}'>{html.escape('  |  '.join(meta))}</span>")
     rows.append("")
-    rows.append(f"<span foreground='{REST}'>Click: sqlch GUI  |  Right-click: menu</span>")
+    rows.append(f"<span foreground='{HAZE}'>Click: sqlch GUI  |  Right-click: menu</span>")
     label = line if len(line) <= 60 else line[:59] + "…"
-    return {
+    pos = _fmt_time(resp.get("position")) or "0:00"
+    card = _rail_card(icon, title, lines=[artist, item.get("album")], cells=[
+        ["Status", "Paused" if paused else "Playing", True],
+        ["Source", str(item.get("source") or "").title()],
+        ["Time", f"{pos} / {duration}" if duration else ""],
+    ])
+    return _with_card({
         "text": f"{ICON_PREV} {icon} {html.escape(label)} {ICON_NEXT}",
         "tooltip": "\n".join(rows),
         "class": "paused" if paused else "playing",
-    }
+    }, card)
+
+def _remote_payload(host: str, resp: dict) -> dict:
+    """A peer's playback while this host is idle: same shape as the local
+    payload, the host named in the label and a "remote" class."""
+    cur = resp["current"]
+    item = cur.get("item") or {}
+    paused = "paused" in (resp.get("status") or "").lower()
+    icon = ICON_PAUSED if paused else ICON_PLAYING
+    if cur.get("type") == "item":
+        title = item.get("title") or "Unknown"
+        name = f"{item['artist']} — {title}" if item.get("artist") else title
+        track = None
+    else:
+        name = item.get("name", "Unknown")
+        artist, title = _parse_icy(resp.get("displayed_icy") or "")
+        track = f"{artist} — {title}" if artist and title else None
+    rows = []
+    if track:
+        rows.append(f"<span foreground='{LIGHT}'>{html.escape(track)}</span>")
+    rows.append(f"<span foreground='{LIGHT}'>{html.escape(name)}</span>")
+    rows.append(f"<span foreground='{MOON}'>Playing on {html.escape(host)}</span>")
+    rows.append("")
+    rows.append(f"<span foreground='{HAZE}'>Scroll: next/prev on {html.escape(host)}  |  Click: sqlch GUI  |  Right-click: menu</span>")
+    mode = _swap_mode(item.get("id", ""), bool(track))
+    label = track if mode == "track" and track else name
+    max_len = 60 - len(host) - 3
+    label = label if len(label) <= max_len else label[:max_len - 1] + "…"
+    if cur.get("type") == "item":
+        card = _rail_card(icon, item.get("title") or "Unknown", lines=[item.get("artist")], cells=[
+            ["Status", "Paused" if paused else "Playing", True], ["On", host]])
+    else:
+        card = _rail_card(icon, title if track else name, lines=[artist, name] if track else [], cells=[
+            ["Status", "Paused" if paused else "Playing", True], ["On", host]],
+            note=f"Prev and Next change the station on {host}.")
+    return _with_card({
+        "text": f"{ICON_PREV} {icon} {html.escape(label)} · {html.escape(host)} {ICON_NEXT}",
+        "tooltip": "\n".join(rows),
+        "class": ["paused" if paused else "playing", "remote"],
+    }, card)
 
 def status_payload() -> dict:
     resp = daemon_send({"cmd": "status"})
     if not resp or not resp.get("ok"):
-        return {
+        return _with_card({
             "text": f"{ICON_IDLE} sqlch v{VERSION}",
-            "tooltip": f"<span foreground='{REST}'>sqlch: daemon not running</span>",
+            "tooltip": f"<span foreground='{HAZE}'>sqlch: daemon not running</span>",
             "class": "inactive"
-        }
+        }, _rail_card(ICON_IDLE, "Not running", note="The sqlch daemon is down. GUI starts it."))
 
     status = resp.get("status", "")
     current = resp.get("current")
@@ -258,36 +373,53 @@ def status_payload() -> dict:
         qualifier_tag = f"[{qualifier}] " if qualifier else ""
         track_line = ""
         genres_line = ""
+        genres = []
         if artist and track:
             thtml = html.escape(f"{qualifier_tag}{artist} — {track}")
-            track_line = f"<span foreground='{SCORE}'>{thtml}</span>\n"
+            track_line = f"<span foreground='{LIGHT}'>{thtml}</span>\n"
             enrich = enrich_lookup(artist, track)
             if enrich and enrich.get("genres"):
+                genres = list(enrich["genres"])[:3]
                 ghtml = html.escape(", ".join(enrich["genres"]))
-                genres_line = f"<span foreground='{ROOT}'>Genres: {ghtml}</span>\n"
+                genres_line = f"<span foreground='{SUN}'>Genres: {ghtml}</span>\n"
 
         tooltip = (
             f"{track_line}"
             f"{genres_line}"
-            f"<span foreground='{SCORE}'>{html.escape(name)}</span>  "
-            f"<span foreground='{REST}'>|  Plays:</span> <span foreground='{FIFTH}'>{play_count}</span>\n"
-            f"<span foreground='{REST}'>{html.escape(url)}</span>\n\n"
-            f"<span foreground='{REST}'>Scroll: next/prev  |  Click: sqlch GUI  |  Right-click: menu</span>"
+            f"<span foreground='{LIGHT}'>{html.escape(name)}</span>  "
+            f"<span foreground='{HAZE}'>|  Plays:</span> <span foreground='{MOON}'>{play_count}</span>\n"
+            f"<span foreground='{HAZE}'>{html.escape(url)}</span>\n\n"
+            f"<span foreground='{HAZE}'>Scroll: next/prev  |  Click: sqlch GUI  |  Right-click: menu</span>"
         )
         mode = _swap_mode(item.get("id", ""), bool(artist and track))
         bar_label = f"{qualifier_tag}{artist} — {track}" if mode == "track" else name
         max_len = 60
         display_label = bar_label if len(bar_label) <= max_len else bar_label[:max_len - 1] + "…"
-        return {
+        if artist and track:
+            base = _strip_live_qualifier(track)[0]
+            card = _rail_card(icon, base, lines=[artist],
+                              badges=([qualifier.title()] if qualifier else []) + genres, cells=[
+                ["Station", name, True], ["Status", "Paused" if paused else "Playing"],
+                ["Plays", str(play_count)], ["Stream", _stream_host(url)],
+            ])
+        else:
+            card = _rail_card(icon, name, lines=["No track info from this station"], cells=[
+                ["Status", "Paused" if paused else "Playing", True], ["Plays", str(play_count)],
+                ["Stream", _stream_host(url)],
+            ])
+        return _with_card({
             "text": f"{ICON_PREV} {icon} {html.escape(display_label)} {ICON_NEXT}",
             "tooltip": tooltip,
             "class": css_class
-        }
-    return {
+        }, card)
+    remote = remote_playing()
+    if remote:
+        return _remote_payload(*remote)
+    return _with_card({
         "text": f"{ICON_IDLE} sqlch v{VERSION}",
-        "tooltip": f"<span foreground='{REST}'>sqlch: idle</span>\n<span foreground='{REST}'>Click to resume last station</span>",
+        "tooltip": f"<span foreground='{HAZE}'>sqlch: idle</span>\n<span foreground='{HAZE}'>Click to resume last station</span>",
         "class": "idle"
-    }
+    }, _rail_card(ICON_IDLE, "Nothing playing", note="GUI resumes the last station."))
 
 def cmd_status():
     print(json.dumps(status_payload()))
@@ -319,25 +451,31 @@ def cmd_pause():
     daemon_send({"cmd": "pause"})
     cmd_status()
 
-def cmd_stop():
-    daemon_send({"cmd": "stop"})
-    cmd_status()
-
-def _current_station_id() -> str | None:
+def _playing() -> tuple[str | None, dict | None]:
+    """(host, current) of what the controls act on: this host's playback, else
+    a peer's; host None means this host."""
     resp = daemon_send({"cmd": "status"})
     if resp and resp.get("current"):
-        return resp["current"].get("item", {}).get("id")
-    return None
+        return None, resp["current"]
+    remote = remote_playing()
+    if remote:
+        return remote[0], remote[1]["current"]
+    return None, None
+
+def cmd_stop():
+    send_to(_playing()[0], {"cmd": "stop"})
+    cmd_status()
 
 def cmd_next():
     stations = _load_library()
     if not stations:
         cmd_status()
         return
-    current_id = _current_station_id()
+    host, current = _playing()
+    current_id = (current or {}).get("item", {}).get("id")
     ids = [s["id"] for s in stations]
     idx = (ids.index(current_id) + 1) % len(ids) if current_id in ids else 0
-    daemon_send({"cmd": "play", "query": ids[idx]})
+    send_to(host, {"cmd": "play", "query": ids[idx]})
     cmd_status()
 
 def cmd_prev():
@@ -345,10 +483,11 @@ def cmd_prev():
     if not stations:
         cmd_status()
         return
-    current_id = _current_station_id()
+    host, current = _playing()
+    current_id = (current or {}).get("item", {}).get("id")
     ids = [s["id"] for s in stations]
     idx = (ids.index(current_id) - 1) % len(ids) if current_id in ids else 0
-    daemon_send({"cmd": "play", "query": ids[idx]})
+    send_to(host, {"cmd": "play", "query": ids[idx]})
     cmd_status()
 
 def cmd_tui():

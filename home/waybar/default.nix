@@ -22,8 +22,28 @@ let
   # left edge moves, so the rest stay pinned to the screen edge.
   statusRight = [ "custom/sqlch" "group/pill-conn" "group/pill-sys" "group/pill-audio" ];
 
+  # waybar can't tell the two identical desktop monitors apart (it sees
+  # "make - model - connector", no serial), and the connector changes when a
+  # cable moves port. Configs carry these tokens; the launcher fills in the
+  # ports of the moment (lib/monitors.nix).
+  monitorLeft  = "@MONITOR_LEFT@";
+  monitorRight = "@MONITOR_RIGHT@";
+  monitorPort  = (import ../../lib/monitors.nix { inherit pkgs; }).port;
+
   waybarLauncher = pkgs.writeShellScript "waybar-launcher" ''
     CFG="''${XDG_CONFIG_HOME:-$HOME/.config}/waybar"
+
+    # A monitor that isn't connected resolves to "none": its bar just doesn't show.
+    ports() {
+      ${lib.optionalString isDesktop ''
+        left=$(${monitorPort}/bin/monitor-port left) || left=none
+        right=$(${monitorPort}/bin/monitor-port right) || right=none
+        out="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/waybar-$(basename "$1")"
+        ${pkgs.gnused}/bin/sed -e "s/${monitorLeft}/$left/g" -e "s/${monitorRight}/$right/g" "$1" > "$out"
+        set -- "$out"
+      ''}
+      printf '%s' "$1"
+    }
 
     # Only the Rose-Pine family ships a real installed GTK theme; every other
     # drmis-picked theme (Custom, Rose-Pine, ...) has no matching gtk-4.0
@@ -38,11 +58,11 @@ let
 
     MODE=$(cat "$HOME/.local/state/waybar-mode" 2>/dev/null)
     if [ "$MODE" = "single-dp2" ]; then
-      exec ${pkgs.waybar}/bin/waybar -c "$CFG/config-single-dp2"
+      exec ${pkgs.waybar}/bin/waybar -c "$(ports "$CFG/config-single-dp2")"
     elif [ "$MODE" = "portrait" ] && [ -e "$CFG/config-surface-portrait" ]; then
       exec ${pkgs.waybar}/bin/waybar -c "$CFG/config-surface-portrait"
     else
-      exec ${pkgs.waybar}/bin/waybar -c "${config.xdg.configFile."waybar/config-main".source}"
+      exec ${pkgs.waybar}/bin/waybar -c "$(ports "${config.xdg.configFile."waybar/config-main".source}")"
     fi
   '';
 
@@ -78,7 +98,7 @@ in
         name = "top-left";
         layer = "top";
         position = "top";
-        output = "DP-3";
+        output = monitorLeft;
         height = desktopBarThickness;
         modules-left   = [ ];
         modules-center = [ ];
@@ -90,7 +110,7 @@ in
         name = "right";
         layer = "top";
         position = "top";
-        output = "DP-2";
+        output = monitorRight;
         height = desktopBarThickness;
         # Weather follows the workspace indicator on the fixed left edge; the
         # clock stays alone in modules-center so its width swings just re-centre it.
@@ -154,14 +174,14 @@ in
     ]
   );
 
-  # DP-2 alone (streaming, or Mod+Ctrl+S): one bar carrying both screens' modules.
+  # The right monitor alone (streaming, or Mod+Ctrl+S): one bar carrying both screens' modules.
   xdg.configFile."waybar/config-single-dp2" = lib.mkIf isDesktop {
     text = builtins.toJSON [
       ({
         name = "single-desktop";
         layer = "top";
         position = "top";
-        output = "DP-2";
+        output = monitorRight;
         height = desktopBarThickness;
         modules-left   = [ "custom/niri-workspace" "custom/weather" ];
         modules-center = [ "custom/clock" ];
@@ -293,6 +313,6 @@ in
     emberMug.enable = true;
     jblSpeaker.enable = true;
     kdeconnect.enable = true;
-    tether.enable = !isDesktop; # tether is installed on surface only (modules/tether.nix)
+    tether.enable = true;
   };
 }

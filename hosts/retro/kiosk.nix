@@ -7,7 +7,7 @@ let
   moonlight = pkgs.moonlight-qt.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       substituteInPlace app/gui/main.qml \
-        --replace-fail 'Material.background = "#303030"' 'Material.background = "${p.HALL}"'
+        --replace-fail 'Material.background = "#303030"' 'Material.background = "${p.NIGHT}"'
 
       substituteInPlace app/gui/CenteredGridView.qml \
         --replace-fail 'itemsPerRow < count && availableWidth >= cellWidth ?' \
@@ -57,11 +57,11 @@ let
         --replace-fail 'width = 200' 'width = 290' \
         --replace-fail 'height = 267' 'height = 163' \
         --replace-fail 'Material.background: "#D0808080"' \
-                       'Material.background: "#D0${lib.removePrefix "#" p.WING}"'
+                       'Material.background: "#D0${lib.removePrefix "#" p.FADE}"'
 
       substituteInPlace app/gui/AutoResizingComboBox.qml \
         --replace-fail 'popup.background.color = "#424242"' \
-                       'popup.background.color = "${p.STAGE}"'
+                       'popup.background.color = "${p.DUSK}"'
 
       substituteInPlace app/gui/NavigableItemDelegate.qml \
         --replace-fail '    highlighted: grid.activeFocus && grid.currentItem === this' \
@@ -69,7 +69,7 @@ let
           highlighted: grid.activeFocus && grid.currentItem === this
 
           background: Rectangle {
-              color: navDelegate.highlighted ? "#55${lib.removePrefix "#" p.ROOT}" : "transparent"
+              color: navDelegate.highlighted ? "#55${lib.removePrefix "#" p.SUN}" : "transparent"
           }'
     '';
   });
@@ -110,14 +110,15 @@ in
       QT_QPA_PLATFORM = "wayland";
       # cage has no server-side decorations, so Qt would draw a gray title bar.
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
-      # The picker is read from a couch on a 4K TV: cage runs at the panel's
-      # native 3840x2160, so 960 logical px wide: three 310px landscape cells per row.
-      QT_SCALE_FACTOR = "4";
+      # The picker is read from a couch: idle-blank holds the output at 1920x1080
+      # (the HDMI 1.4 port can't do 4K60), so 960 logical px wide: three 310px
+      # landscape cells per row.
+      QT_SCALE_FACTOR = "2";
       QT_QUICK_CONTROLS_MATERIAL_THEME = "Dark";
-      QT_QUICK_CONTROLS_MATERIAL_PRIMARY = p.WING;
-      QT_QUICK_CONTROLS_MATERIAL_ACCENT = p.ROOT;
-      QT_QUICK_CONTROLS_MATERIAL_FOREGROUND = p.SCORE;
-      QT_QUICK_CONTROLS_MATERIAL_BACKGROUND = p.HALL;
+      QT_QUICK_CONTROLS_MATERIAL_PRIMARY = p.FADE;
+      QT_QUICK_CONTROLS_MATERIAL_ACCENT = p.SUN;
+      QT_QUICK_CONTROLS_MATERIAL_FOREGROUND = p.LIGHT;
+      QT_QUICK_CONTROLS_MATERIAL_BACKGROUND = p.NIGHT;
       # Nix's constant file mtimes make Qt's QML disk cache serve stale compiled
       # units after a Moonlight patch or update.
       QML_DISABLE_DISK_CACHE = "1";

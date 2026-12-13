@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 ACTIONS: dict[str, list[str]] = {
-    "lock":     ["bash", "-c", "pidof hyprlock || hyprlock"],
-    "logout":   ["niri", "msg", "action", "quit", "-s"],
+    "lock":     ["lock-screen"],
+    "logout":   ["systemctl", "--user", "stop", "graphical-session.target"],
     "reboot":   ["systemctl", "reboot"],
     "shutdown": ["systemctl", "poweroff"],
 }

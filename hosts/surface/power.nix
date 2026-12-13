@@ -13,8 +13,6 @@ in
   boot.kernelParams = lib.mkAfter [ "usbcore.autosuspend=1" ];
 
   boot.kernel.sysctl = {
-    "vm.swappiness" = 100;
-    "vm.page-cluster" = 0;
     "kernel.nmi_watchdog" = 0;
     "vm.dirty_writeback_centisecs" = 1500;
     "vm.dirty_background_ratio" = 5;
@@ -26,8 +24,7 @@ in
   boot.extraModprobeConfig = ''
     options snd_hda_intel power_save=1 power_save_controller=Y
     # bluetooth disable_ertm is deliberately unset here: tetherd needs L2CAP
-    # ERTM for iPhone Messages/Contacts (MAP/PBAP). The old workaround for
-    # DS4/DS3 drops ("Connection terminated by remote user") is on desktop only.
+    # ERTM for iPhone Messages/Contacts (MAP/PBAP).
   '';
 
   # ACTION=="add" alone covers this: systemd-udevd replays "add" for every

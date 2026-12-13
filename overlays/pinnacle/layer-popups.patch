@@ -1,0 +1,57 @@
+diff --git a/src/handlers.rs b/src/handlers.rs
+index 34baca34..23ab1f8c 100644
+--- a/src/handlers.rs
++++ b/src/handlers.rs
+@@ -240,19 +240,7 @@ impl CompositorHandler for State {
+                         }
+                     }
+ 
+-                    // Update reactive popups
+-                    for (popup, _) in PopupManager::popups_for_surface(surface) {
+-                        if let PopupKind::Xdg(popup) = popup
+-                            && popup.with_pending_state(|state| state.positioner.reactive)
+-                        {
+-                            if let Err(err) = self.pinnacle.position_popup(&popup) {
+-                                debug!("Failed to position reactive popup: {err}");
+-                            }
+-                            if let Err(err) = popup.send_configure() {
+-                                warn!("Failed to configure reactive popup: {err}");
+-                            }
+-                        }
+-                    }
++                    self.pinnacle.update_reactive_popups(surface);
+                 }
+             }
+         }
+@@ -337,6 +325,8 @@ impl CompositorHandler for State {
+                 self.pinnacle.request_layout(&output);
+             }
+ 
++            self.pinnacle.update_reactive_popups(layer.wl_surface());
++
+             self.schedule_render(&output);
+ 
+             return;
+@@ -1062,6 +1052,22 @@ delegate_single_pixel_buffer!(State);
+ delegate_content_type!(State);
+ 
+ impl Pinnacle {
++    /// Repositions the reactive popups of `surface` after it commits.
++    fn update_reactive_popups(&self, surface: &WlSurface) {
++        for (popup, _) in PopupManager::popups_for_surface(surface) {
++            if let PopupKind::Xdg(popup) = popup
++                && popup.with_pending_state(|state| state.positioner.reactive)
++            {
++                if let Err(err) = self.position_popup(&popup) {
++                    debug!("Failed to position reactive popup: {err}");
++                }
++                if let Err(err) = popup.send_configure() {
++                    warn!("Failed to configure reactive popup: {err}");
++                }
++            }
++        }
++    }
++
+     fn position_popup(&self, popup: &PopupSurface) -> anyhow::Result<()> {
+         let _span = tracy_client::span!("Pinnacle::position_popup");
+ 

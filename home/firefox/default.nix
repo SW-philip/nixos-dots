@@ -7,6 +7,7 @@ let
   # prefs bound what Firefox keeps resident so it stops being that trigger.
   # The desktop has the headroom to not care; only apply on the Surface.
   lowMem = config.myConfig.lowMemory;
+  base = import ./base.nix { inherit config; };
 in
 {
   programs.firefox = {
@@ -20,34 +21,7 @@ in
     profiles.default = {
       path = "default";
       isDefault = true;
-      settings = {
-        # Restore the last session: the default (homepage) drops every tab and
-        # session-cookie login on each quit, or when a waypipe launch's ssh dies.
-        "browser.startup.page"               = 3;
-        "browser.startup.homepage"           = "file://${config.home.homeDirectory}/.local/share/startpage/index.html";
-        "privacy.resistFingerprinting"       = false;
-        "privacy.clearOnShutdown.cookies"    = false;
-        "privacy.clearOnShutdown.cache"      = false;
-        "webgl.disabled"                     = false;
-        "media.eme.enabled"                  = true;
-        # Intel IPU6 (surface's built-in cams) floods raw V4L2 with junk nodes;
-        # PipeWire is the only backend that enumerates USB webcams cleanly here.
-        "media.webrtc.camera.allow-pipewire" = true;
-        "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
-
-        "datareporting.healthreport.uploadEnabled"                        = false;
-        "datareporting.policy.dataSubmissionEnabled"                      = false;
-        "toolkit.telemetry.unified"                                       = false;
-        "browser.ping-centre.telemetry"                                   = false;
-        "browser.newtabpage.activity-stream.feeds.telemetry"              = false;
-        "browser.newtabpage.activity-stream.telemetry"                    = false;
-        "browser.newtabpage.activity-stream.showSponsored"                = false;
-        "browser.newtabpage.activity-stream.showSponsoredTopSites"        = false;
-
-        # Crash reporter
-        "breakpad.reportURL"                       = "";
-        "browser.tabs.crashReporting.sendReport"   = false;
-      } // lib.optionalAttrs lowMem {
+      settings = base.settings // lib.optionalAttrs lowMem {
         # ── Surface (8 GB) memory guards — see `lowMem` note above ──────────
 
         # Content-process pool cap (default 8). Each process carries ~120-180 MB
@@ -88,21 +62,6 @@ in
       };
     };
 
-    policies = {
-      DisableTelemetry        = true;
-      DisableFirefoxStudies   = true;
-      DisablePocket           = true;
-      DontCheckDefaultBrowser = true;
-      OverrideFirstRunPage    = "";
-      OverridePostUpdatePage  = "";
-      FirefoxHome = {
-        Search             = true;
-        TopSites           = false;
-        SponsoredTopSites  = false;
-        Highlights         = false;
-        Pocket             = false;
-        SponsoredPocket    = false;
-      };
-    };
+    policies = base.policies;
   };
 }

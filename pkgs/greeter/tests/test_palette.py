@@ -2,19 +2,19 @@ from greeter import colors
 from greeter.palette import Palette, load_dsa, load_theme, parse_sh
 
 EARL_GREY = {
-    "HALL": "#393b3e", "STAGE": "#4d5358", "SCORE": "#ffffff",
-    "REST": "#888888", "FORTE": "#8f86a3", "PIANO": "#b3ada7",
+    "NIGHT": "#393b3e", "DUSK": "#4d5358", "LIGHT": "#ffffff",
+    "HAZE": "#888888", "FLARE": "#8f86a3", "SPOT": "#b3ada7",
 }
 
 
 def test_parse_sh_strips_export_and_quotes():
-    d = parse_sh('export HALL="#393b3e"\nSTAGE="#4d5358"\n# c\n\n')
-    assert d["HALL"] == "#393b3e"
-    assert d["STAGE"] == "#4d5358"
+    d = parse_sh('export NIGHT="#393b3e"\nDUSK="#4d5358"\n# c\n\n')
+    assert d["NIGHT"] == "#393b3e"
+    assert d["DUSK"] == "#4d5358"
     assert "#" not in d
 
 
-def test_load_theme_maps_musical_keys(tmp_path):
+def test_load_theme_maps_sky_keys(tmp_path):
     f = tmp_path / "palette.sh"
     f.write_text("\n".join(f'export {k}="{v}"' for k, v in EARL_GREY.items()))
     p = load_theme(f)
@@ -31,7 +31,7 @@ def test_load_theme_maps_musical_keys(tmp_path):
 
 def test_load_theme_missing_file_uses_fallback():
     p = load_theme("/no/such/palette.sh")
-    # fallback-palette.sh: SCORE=#f0f0f0
+    # fallback-palette.sh: LIGHT=#f0f0f0
     assert p.ink == "#f0f0f0"
     assert isinstance(p, Palette)
 

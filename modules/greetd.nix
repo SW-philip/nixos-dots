@@ -5,6 +5,19 @@
     default = "Welcome.";
   };
 
+  options.greetd.pinnedSessions = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    example = { ghost = "pinnacle"; };
+    description = "user -> session id: the greeter locks that user to that session.";
+  };
+
+  options.greetd.defaultSession = lib.mkOption {
+    type    = lib.types.str;
+    default = "niri";
+    description = "Session id the greeter pre-selects for users without a pin.";
+  };
+
   options.greetd.tvOutput = lib.mkOption {
     type    = lib.types.nullOr lib.types.str;
     default = null;
@@ -18,14 +31,17 @@
       # The Surface panel is HiDPI but the greeter's outputs stay at scale 1 (GDK_SCALE
       # only supersamples, it doesn't enlarge). So pass a real UI multiplier that
       # scales the greeter's logical sizes. Desktop stays 1x.
-      uiScale = if config.myConfig.hiDpi then "2" else "1";
+      # A touch host needs squeekboard, which sizes its keys by the output scale:
+      # there sway scales the panel and the greeter draws at 1.
+      touch = config.myConfig.hasTouch;
+      uiScale = if config.myConfig.hiDpi && !touch then "2" else "1";
       # --scale sizes the nix mark + cursor; the pills/text/power cluster gets its
       # own smaller multiplier (--field-scale) so the fields aren't oversized next to it.
       fieldScale = "1";
       # Outputs are scale 1, so the pointer stays at the ~24px default while the
       # rest of the greeter is scaled up — tiny on the HiDPI Surface panel. Enlarge it
       # to track uiScale (sway's `seat xcursor_theme` below takes the size).
-      cursorSize = if config.myConfig.hiDpi then "64" else "32";
+      cursorSize = if config.myConfig.hiDpi && !touch then "64" else "32";
       # XCURSOR_SIZE alone does nothing without a real Xcursor theme on XCURSOR_PATH —
       # otherwise wlroots draws its fixed-size built-in pointer (the "tiny cursor").
       # Point the greeter at the same posys theme the niri session uses; the theme
@@ -47,6 +63,7 @@
       # desktop TV's scale-3 workaround, cursor env, the NVIDIA workarounds, and
       # systemd-cat journaling.
       greeterSession = pkgs.writeShellScript "greeter-session" ''
+        ${lib.optionalString touch "${pkgs.dbus}/bin/dbus-run-session -- ${import ./greeter-keyboard.nix { inherit pkgs; }} &"}
         # -d logs every timeout/resume trigger + command it runs to the
         # greeter's systemd-cat stream (journalctl -t greeter) — otherwise a
         # successful wlopm call is silent and there's no way to tell "resume
@@ -59,8 +76,10 @@
           # wlr-randr uses wlr_output_management_v1; exits silently if not connected.
           ${pkgs.wlr-randr}/bin/wlr-randr --output ${config.greetd.tvOutput} --scale 3 2>/dev/null || true
         ''}        ${lib.getExe pkgs.greeter} --scale ${uiScale} --field-scale ${fieldScale} \
-          --palette theme \
-          --sessions-dir ${sessionsDir} --default-user ${config.myConfig.user}
+          --palette theme ${lib.optionalString touch "--windowed"} \
+          --sessions-dir ${sessionsDir} --default-user ${config.myConfig.user} \
+          --default-session ${config.greetd.defaultSession} \
+          ${lib.concatStringsSep " " (lib.mapAttrsToList (u: id: "--pin-session ${u}=${id}") config.greetd.pinnedSessions)}
       '';
       # Kiosk sway: no bar, no xwayland, the greeter is the only client. When the
       # greeter exits (successful login) sway must exit too, or greetd never
@@ -69,6 +88,7 @@
         xwayland disable
         default_border none
         seat * xcursor_theme posys_cursor_scalable ${cursorSize}
+        ${lib.optionalString touch "output * scale 2"}
         exec ${pkgs.runtimeShell} -c '${greeterSession}; ${pkgs.sway}/bin/swaymsg exit'
       '';
       greeterLaunch = pkgs.writeShellScript "greeter-launch" ''
@@ -130,6 +150,14 @@
             + "${home}/.local/state/wallpaper-img /run/greeter/wallpaper-img";
         };
       };
+
+      # greetd re-execs its own binary for every session worker, and the greetd
+      # that is running predates any switch (restartIfChanged = false). Once a
+      # GC sweeps its store path, the next logout's greeter exec fails with
+      # ENOENT and the screen stays black. Root the running binary and greeter.
+      systemd.services.greetd.serviceConfig.ExecStartPre =
+        let running = pkgs.writeText "greetd-running" "${config.services.greetd.package} ${greeterLaunch}";
+        in "${pkgs.coreutils}/bin/ln -sfn ${running} /nix/var/nix/gcroots/greetd-running";
 
       services.greetd = {
         enable = true;

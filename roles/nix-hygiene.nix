@@ -8,13 +8,18 @@
     trusted-users = [ "root" config.myConfig.user ];
   };
 
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = lib.mkDefault "--delete-older-than 14d";
+  # nh clean replaces nix.gc (the two assert against each other); goodnight runs it, not the timer.
+  programs.nh = {
+    enable = true;
+    clean = {
+      enable = true;
+      dates = "weekly";
+      extraArgs = lib.mkDefault "--keep 5 --keep-since 14d";
+    };
   };
+
+  goodnight.jobs.nh-clean.every = "week";
 
   documentation.enable = false;
   environment.defaultPackages = [ ];
-  zramSwap.enable = true;
 }

@@ -1,0 +1,11 @@
+{
+  "tiers": { "common": 10, "uncommon": 5, "rare": 2, "legendary": 1 },
+  "animals": {
+    "🐣": "common", "🐥": "common", "🐤": "common", "🐔": "common", "🐓": "common",
+    "🐦": "common", "🐟": "common", "🐜": "common", "🐛": "common", "🐸": "common",
+    "🐧": "uncommon", "🐢": "uncommon", "🦎": "uncommon", "🦆": "uncommon", "🐠": "uncommon",
+    "🐝": "uncommon", "🪲": "uncommon", "🦋": "uncommon", "🐍": "uncommon",
+    "🐊": "rare", "🦅": "rare", "🦉": "rare", "🐡": "rare", "🦐": "rare", "🦑": "rare", "🪺": "rare",
+    "🦖": "legendary", "🦄": "legendary"
+  }
+}

@@ -55,7 +55,7 @@ let
 in
 {
   systemd.user.services.network-notify = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Notify when a saved WiFi network comes back into range";
     };
     Service = {

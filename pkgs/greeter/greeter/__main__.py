@@ -44,7 +44,14 @@ def main(argv=None):
     ap.add_argument("--default-user", default=None,
                     help="username to pre-select in the user pill; falls back to "
                          "the first user (alphabetical) when absent or not found")
+    ap.add_argument("--default-session", default="niri",
+                    help="session id listed first (and pre-selected) for users without a pin")
+    ap.add_argument("--pin-session", action="append", default=[], metavar="USER=SESSION",
+                    help="USER may only start session id SESSION (the picker is "
+                         "locked while USER is selected); repeatable")
     ap.add_argument("--dev", action="store_true", help="run with mock IPC")
+    ap.add_argument("--windowed", action="store_true",
+                    help="an ordinary window, not an overlay, so an on-screen keyboard fits")
     ap.add_argument("--scale", type=float, default=1.0,
                     help="UI size multiplier for HiDPI (cage outputs are scale 1)")
     ap.add_argument("--field-scale", type=float, default=None,
@@ -54,7 +61,8 @@ def main(argv=None):
     palette = load_dsa() if args.palette == "dsa" else load_theme(args.palette_file)
     users = list_human_users()
     dirs = (args.sessions_dirs + _DEFAULT_DIRS) if args.sessions_dirs else None
-    sessions = list_sessions(dirs)
+    sessions = list_sessions(dirs, default=args.default_session)
+    pins = dict(p.split("=", 1) for p in args.pin_session)
 
     if args.dev:
         ipc = _MockIPC()
@@ -64,7 +72,8 @@ def main(argv=None):
 
     from .app import GreeterApp
     app = GreeterApp(palette, users, sessions, ipc, scale=args.scale,
-                     field_scale=args.field_scale, default_user=args.default_user)
+                     field_scale=args.field_scale, default_user=args.default_user,
+                     pins=pins, windowed=args.windowed)
     return app.run([])
 
 

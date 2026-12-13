@@ -2,3 +2,5 @@
 # fetched by scripts/tv-show.py; an optional season follows a URL
 https://youtube.com/playlist?list=PLwXfifOlVIXviAJHY0xc-_05_PAiXbmLj  # Season 1 Full Episodes (HD), TVOKids
 https://youtube.com/playlist?list=PLwXfifOlVIXu8uwXi3nrXmDbgSzjni8Av 2
+https://youtu.be/E9VxY_hoSRw 3
+https://youtube.com/playlist?list=PLwXfifOlVIXvKNZztg7GPPtwyg4spIlG7 3

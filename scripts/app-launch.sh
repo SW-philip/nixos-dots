@@ -28,11 +28,26 @@ if [[ $# -gt 0 ]]; then
   exec "${local_cmd[@]}" "$@"
 fi
 
+INVENTORY=${APP_LAUNCH_INVENTORY:-/etc/fleet.json}
+ts_json=""
+# the snapshot is up to 5 min old; one taken mid network blip would hide a host for that long,
+# and with one host left the picker is skipped, so the launch silently goes local
+ts_online() {
+  [[ -n $ts_json ]] || ts_json=$(timeout 2 tailscale status --json 2>/dev/null) || ts_json='{}'
+  local name
+  name=$(jq -r --arg h "$1" '.[$h].ts // $h' "$INVENTORY" 2>/dev/null) || name=$1
+  jq -e --arg n "${name,,}" \
+    '[.Peer[]? | select(((.HostName // "") | ascii_downcase) == $n and (.Online // false))] | length > 0' \
+    <<<"$ts_json" >/dev/null 2>&1
+}
+
 # no snapshot: offer every host and let ssh report, rather than hiding them all
 choices=()
 while IFS= read -r h; do
   if [[ -r $FLEET ]] && ! jq -e --arg h "$h" '.hosts[] | select(.host == $h and .up and .ssh_ok)' "$FLEET" >/dev/null; then
-    continue
+    # up but ssh failing is a real fault; only a host marked down gets a second, live look
+    jq -e --arg h "$h" '.hosts[] | select(.host == $h and .up)' "$FLEET" >/dev/null && continue
+    ts_online "$h" || continue
   fi
   choices+=("$h")
 done < <(jq -r --arg self "$self" '.hosts[] | select(. != $self)' <<<"$app")

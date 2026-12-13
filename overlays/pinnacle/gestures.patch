@@ -1,0 +1,3185 @@
+diff --git a/api/lua/pinnacle/grpc/defs.lua b/api/lua/pinnacle/grpc/defs.lua
+index e8a69ef6..59a4dcbd 100644
+--- a/api/lua/pinnacle/grpc/defs.lua
++++ b/api/lua/pinnacle/grpc/defs.lua
+@@ -557,6 +557,31 @@ local pinnacle_input_v1_Edge = {
+     EDGE_RELEASE = 2,
+ }
+ 
++---@enum pinnacle.input.v1.SwipeDirection
++local pinnacle_input_v1_SwipeDirection = {
++    SWIPE_DIRECTION_UNSPECIFIED = 0,
++    SWIPE_DIRECTION_LEFT = 1,
++    SWIPE_DIRECTION_RIGHT = 2,
++    SWIPE_DIRECTION_UP = 3,
++    SWIPE_DIRECTION_DOWN = 4,
++}
++
++---@enum pinnacle.input.v1.PinchDirection
++local pinnacle_input_v1_PinchDirection = {
++    PINCH_DIRECTION_UNSPECIFIED = 0,
++    PINCH_DIRECTION_OUT = 1,
++    PINCH_DIRECTION_IN = 2,
++}
++
++---@enum pinnacle.input.v1.ScreenEdge
++local pinnacle_input_v1_ScreenEdge = {
++    SCREEN_EDGE_UNSPECIFIED = 0,
++    SCREEN_EDGE_TOP = 1,
++    SCREEN_EDGE_BOTTOM = 2,
++    SCREEN_EDGE_LEFT = 3,
++    SCREEN_EDGE_RIGHT = 4,
++}
++
+ ---@enum pinnacle.input.v1.ClickMethod
+ local pinnacle_input_v1_ClickMethod = {
+     CLICK_METHOD_UNSPECIFIED = 0,
+@@ -1701,6 +1726,9 @@ pinnacle.util.v1.AbsOrRel = pinnacle_util_v1_AbsOrRel
+ pinnacle.util.v1.Dir = pinnacle_util_v1_Dir
+ pinnacle.input.v1.Modifier = pinnacle_input_v1_Modifier
+ pinnacle.input.v1.Edge = pinnacle_input_v1_Edge
++pinnacle.input.v1.SwipeDirection = pinnacle_input_v1_SwipeDirection
++pinnacle.input.v1.ScreenEdge = pinnacle_input_v1_ScreenEdge
++pinnacle.input.v1.PinchDirection = pinnacle_input_v1_PinchDirection
+ pinnacle.input.v1.ClickMethod = pinnacle_input_v1_ClickMethod
+ pinnacle.input.v1.AccelProfile = pinnacle_input_v1_AccelProfile
+ pinnacle.input.v1.ScrollMethod = pinnacle_input_v1_ScrollMethod
+@@ -1911,6 +1939,67 @@ pinnacle.input.v1.InputService.MousebindStream.response = ".pinnacle.input.v1.Mo
+ function Client:pinnacle_input_v1_InputService_MousebindStream(data, callback, done)
+     return self:server_streaming_request(pinnacle.input.v1.InputService.MousebindStream, data, callback, done)
+ end
++pinnacle.input.v1.InputService.SwipebindStream = {}
++pinnacle.input.v1.InputService.SwipebindStream.service = "pinnacle.input.v1.InputService"
++pinnacle.input.v1.InputService.SwipebindStream.method = "SwipebindStream"
++pinnacle.input.v1.InputService.SwipebindStream.request = ".pinnacle.input.v1.SwipebindStreamRequest"
++pinnacle.input.v1.InputService.SwipebindStream.response = ".pinnacle.input.v1.SwipebindStreamResponse"
++
++---@nodiscard
++---
++---@return string | nil An error string, if any
++function Client:pinnacle_input_v1_InputService_SwipebindStream(data, callback)
++    return self:server_streaming_request(pinnacle.input.v1.InputService.SwipebindStream, data, callback)
++end
++pinnacle.input.v1.InputService.EdgebindStream = {}
++pinnacle.input.v1.InputService.EdgebindStream.service = "pinnacle.input.v1.InputService"
++pinnacle.input.v1.InputService.EdgebindStream.method = "EdgebindStream"
++pinnacle.input.v1.InputService.EdgebindStream.request = ".pinnacle.input.v1.EdgebindStreamRequest"
++pinnacle.input.v1.InputService.EdgebindStream.response = ".pinnacle.input.v1.EdgebindStreamResponse"
++
++---@nodiscard
++---
++---@return string | nil An error string, if any
++function Client:pinnacle_input_v1_InputService_EdgebindStream(data, callback)
++    return self:server_streaming_request(pinnacle.input.v1.InputService.EdgebindStream, data, callback)
++end
++pinnacle.input.v1.InputService.PinchbindStream = {}
++pinnacle.input.v1.InputService.PinchbindStream.service = "pinnacle.input.v1.InputService"
++pinnacle.input.v1.InputService.PinchbindStream.method = "PinchbindStream"
++pinnacle.input.v1.InputService.PinchbindStream.request = ".pinnacle.input.v1.PinchbindStreamRequest"
++pinnacle.input.v1.InputService.PinchbindStream.response = ".pinnacle.input.v1.PinchbindStreamResponse"
++
++---@nodiscard
++---
++---@return string | nil An error string, if any
++function Client:pinnacle_input_v1_InputService_PinchbindStream(data, callback)
++    return self:server_streaming_request(pinnacle.input.v1.InputService.PinchbindStream, data, callback)
++end
++pinnacle.input.v1.InputService.HoldbindStream = {}
++pinnacle.input.v1.InputService.HoldbindStream.service = "pinnacle.input.v1.InputService"
++pinnacle.input.v1.InputService.HoldbindStream.method = "HoldbindStream"
++pinnacle.input.v1.InputService.HoldbindStream.request = ".pinnacle.input.v1.HoldbindStreamRequest"
++pinnacle.input.v1.InputService.HoldbindStream.response = ".pinnacle.input.v1.HoldbindStreamResponse"
++
++---@nodiscard
++---
++---@return string | nil An error string, if any
++function Client:pinnacle_input_v1_InputService_HoldbindStream(data, callback)
++    return self:server_streaming_request(pinnacle.input.v1.InputService.HoldbindStream, data, callback)
++end
++pinnacle.input.v1.InputService.SetTouchGestures = {}
++pinnacle.input.v1.InputService.SetTouchGestures.service = "pinnacle.input.v1.InputService"
++pinnacle.input.v1.InputService.SetTouchGestures.method = "SetTouchGestures"
++pinnacle.input.v1.InputService.SetTouchGestures.request = ".pinnacle.input.v1.SetTouchGesturesRequest"
++pinnacle.input.v1.InputService.SetTouchGestures.response = ".google.protobuf.Empty"
++
++---@nodiscard
++---
++---@return google.protobuf.Empty|nil response
++---@return string|nil error An error string, if any
++function Client:pinnacle_input_v1_InputService_SetTouchGestures(data)
++    return self:unary_request(pinnacle.input.v1.InputService.SetTouchGestures, data)
++end
+ pinnacle.input.v1.InputService.KeybindOnPress = {}
+ pinnacle.input.v1.InputService.KeybindOnPress.service = "pinnacle.input.v1.InputService"
+ pinnacle.input.v1.InputService.KeybindOnPress.method = "KeybindOnPress"
+diff --git a/api/lua/pinnacle/input.lua b/api/lua/pinnacle/input.lua
+index 30e929a9..de0d9574 100644
+--- a/api/lua/pinnacle/input.lua
++++ b/api/lua/pinnacle/input.lua
+@@ -424,6 +424,187 @@ function input.mousebind(mods, button, on_press, bind_info)
+     mousebind_inner(mb)
+ end
+ 
++local swipe_direction_values = {
++    left = input_v1.SwipeDirection.SWIPE_DIRECTION_LEFT,
++    right = input_v1.SwipeDirection.SWIPE_DIRECTION_RIGHT,
++    up = input_v1.SwipeDirection.SWIPE_DIRECTION_UP,
++    down = input_v1.SwipeDirection.SWIPE_DIRECTION_DOWN,
++}
++require("pinnacle.util").make_bijective(swipe_direction_values)
++
++local pinch_direction_values = {
++    out = input_v1.PinchDirection.PINCH_DIRECTION_OUT,
++    ["in"] = input_v1.PinchDirection.PINCH_DIRECTION_IN,
++}
++require("pinnacle.util").make_bijective(pinch_direction_values)
++
++local screen_edge_values = {
++    top = input_v1.ScreenEdge.SCREEN_EDGE_TOP,
++    bottom = input_v1.ScreenEdge.SCREEN_EDGE_BOTTOM,
++    left = input_v1.ScreenEdge.SCREEN_EDGE_LEFT,
++    right = input_v1.ScreenEdge.SCREEN_EDGE_RIGHT,
++}
++require("pinnacle.util").make_bijective(screen_edge_values)
++
++---Options shared by gesture binds. See `Input.keybind` for what they do.
++---@class pinnacle.input.GestureBindInfo
++---@field bind_layer string?
++---@field group string?
++---@field description string?
++---@field quit boolean?
++---@field reload_config boolean?
++---@field allow_when_locked boolean?
++
++---Registers a swipe or edge bind and runs `on_swipe` each time it triggers.
++---
++---@param mods pinnacle.input.Mod[]
++---@param kind { swipe: table?, edge: table?, pinch: table?, hold: table? } The kind-specific part of the bind
++---@param stream "SwipebindStream"|"EdgebindStream"|"PinchbindStream"|"HoldbindStream"
++---@param on_swipe fun()
++---@param info pinnacle.input.GestureBindInfo
++local function gesture_bind(mods, kind, stream, on_swipe, info)
++    local modifs = {}
++    local ignore_modifs = {}
++    for _, mod in ipairs(mods) do
++        local value = assert(mods_with_ignore_values[mod], "unknown modifier")
++        table.insert(string.match(mod, "ignore") and ignore_modifs or modifs, value)
++    end
++
++    local bind = {
++        mods = modifs,
++        ignore_mods = ignore_modifs,
++        layer_name = info.bind_layer,
++        properties = {
++            group = info.group,
++            description = info.description,
++            quit = info.quit,
++            reload_config = info.reload_config,
++            allow_when_locked = info.allow_when_locked,
++        },
++        swipe = kind.swipe,
++        edge = kind.edge,
++        pinch = kind.pinch,
++        hold = kind.hold,
++    }
++    local response, err = client:pinnacle_input_v1_InputService_Bind({ bind = bind })
++
++    if err then
++        log.error(err)
++        return
++    end
++
++    assert(response)
++
++    err = client["pinnacle_input_v1_InputService_" .. stream](client, {
++        bind_id = response.bind_id or 0,
++    }, function()
++        if on_swipe then
++            local success, error = pcall(on_swipe)
++            if not success then
++                log.error("While handling `" .. stream .. "`: " .. tostring(error))
++            end
++        end
++    end)
++
++    if err then
++        log.error(err)
++    end
++end
++
++---Binds a swipe: the touchpad with any finger count, or the touchscreen with
++---three or more fingers. Direction is the way the fingers move. Apps stop
++---receiving swipes of a finger count that has a bind.
++---
++---#### Example
++---```lua
++---Input.swipebind({}, 3, "up", function() end, { group = "Tag", description = "Previous tag" })
++---```
++---
++---@param mods pinnacle.input.Mod[] The modifiers that need to be held down for the bind to trigger
++---@param fingers integer
++---@param direction "left"|"right"|"up"|"down"
++---@param on_swipe fun()
++---@param bind_info pinnacle.input.GestureBindInfo?
++function input.swipebind(mods, fingers, direction, on_swipe, bind_info)
++    local swipe = {
++        fingers = fingers,
++        direction = assert(swipe_direction_values[direction], "unknown swipe direction"),
++    }
++    gesture_bind(mods, { swipe = swipe }, "SwipebindStream", on_swipe, bind_info or {})
++end
++
++---Binds a touchpad pinch. Apps stop receiving pinches of a finger count that
++---has a bind.
++---
++---#### Example
++---```lua
++---Input.pinchbind({}, 3, "out", function() end, { description = "Overview" })
++---```
++---
++---@param mods pinnacle.input.Mod[] The modifiers that need to be held down for the bind to trigger
++---@param fingers integer
++---@param direction "in"|"out" `"out"` is the fingers spreading apart
++---@param on_pinch fun()
++---@param bind_info pinnacle.input.GestureBindInfo?
++function input.pinchbind(mods, fingers, direction, on_pinch, bind_info)
++    local pinch = {
++        fingers = fingers,
++        direction = assert(pinch_direction_values[direction], "unknown pinch direction"),
++    }
++    gesture_bind(mods, { pinch = pinch }, "PinchbindStream", on_pinch, bind_info or {})
++end
++
++---Binds resting fingers on the touchpad for half a second. It fires when they
++---lift, and not if they moved into a swipe or pinch.
++---
++---#### Example
++---```lua
++---Input.holdbind({}, 4, function() end, { description = "Lock" })
++---```
++---
++---@param mods pinnacle.input.Mod[] The modifiers that need to be held down for the bind to trigger
++---@param fingers integer
++---@param on_hold fun()
++---@param bind_info pinnacle.input.GestureBindInfo?
++function input.holdbind(mods, fingers, on_hold, bind_info)
++    gesture_bind(mods, { hold = { fingers = fingers } }, "HoldbindStream", on_hold, bind_info or {})
++end
++
++---Binds a touchscreen swipe that starts at the named screen edge and moves
++---inward. The touch is cancelled for the app under it.
++---
++---#### Example
++---```lua
++---Input.edgebind({}, "bottom", function() end, { description = "Open the launcher" })
++---```
++---
++---@param mods pinnacle.input.Mod[] The modifiers that need to be held down for the bind to trigger
++---@param edge "top"|"bottom"|"left"|"right"
++---@param on_swipe fun()
++---@param bind_info pinnacle.input.GestureBindInfo?
++function input.edgebind(mods, edge, on_swipe, bind_info)
++    local part = { edge = assert(screen_edge_values[edge], "unknown screen edge") }
++    gesture_bind(mods, { edge = part }, "EdgebindStream", on_swipe, bind_info or {})
++end
++
++---Turns touchscreen gestures on app windows on or off. All are off by default,
++---and each takes over a touch the app might have handled itself. Fields left
++---out keep their current value.
++---
++---#### Example
++---```lua
++---Input.set_touch_gestures({ long_press_right_click = true, two_finger_scroll = true })
++---```
++---
++---@param gestures { long_press_right_click: boolean?, two_finger_scroll: boolean?, tap_drag: boolean? }
++function input.set_touch_gestures(gestures)
++    local _, err = client:pinnacle_input_v1_InputService_SetTouchGestures(gestures)
++
++    if err then
++        log.error(err)
++    end
++end
++
+ ---Enters the bind layer `layer`, or the default layer if `layer` is nil.
+ ---
+ ---@param layer string? The bind layer.
+@@ -462,6 +643,14 @@ end
+ ---@field key { key_code: integer, xkb_name: string }?
+ ---This is a mousebind.
+ ---@field mouse { button: pinnacle.input.MouseButton }?
++---This is a swipebind.
++---@field swipe { fingers: integer, direction: "left"|"right"|"up"|"down" }?
++---This is an edgebind.
++---@field edge { edge: "top"|"bottom"|"left"|"right" }?
++---This is a pinchbind.
++---@field pinch { fingers: integer, direction: "in"|"out" }?
++---This is a holdbind.
++---@field hold { fingers: integer }?
+ 
+ ---Gets all binds and their information.
+ ---
+@@ -510,6 +699,20 @@ function input.bind_infos()
+             bind_kind.mouse = {
+                 button = button_value_to_name[info.mouse.button],
+             }
++        elseif info.swipe then
++            bind_kind.swipe = {
++                fingers = info.swipe.fingers,
++                direction = swipe_direction_values[info.swipe.direction],
++            }
++        elseif info.edge then
++            bind_kind.edge = { edge = screen_edge_values[info.edge.edge] }
++        elseif info.pinch then
++            bind_kind.pinch = {
++                fingers = info.pinch.fingers,
++                direction = pinch_direction_values[info.pinch.direction],
++            }
++        elseif info.hold then
++            bind_kind.hold = { fingers = info.hold.fingers }
+         end
+ 
+         local bind_layer = info.layer_name
+diff --git a/api/lua/pinnacle/snowcap.lua b/api/lua/pinnacle/snowcap.lua
+index cc4d0ef4..ffb62f25 100644
+--- a/api/lua/pinnacle/snowcap.lua
++++ b/api/lua/pinnacle/snowcap.lua
+@@ -266,8 +266,26 @@ function BindOverlay:view()
+             end
+ 
+             table.insert(bind_group.keybinds, { keybind = repr, descs = { bind_info.description } })
+-        elseif bind_info.kind.mouse then
+-            local repr = key_or_mousebind_to_string(bind_info.mods, bind_info.kind.mouse.button)
++        elseif bind_info.kind.mouse
++            or bind_info.kind.swipe
++            or bind_info.kind.edge
++            or bind_info.kind.pinch
++            or bind_info.kind.hold
++        then
++            local kind = bind_info.kind
++            local name
++            if kind.mouse then
++                name = kind.mouse.button
++            elseif kind.swipe then
++                name = kind.swipe.fingers .. "-finger swipe " .. kind.swipe.direction
++            elseif kind.pinch then
++                name = kind.pinch.fingers .. "-finger pinch " .. kind.pinch.direction
++            elseif kind.hold then
++                name = kind.hold.fingers .. "-finger hold"
++            else
++                name = "swipe from " .. kind.edge.edge .. " edge"
++            end
++            local repr = key_or_mousebind_to_string(bind_info.mods, name)
+             for _, mousebind in ipairs(bind_group.mousebinds) do
+                 if mousebind.mousebind == repr then
+                     if bind_info.description:len() > 0 then
+diff --git a/api/protobuf/pinnacle/input/v1/input.proto b/api/protobuf/pinnacle/input/v1/input.proto
+index 98249b24..5df2c103 100644
+--- a/api/protobuf/pinnacle/input/v1/input.proto
++++ b/api/protobuf/pinnacle/input/v1/input.proto
+@@ -33,6 +33,10 @@ message Bind {
+   oneof bind {
+     Keybind key = 6;
+     Mousebind mouse = 7;
++    Swipebind swipe = 8;
++    Edgebind edge = 9;
++    Pinchbind pinch = 10;
++    Holdbind hold = 11;
+   }
+ }
+ 
+@@ -93,6 +97,80 @@ message MousebindOnPressRequest {
+   uint32 bind_id = 1;
+ }
+ 
++// Gesture binds
++
++enum SwipeDirection {
++  SWIPE_DIRECTION_UNSPECIFIED = 0;
++  SWIPE_DIRECTION_LEFT = 1;
++  SWIPE_DIRECTION_RIGHT = 2;
++  SWIPE_DIRECTION_UP = 3;
++  SWIPE_DIRECTION_DOWN = 4;
++}
++
++message Swipebind {
++  uint32 fingers = 1;
++  SwipeDirection direction = 2;
++}
++
++message SwipebindStreamRequest {
++  uint32 bind_id = 1;
++}
++message SwipebindStreamResponse {}
++
++enum ScreenEdge {
++  SCREEN_EDGE_UNSPECIFIED = 0;
++  SCREEN_EDGE_TOP = 1;
++  SCREEN_EDGE_BOTTOM = 2;
++  SCREEN_EDGE_LEFT = 3;
++  SCREEN_EDGE_RIGHT = 4;
++}
++
++enum PinchDirection {
++  PINCH_DIRECTION_UNSPECIFIED = 0;
++  // Fingers moving apart.
++  PINCH_DIRECTION_OUT = 1;
++  // Fingers moving together.
++  PINCH_DIRECTION_IN = 2;
++}
++
++// A touchpad pinch.
++message Pinchbind {
++  uint32 fingers = 1;
++  PinchDirection direction = 2;
++}
++
++message PinchbindStreamRequest {
++  uint32 bind_id = 1;
++}
++message PinchbindStreamResponse {}
++
++// Fingers resting on the touchpad for half a second, then lifting.
++message Holdbind {
++  uint32 fingers = 1;
++}
++
++message HoldbindStreamRequest {
++  uint32 bind_id = 1;
++}
++message HoldbindStreamResponse {}
++
++// A touchscreen swipe inward from a screen edge.
++message Edgebind {
++  ScreenEdge edge = 1;
++}
++
++message EdgebindStreamRequest {
++  uint32 bind_id = 1;
++}
++message EdgebindStreamResponse {}
++
++// Touchscreen gestures on app windows. Unset fields are left as they are.
++message SetTouchGesturesRequest {
++  optional bool long_press_right_click = 1;
++  optional bool two_finger_scroll = 2;
++  optional bool tap_drag = 3;
++}
++
+ ///////
+ 
+ message GetBindInfosRequest {}
+@@ -313,6 +391,11 @@ service InputService {
+ 
+   rpc KeybindStream(KeybindStreamRequest) returns (stream KeybindStreamResponse);
+   rpc MousebindStream(MousebindStreamRequest) returns (stream MousebindStreamResponse);
++  rpc SwipebindStream(SwipebindStreamRequest) returns (stream SwipebindStreamResponse);
++  rpc EdgebindStream(EdgebindStreamRequest) returns (stream EdgebindStreamResponse);
++  rpc PinchbindStream(PinchbindStreamRequest) returns (stream PinchbindStreamResponse);
++  rpc HoldbindStream(HoldbindStreamRequest) returns (stream HoldbindStreamResponse);
++  rpc SetTouchGestures(SetTouchGesturesRequest) returns (google.protobuf.Empty);
+ 
+   rpc KeybindOnPress(KeybindOnPressRequest) returns (google.protobuf.Empty);
+   rpc MousebindOnPress(MousebindOnPressRequest) returns (google.protobuf.Empty);
+diff --git a/api/rust/src/input.rs b/api/rust/src/input.rs
+index cd54a21d..30d3cfd0 100644
+--- a/api/rust/src/input.rs
++++ b/api/rust/src/input.rs
+@@ -10,10 +10,11 @@ use num_enum::{FromPrimitive, IntoPrimitive};
+ use pinnacle_api_defs::pinnacle::input::{
+     self,
+     v1::{
+-        BindProperties, BindRequest, EnterBindLayerRequest, GetBindInfosRequest,
+-        KeybindOnPressRequest, KeybindStreamRequest, MousebindOnPressRequest,
+-        MousebindStreamRequest, SetBindPropertiesRequest, SetRepeatRateRequest, SetXcursorRequest,
+-        SetXkbConfigRequest, SetXkbKeymapRequest, SwitchXkbLayoutRequest,
++        BindProperties, BindRequest, EdgebindStreamRequest, EnterBindLayerRequest,
++        GetBindInfosRequest, HoldbindStreamRequest, KeybindOnPressRequest, KeybindStreamRequest,
++        MousebindOnPressRequest, MousebindStreamRequest, PinchbindStreamRequest,
++        SetBindPropertiesRequest, SetRepeatRateRequest, SetTouchGesturesRequest, SetXcursorRequest,
++        SetXkbConfigRequest, SetXkbKeymapRequest, SwipebindStreamRequest, SwitchXkbLayoutRequest,
+         switch_xkb_layout_request,
+     },
+ };
+@@ -176,6 +177,26 @@ impl BindLayer {
+         new_mousebind(mods, button, self).block_on_tokio()
+     }
+ 
++    /// Creates a swipebind on this layer.
++    pub fn swipebind(&self, mods: Mod, fingers: u32, direction: SwipeDirection) -> Swipebind {
++        new_swipebind(mods, fingers, direction, self).block_on_tokio()
++    }
++
++    /// Creates a pinchbind on this layer.
++    pub fn pinchbind(&self, mods: Mod, fingers: u32, direction: PinchDirection) -> Pinchbind {
++        new_pinchbind(mods, fingers, direction, self).block_on_tokio()
++    }
++
++    /// Creates a holdbind on this layer.
++    pub fn holdbind(&self, mods: Mod, fingers: u32) -> Holdbind {
++        new_holdbind(mods, fingers, self).block_on_tokio()
++    }
++
++    /// Creates an edgebind on this layer.
++    pub fn edgebind(&self, mods: Mod, edge: ScreenEdge) -> Edgebind {
++        new_edgebind(mods, edge, self).block_on_tokio()
++    }
++
+     /// Enters this layer, causing only its binds to be in effect.
+     pub fn enter(&self) {
+         Client::input()
+@@ -524,6 +545,280 @@ async fn new_mousebind_stream(
+     send
+ }
+ 
++// Gesture binds
++
++/// The way the fingers move in a swipe.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++pub enum SwipeDirection {
++    /// Leftwards.
++    Left,
++    /// Rightwards.
++    Right,
++    /// Upwards.
++    Up,
++    /// Downwards.
++    Down,
++}
++
++/// Whether the fingers of a pinch move apart or together.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++pub enum PinchDirection {
++    /// The fingers move together.
++    In,
++    /// The fingers move apart.
++    Out,
++}
++
++/// A screen edge.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++pub enum ScreenEdge {
++    /// The top edge.
++    Top,
++    /// The bottom edge.
++    Bottom,
++    /// The left edge.
++    Left,
++    /// The right edge.
++    Right,
++}
++
++/// A bind for a touchpad swipe, or a touchscreen swipe of three or more fingers.
++pub struct Swipebind {
++    bind_id: u32,
++}
++
++bind_impl!(Swipebind);
++
++/// A bind for a touchpad pinch.
++pub struct Pinchbind {
++    bind_id: u32,
++}
++
++bind_impl!(Pinchbind);
++
++/// A bind for fingers resting on the touchpad for half a second.
++pub struct Holdbind {
++    bind_id: u32,
++}
++
++bind_impl!(Holdbind);
++
++/// A bind for a touchscreen swipe inward from a screen edge.
++pub struct Edgebind {
++    bind_id: u32,
++}
++
++bind_impl!(Edgebind);
++
++/// Creates a swipebind on the [`DEFAULT`][BindLayer::DEFAULT] bind layer.
++pub fn swipebind(mods: Mod, fingers: u32, direction: SwipeDirection) -> Swipebind {
++    BindLayer::DEFAULT.swipebind(mods, fingers, direction)
++}
++
++/// Creates a pinchbind on the [`DEFAULT`][BindLayer::DEFAULT] bind layer.
++pub fn pinchbind(mods: Mod, fingers: u32, direction: PinchDirection) -> Pinchbind {
++    BindLayer::DEFAULT.pinchbind(mods, fingers, direction)
++}
++
++/// Creates a holdbind on the [`DEFAULT`][BindLayer::DEFAULT] bind layer.
++pub fn holdbind(mods: Mod, fingers: u32) -> Holdbind {
++    BindLayer::DEFAULT.holdbind(mods, fingers)
++}
++
++/// Creates an edgebind on the [`DEFAULT`][BindLayer::DEFAULT] bind layer.
++pub fn edgebind(mods: Mod, edge: ScreenEdge) -> Edgebind {
++    BindLayer::DEFAULT.edgebind(mods, edge)
++}
++
++impl Swipebind {
++    /// Runs a closure each time this swipe happens. Only the first closure
++    /// set on a bind runs.
++    pub fn on_swipe<F: FnMut() + Send + 'static>(&mut self, on_swipe: F) -> &mut Self {
++        let bind_id = self.bind_id;
++        let stream = Client::input()
++            .swipebind_stream(SwipebindStreamRequest { bind_id })
++            .block_on_tokio();
++        if let Ok(stream) = stream {
++            run_on_each(stream.into_inner(), on_swipe);
++        }
++        self
++    }
++}
++
++impl Pinchbind {
++    /// Runs a closure each time this pinch happens. Only the first closure
++    /// set on a bind runs.
++    pub fn on_pinch<F: FnMut() + Send + 'static>(&mut self, on_pinch: F) -> &mut Self {
++        let bind_id = self.bind_id;
++        let stream = Client::input()
++            .pinchbind_stream(PinchbindStreamRequest { bind_id })
++            .block_on_tokio();
++        if let Ok(stream) = stream {
++            run_on_each(stream.into_inner(), on_pinch);
++        }
++        self
++    }
++}
++
++impl Holdbind {
++    /// Runs a closure each time this hold happens. Only the first closure
++    /// set on a bind runs.
++    pub fn on_hold<F: FnMut() + Send + 'static>(&mut self, on_hold: F) -> &mut Self {
++        let bind_id = self.bind_id;
++        let stream = Client::input()
++            .holdbind_stream(HoldbindStreamRequest { bind_id })
++            .block_on_tokio();
++        if let Ok(stream) = stream {
++            run_on_each(stream.into_inner(), on_hold);
++        }
++        self
++    }
++}
++
++impl Edgebind {
++    /// Runs a closure each time this swipe happens. Only the first closure
++    /// set on a bind runs.
++    pub fn on_swipe<F: FnMut() + Send + 'static>(&mut self, on_swipe: F) -> &mut Self {
++        let bind_id = self.bind_id;
++        let stream = Client::input()
++            .edgebind_stream(EdgebindStreamRequest { bind_id })
++            .block_on_tokio();
++        if let Ok(stream) = stream {
++            run_on_each(stream.into_inner(), on_swipe);
++        }
++        self
++    }
++}
++
++fn run_on_each<T: Send + 'static>(
++    mut from_server: tonic::Streaming<T>,
++    mut run: impl FnMut() + Send + 'static,
++) {
++    tokio::spawn(async move {
++        while let Some(Ok(_)) = from_server.next().await {
++            run();
++        }
++    });
++}
++
++async fn new_swipebind(
++    mods: Mod,
++    fingers: u32,
++    direction: SwipeDirection,
++    layer: &BindLayer,
++) -> Swipebind {
++    let mut swipe = input::v1::Swipebind {
++        fingers,
++        ..Default::default()
++    };
++    swipe.set_direction(match direction {
++        SwipeDirection::Left => input::v1::SwipeDirection::Left,
++        SwipeDirection::Right => input::v1::SwipeDirection::Right,
++        SwipeDirection::Up => input::v1::SwipeDirection::Up,
++        SwipeDirection::Down => input::v1::SwipeDirection::Down,
++    });
++    Swipebind {
++        bind_id: new_gesture_bind(mods, input::v1::bind::Bind::Swipe(swipe), layer).await,
++    }
++}
++
++async fn new_pinchbind(
++    mods: Mod,
++    fingers: u32,
++    direction: PinchDirection,
++    layer: &BindLayer,
++) -> Pinchbind {
++    let mut pinch = input::v1::Pinchbind {
++        fingers,
++        ..Default::default()
++    };
++    pinch.set_direction(match direction {
++        PinchDirection::In => input::v1::PinchDirection::In,
++        PinchDirection::Out => input::v1::PinchDirection::Out,
++    });
++    Pinchbind {
++        bind_id: new_gesture_bind(mods, input::v1::bind::Bind::Pinch(pinch), layer).await,
++    }
++}
++
++async fn new_holdbind(mods: Mod, fingers: u32, layer: &BindLayer) -> Holdbind {
++    Holdbind {
++        bind_id: new_gesture_bind(
++            mods,
++            input::v1::bind::Bind::Hold(input::v1::Holdbind { fingers }),
++            layer,
++        )
++        .await,
++    }
++}
++
++async fn new_edgebind(mods: Mod, edge: ScreenEdge, layer: &BindLayer) -> Edgebind {
++    let mut bind = input::v1::Edgebind::default();
++    bind.set_edge(match edge {
++        ScreenEdge::Top => input::v1::ScreenEdge::Top,
++        ScreenEdge::Bottom => input::v1::ScreenEdge::Bottom,
++        ScreenEdge::Left => input::v1::ScreenEdge::Left,
++        ScreenEdge::Right => input::v1::ScreenEdge::Right,
++    });
++    Edgebind {
++        bind_id: new_gesture_bind(mods, input::v1::bind::Bind::Edge(bind), layer).await,
++    }
++}
++
++async fn new_gesture_bind(mods: Mod, bind: input::v1::bind::Bind, layer: &BindLayer) -> u32 {
++    let ignore_mods = mods.api_ignore_mods();
++    let mods = mods.api_mods();
++
++    Client::input()
++        .bind(BindRequest {
++            bind: Some(input::v1::Bind {
++                mods: mods.into_iter().map(|m| m.into()).collect(),
++                ignore_mods: ignore_mods.into_iter().map(|m| m.into()).collect(),
++                layer_name: layer.name.clone(),
++                properties: Some(BindProperties::default()),
++                bind: Some(bind),
++            }),
++        })
++        .await
++        .unwrap()
++        .into_inner()
++        .bind_id
++}
++
++/// Which touchscreen gestures work on app windows. All are off by default, and
++/// each takes over a touch the app might have handled itself.
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
++pub struct TouchGestures {
++    /// Holding a finger still right clicks.
++    pub long_press_right_click: bool,
++    /// Two fingers moving together scroll.
++    pub two_finger_scroll: bool,
++    /// Tapping, then touching again and moving, drags with the left button.
++    pub tap_drag: bool,
++}
++
++/// Turns touchscreen gestures on app windows on or off.
++///
++/// # Examples
++///
++/// ```no_run
++/// # use pinnacle_api::input::{self, TouchGestures};
++/// input::set_touch_gestures(TouchGestures {
++///     two_finger_scroll: true,
++///     ..Default::default()
++/// });
++/// ```
++pub fn set_touch_gestures(gestures: TouchGestures) {
++    Client::input()
++        .set_touch_gestures(SetTouchGesturesRequest {
++            long_press_right_click: Some(gestures.long_press_right_click),
++            two_finger_scroll: Some(gestures.two_finger_scroll),
++            tap_drag: Some(gestures.tap_drag),
++        })
++        .block_on_tokio()
++        .unwrap();
++}
++
+ /// A struct that lets you define xkeyboard config options.
+ ///
+ /// See `xkeyboard-config(7)` for more information.
+@@ -699,6 +994,30 @@ pub enum BindInfoKind {
+         /// Which mouse button this bind uses.
+         button: MouseButton,
+     },
++    /// This is a swipebind.
++    Swipe {
++        /// How many fingers the swipe takes.
++        fingers: u32,
++        /// The way the fingers move.
++        direction: SwipeDirection,
++    },
++    /// This is a pinchbind.
++    Pinch {
++        /// How many fingers the pinch takes.
++        fingers: u32,
++        /// Whether the fingers move together or apart.
++        direction: PinchDirection,
++    },
++    /// This is a holdbind.
++    Hold {
++        /// How many fingers rest on the touchpad.
++        fingers: u32,
++    },
++    /// This is an edgebind.
++    Edge {
++        /// The edge the swipe starts from.
++        edge: ScreenEdge,
++    },
+ }
+ 
+ /// Sets the keyboard's repeat rate.
+@@ -845,6 +1164,36 @@ pub fn bind_infos() -> impl Iterator<Item = BindInfo> {
+             input::v1::bind::Bind::Mouse(mousebind) => BindInfoKind::Mouse {
+                 button: MouseButton::from(mousebind.button),
+             },
++            input::v1::bind::Bind::Swipe(swipe) => BindInfoKind::Swipe {
++                fingers: swipe.fingers,
++                direction: match swipe.direction() {
++                    input::v1::SwipeDirection::Unspecified => return None,
++                    input::v1::SwipeDirection::Left => SwipeDirection::Left,
++                    input::v1::SwipeDirection::Right => SwipeDirection::Right,
++                    input::v1::SwipeDirection::Up => SwipeDirection::Up,
++                    input::v1::SwipeDirection::Down => SwipeDirection::Down,
++                },
++            },
++            input::v1::bind::Bind::Pinch(pinch) => BindInfoKind::Pinch {
++                fingers: pinch.fingers,
++                direction: match pinch.direction() {
++                    input::v1::PinchDirection::Unspecified => return None,
++                    input::v1::PinchDirection::In => PinchDirection::In,
++                    input::v1::PinchDirection::Out => PinchDirection::Out,
++                },
++            },
++            input::v1::bind::Bind::Hold(hold) => BindInfoKind::Hold {
++                fingers: hold.fingers,
++            },
++            input::v1::bind::Bind::Edge(bind) => BindInfoKind::Edge {
++                edge: match bind.edge() {
++                    input::v1::ScreenEdge::Unspecified => return None,
++                    input::v1::ScreenEdge::Top => ScreenEdge::Top,
++                    input::v1::ScreenEdge::Bottom => ScreenEdge::Bottom,
++                    input::v1::ScreenEdge::Left => ScreenEdge::Left,
++                    input::v1::ScreenEdge::Right => ScreenEdge::Right,
++                },
++            },
+         };
+ 
+         let layer = BindLayer {
+diff --git a/api/rust/src/snowcap.rs b/api/rust/src/snowcap.rs
+index 31c85758..1d3088de 100644
+--- a/api/rust/src/snowcap.rs
++++ b/api/rust/src/snowcap.rs
+@@ -237,6 +237,53 @@ impl Program for BindOverlay {
+                         descs.push(desc);
+                     }
+                 }
++                BindInfoKind::Swipe { fingers, direction } => {
++                    let direction = format!("{direction:?}").to_lowercase();
++                    let repr = MousebindRepr {
++                        mods,
++                        button_name: format!("{fingers}-finger swipe {direction}"),
++                        layer,
++                    };
++                    let descs = group.mousebinds.entry(repr).or_default();
++                    if !desc.is_empty() {
++                        descs.push(desc);
++                    }
++                }
++                BindInfoKind::Pinch { fingers, direction } => {
++                    let direction = format!("{direction:?}").to_lowercase();
++                    let repr = MousebindRepr {
++                        mods,
++                        button_name: format!("{fingers}-finger pinch {direction}"),
++                        layer,
++                    };
++                    let descs = group.mousebinds.entry(repr).or_default();
++                    if !desc.is_empty() {
++                        descs.push(desc);
++                    }
++                }
++                BindInfoKind::Hold { fingers } => {
++                    let repr = MousebindRepr {
++                        mods,
++                        button_name: format!("{fingers}-finger hold"),
++                        layer,
++                    };
++                    let descs = group.mousebinds.entry(repr).or_default();
++                    if !desc.is_empty() {
++                        descs.push(desc);
++                    }
++                }
++                BindInfoKind::Edge { edge } => {
++                    let edge = format!("{edge:?}").to_lowercase();
++                    let repr = MousebindRepr {
++                        mods,
++                        button_name: format!("swipe from {edge} edge"),
++                        layer,
++                    };
++                    let descs = group.mousebinds.entry(repr).or_default();
++                    if !desc.is_empty() {
++                        descs.push(desc);
++                    }
++                }
+                 BindInfoKind::Mouse { button } => {
+                     let repr = MousebindRepr {
+                         mods,
+diff --git a/src/api/input/v1.rs b/src/api/input/v1.rs
+index 241debc5..5e2e7b69 100644
+--- a/src/api/input/v1.rs
++++ b/src/api/input/v1.rs
+@@ -1,16 +1,19 @@
+ use pinnacle_api_defs::pinnacle::input::{
+     self,
+     v1::{
+-        AccelProfile, BindInfo, BindRequest, BindResponse, ClickMethod, EnterBindLayerRequest,
+-        GetBindInfosRequest, GetBindInfosResponse, GetBindLayerStackRequest,
+-        GetBindLayerStackResponse, GetDeviceCapabilitiesRequest, GetDeviceCapabilitiesResponse,
+-        GetDeviceInfoRequest, GetDeviceInfoResponse, GetDeviceTypeRequest, GetDeviceTypeResponse,
+-        GetDevicesRequest, GetDevicesResponse, KeybindOnPressRequest, KeybindStreamRequest,
++        AccelProfile, BindInfo, BindRequest, BindResponse, ClickMethod, EdgebindStreamRequest,
++        EdgebindStreamResponse, EnterBindLayerRequest, GetBindInfosRequest, GetBindInfosResponse,
++        GetBindLayerStackRequest, GetBindLayerStackResponse, GetDeviceCapabilitiesRequest,
++        GetDeviceCapabilitiesResponse, GetDeviceInfoRequest, GetDeviceInfoResponse,
++        GetDeviceTypeRequest, GetDeviceTypeResponse, GetDevicesRequest, GetDevicesResponse,
++        HoldbindStreamRequest, HoldbindStreamResponse, KeybindOnPressRequest, KeybindStreamRequest,
+         KeybindStreamResponse, MousebindOnPressRequest, MousebindStreamRequest,
+-        MousebindStreamResponse, ScrollMethod, SendEventsMode, SetBindPropertiesRequest,
+-        SetDeviceLibinputSettingRequest, SetDeviceMapTargetRequest, SetRepeatRateRequest,
+-        SetXcursorRequest, SetXkbConfigRequest, SetXkbKeymapRequest, SwitchXkbLayoutRequest,
+-        TapButtonMap, set_device_map_target_request::Target, switch_xkb_layout_request::Action,
++        MousebindStreamResponse, PinchbindStreamRequest, PinchbindStreamResponse, ScrollMethod,
++        SendEventsMode, SetBindPropertiesRequest, SetDeviceLibinputSettingRequest,
++        SetDeviceMapTargetRequest, SetRepeatRateRequest, SetTouchGesturesRequest,
++        SetXcursorRequest, SetXkbConfigRequest, SetXkbKeymapRequest, SwipebindStreamRequest,
++        SwipebindStreamResponse, SwitchXkbLayoutRequest, TapButtonMap,
++        set_device_map_target_request::Target, switch_xkb_layout_request::Action,
+     },
+ };
+ use smithay::reexports::input as libinput;
+@@ -19,24 +22,100 @@ use smithay::{
+     output::Output,
+     utils::{Logical, Rectangle},
+ };
++use tokio::sync::mpsc::UnboundedSender;
+ use tonic::{Request, Status};
+ use tracing::{error, warn};
+ 
+ use crate::{
+     api::{ResponseStream, TonicResult, run_server_streaming, run_unary, run_unary_no_response},
+     input::{
+-        bind::{Edge, ModMask},
++        bind::{BindData, Edge, GestureBinds, ModMask},
++        gesture::ScreenEdge,
+         libinput::device_type,
++        swipe::{Direction, PinchDirection},
+     },
+     output::OutputName,
+ };
+ 
+ use super::InputService;
+ 
++fn bind_info(data: &BindData, bind: input::v1::bind::Bind) -> BindInfo {
++    let mut mods = Vec::new();
++    let mut ignore_mods = Vec::new();
++
++    for (mask, modif) in [
++        (data.mods.shift, input::v1::Modifier::Shift),
++        (data.mods.ctrl, input::v1::Modifier::Ctrl),
++        (data.mods.alt, input::v1::Modifier::Alt),
++        (data.mods.super_, input::v1::Modifier::Super),
++        (
++            data.mods.iso_level3_shift,
++            input::v1::Modifier::IsoLevel3Shift,
++        ),
++        (
++            data.mods.iso_level5_shift,
++            input::v1::Modifier::IsoLevel5Shift,
++        ),
++    ] {
++        match mask {
++            Some(true) => mods.push(modif.into()),
++            None => ignore_mods.push(modif.into()),
++            Some(false) => (),
++        }
++    }
++
++    BindInfo {
++        bind_id: data.id,
++        bind: Some(input::v1::Bind {
++            mods,
++            ignore_mods,
++            layer_name: data.layer.clone(),
++            properties: Some(input::v1::BindProperties {
++                group: Some(data.group.clone()),
++                description: Some(data.desc.clone()),
++                quit: Some(data.is_quit_bind),
++                reload_config: Some(data.is_reload_config_bind),
++                allow_when_locked: Some(data.allow_when_locked),
++            }),
++            bind: Some(bind),
++        }),
++    }
++}
++
++/// Hands a gesture bind's triggers to its client stream.
++fn forward_triggers<T, R: Default + Send + 'static>(
++    bind_id: u32,
++    binds: &mut GestureBinds<T>,
++    sender: UnboundedSender<Result<R, Status>>,
++) -> Result<(), Status> {
++    let Some(bind) = binds.id_map.get_mut(&bind_id) else {
++        return Err(Status::not_found(format!("bind {bind_id} was not found")));
++    };
++    let Some(mut recv) = bind.recv.take() else {
++        return Err(Status::already_exists(format!(
++            "bind {bind_id} already has a stream set up"
++        )));
++    };
++
++    tokio::spawn(async move {
++        while recv.recv().await.is_some() {
++            if sender.send(Ok(R::default())).is_err() {
++                break;
++            }
++        }
++    });
++
++    Ok(())
++}
++
+ #[tonic::async_trait]
+ impl input::v1::input_service_server::InputService for InputService {
+     type KeybindStreamStream = ResponseStream<KeybindStreamResponse>;
+     type MousebindStreamStream = ResponseStream<MousebindStreamResponse>;
++    type SwipebindStreamStream = ResponseStream<SwipebindStreamResponse>;
++    type EdgebindStreamStream = ResponseStream<EdgebindStreamResponse>;
++    type PinchbindStreamStream = ResponseStream<PinchbindStreamResponse>;
++    type HoldbindStreamStream = ResponseStream<HoldbindStreamResponse>;
+ 
+     async fn bind(&self, request: Request<BindRequest>) -> TonicResult<BindResponse> {
+         let request = request.into_inner();
+@@ -160,6 +239,83 @@ impl input::v1::input_service_server::InputService for InputService {
+ 
+                     bind_id
+                 }
++                input::v1::bind::Bind::Swipe(swipebind) => {
++                    let direction = match swipebind.direction() {
++                        input::v1::SwipeDirection::Left => Direction::Left,
++                        input::v1::SwipeDirection::Right => Direction::Right,
++                        input::v1::SwipeDirection::Up => Direction::Up,
++                        input::v1::SwipeDirection::Down => Direction::Down,
++                        input::v1::SwipeDirection::Unspecified => {
++                            return Err(Status::invalid_argument(
++                                "swipe direction was not specified",
++                            ));
++                        }
++                    };
++                    state.pinnacle.input_state.bind_state.swipebinds.add(
++                        (swipebind.fingers, direction),
++                        mods,
++                        layer,
++                        group,
++                        desc,
++                        quit,
++                        reload_config,
++                        allow_when_locked,
++                    )
++                }
++                input::v1::bind::Bind::Pinch(pinchbind) => {
++                    let direction = match pinchbind.direction() {
++                        input::v1::PinchDirection::In => PinchDirection::In,
++                        input::v1::PinchDirection::Out => PinchDirection::Out,
++                        input::v1::PinchDirection::Unspecified => {
++                            return Err(Status::invalid_argument(
++                                "pinch direction was not specified",
++                            ));
++                        }
++                    };
++                    state.pinnacle.input_state.bind_state.pinchbinds.add(
++                        (pinchbind.fingers, direction),
++                        mods,
++                        layer,
++                        group,
++                        desc,
++                        quit,
++                        reload_config,
++                        allow_when_locked,
++                    )
++                }
++                input::v1::bind::Bind::Hold(holdbind) => {
++                    state.pinnacle.input_state.bind_state.holdbinds.add(
++                        holdbind.fingers,
++                        mods,
++                        layer,
++                        group,
++                        desc,
++                        quit,
++                        reload_config,
++                        allow_when_locked,
++                    )
++                }
++                input::v1::bind::Bind::Edge(edgebind) => {
++                    let edge = match edgebind.edge() {
++                        input::v1::ScreenEdge::Top => ScreenEdge::Top,
++                        input::v1::ScreenEdge::Bottom => ScreenEdge::Bottom,
++                        input::v1::ScreenEdge::Left => ScreenEdge::Left,
++                        input::v1::ScreenEdge::Right => ScreenEdge::Right,
++                        input::v1::ScreenEdge::Unspecified => {
++                            return Err(Status::invalid_argument("screen edge was not specified"));
++                        }
++                    };
++                    state.pinnacle.input_state.bind_state.edgebinds.add(
++                        edge,
++                        mods,
++                        layer,
++                        group,
++                        desc,
++                        quit,
++                        reload_config,
++                        allow_when_locked,
++                    )
++                }
+             };
+ 
+             Ok(BindResponse { bind_id })
+@@ -235,162 +391,89 @@ impl input::v1::input_service_server::InputService for InputService {
+             match input::v1::bind::Bind::Key(input::v1::Keybind::default()) {
+                 input::v1::bind::Bind::Key(_) => (),
+                 input::v1::bind::Bind::Mouse(_) => (),
++                input::v1::bind::Bind::Swipe(_) => (),
++                input::v1::bind::Bind::Edge(_) => (),
++                input::v1::bind::Bind::Pinch(_) => (),
++                input::v1::bind::Bind::Hold(_) => (),
+             }
+ 
+-            let push_mods = |mods: &mut Vec<input::v1::Modifier>,
+-                             ignore_mods: &mut Vec<input::v1::Modifier>,
+-                             mask: Option<bool>,
+-                             modif: input::v1::Modifier| {
+-                match mask {
+-                    Some(true) => mods.push(modif),
+-                    None => ignore_mods.push(modif),
+-                    Some(false) => (),
+-                };
+-            };
++            let bind_state = &state.pinnacle.input_state.bind_state;
+ 
+-            let keybind_infos = state
+-                .pinnacle
+-                .input_state
+-                .bind_state
+-                .keybinds
+-                .id_map
+-                .values()
+-                .map(|keybind| {
+-                    let keybind = keybind.borrow();
+-
+-                    let mut mods = Vec::new();
+-                    let mut ignore_mods = Vec::new();
+-
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.shift,
+-                        input::v1::Modifier::Shift,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.ctrl,
+-                        input::v1::Modifier::Ctrl,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.alt,
+-                        input::v1::Modifier::Alt,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.super_,
+-                        input::v1::Modifier::Super,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.iso_level3_shift,
+-                        input::v1::Modifier::IsoLevel3Shift,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        keybind.bind_data.mods.iso_level5_shift,
+-                        input::v1::Modifier::IsoLevel5Shift,
+-                    );
++            let keybind_infos = bind_state.keybinds.id_map.values().map(|keybind| {
++                let keybind = keybind.borrow();
++                bind_info(
++                    &keybind.bind_data,
++                    input::v1::bind::Bind::Key(input::v1::Keybind {
++                        key_code: Some(keybind.key.raw()),
++                        xkb_name: Some(xkbcommon::xkb::keysym_get_name(keybind.key)),
++                    }),
++                )
++            });
+ 
+-                    BindInfo {
+-                        bind_id: keybind.bind_data.id,
+-                        bind: Some(input::v1::Bind {
+-                            mods: mods.into_iter().map(|m| m.into()).collect(),
+-                            ignore_mods: ignore_mods.into_iter().map(|m| m.into()).collect(),
+-                            layer_name: keybind.bind_data.layer.clone(),
+-                            properties: Some(input::v1::BindProperties {
+-                                group: Some(keybind.bind_data.group.clone()),
+-                                description: Some(keybind.bind_data.desc.clone()),
+-                                quit: Some(keybind.bind_data.is_quit_bind),
+-                                reload_config: Some(keybind.bind_data.is_reload_config_bind),
+-                                allow_when_locked: Some(keybind.bind_data.allow_when_locked),
+-                            }),
+-                            bind: Some(input::v1::bind::Bind::Key(input::v1::Keybind {
+-                                key_code: Some(keybind.key.into()),
+-                                xkb_name: Some(xkbcommon::xkb::keysym_get_name(keybind.key)),
+-                            })),
+-                        }),
+-                    }
++            let mousebind_infos = bind_state.mousebinds.id_map.values().map(|mousebind| {
++                let mousebind = mousebind.borrow();
++                bind_info(
++                    &mousebind.bind_data,
++                    input::v1::bind::Bind::Mouse(input::v1::Mousebind {
++                        button: mousebind.button,
++                    }),
++                )
++            });
++
++            let swipebind_infos = bind_state.swipebinds.id_map.values().map(|bind| {
++                let (fingers, direction) = bind.trigger;
++                let mut swipe = input::v1::Swipebind {
++                    fingers,
++                    ..Default::default()
++                };
++                swipe.set_direction(match direction {
++                    Direction::Left => input::v1::SwipeDirection::Left,
++                    Direction::Right => input::v1::SwipeDirection::Right,
++                    Direction::Up => input::v1::SwipeDirection::Up,
++                    Direction::Down => input::v1::SwipeDirection::Down,
+                 });
++                bind_info(&bind.bind_data, input::v1::bind::Bind::Swipe(swipe))
++            });
+ 
+-            let mousebind_infos = state
+-                .pinnacle
+-                .input_state
+-                .bind_state
+-                .mousebinds
+-                .id_map
+-                .values()
+-                .map(|mousebind| {
+-                    let mousebind = mousebind.borrow();
+-
+-                    let mut mods = Vec::new();
+-                    let mut ignore_mods = Vec::new();
+-
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.shift,
+-                        input::v1::Modifier::Shift,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.ctrl,
+-                        input::v1::Modifier::Ctrl,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.alt,
+-                        input::v1::Modifier::Alt,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.super_,
+-                        input::v1::Modifier::Super,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.iso_level3_shift,
+-                        input::v1::Modifier::IsoLevel3Shift,
+-                    );
+-                    push_mods(
+-                        &mut mods,
+-                        &mut ignore_mods,
+-                        mousebind.bind_data.mods.iso_level5_shift,
+-                        input::v1::Modifier::IsoLevel5Shift,
+-                    );
++            let edgebind_infos = bind_state.edgebinds.id_map.values().map(|bind| {
++                let mut edge = input::v1::Edgebind::default();
++                edge.set_edge(match bind.trigger {
++                    ScreenEdge::Top => input::v1::ScreenEdge::Top,
++                    ScreenEdge::Bottom => input::v1::ScreenEdge::Bottom,
++                    ScreenEdge::Left => input::v1::ScreenEdge::Left,
++                    ScreenEdge::Right => input::v1::ScreenEdge::Right,
++                });
++                bind_info(&bind.bind_data, input::v1::bind::Bind::Edge(edge))
++            });
+ 
+-                    BindInfo {
+-                        bind_id: mousebind.bind_data.id,
+-                        bind: Some(input::v1::Bind {
+-                            mods: mods.into_iter().map(|m| m.into()).collect(),
+-                            ignore_mods: ignore_mods.into_iter().map(|m| m.into()).collect(),
+-                            layer_name: mousebind.bind_data.layer.clone(),
+-                            properties: Some(input::v1::BindProperties {
+-                                group: Some(mousebind.bind_data.group.clone()),
+-                                description: Some(mousebind.bind_data.desc.clone()),
+-                                quit: Some(mousebind.bind_data.is_quit_bind),
+-                                reload_config: Some(mousebind.bind_data.is_reload_config_bind),
+-                                allow_when_locked: Some(mousebind.bind_data.allow_when_locked),
+-                            }),
+-                            bind: Some(input::v1::bind::Bind::Mouse(input::v1::Mousebind {
+-                                button: mousebind.button,
+-                            })),
+-                        }),
+-                    }
++            let pinchbind_infos = bind_state.pinchbinds.id_map.values().map(|bind| {
++                let (fingers, direction) = bind.trigger;
++                let mut pinch = input::v1::Pinchbind {
++                    fingers,
++                    ..Default::default()
++                };
++                pinch.set_direction(match direction {
++                    PinchDirection::In => input::v1::PinchDirection::In,
++                    PinchDirection::Out => input::v1::PinchDirection::Out,
+                 });
++                bind_info(&bind.bind_data, input::v1::bind::Bind::Pinch(pinch))
++            });
++
++            let holdbind_infos = bind_state.holdbinds.id_map.values().map(|bind| {
++                let hold = input::v1::Holdbind {
++                    fingers: bind.trigger,
++                };
++                bind_info(&bind.bind_data, input::v1::bind::Bind::Hold(hold))
++            });
+ 
+             Ok(GetBindInfosResponse {
+-                bind_infos: keybind_infos.chain(mousebind_infos).collect(),
++                bind_infos: keybind_infos
++                    .chain(mousebind_infos)
++                    .chain(swipebind_infos)
++                    .chain(edgebind_infos)
++                    .chain(pinchbind_infos)
++                    .chain(holdbind_infos)
++                    .collect(),
+             })
+         })
+         .await
+@@ -517,6 +600,79 @@ impl input::v1::input_service_server::InputService for InputService {
+         .await
+     }
+ 
++    async fn swipebind_stream(
++        &self,
++        request: Request<SwipebindStreamRequest>,
++    ) -> TonicResult<Self::SwipebindStreamStream> {
++        let bind_id = request.into_inner().bind_id;
++
++        run_server_streaming(&self.sender, move |state, sender| {
++            let binds = &mut state.pinnacle.input_state.bind_state.swipebinds;
++            forward_triggers(bind_id, binds, sender)
++        })
++        .await
++    }
++
++    async fn edgebind_stream(
++        &self,
++        request: Request<EdgebindStreamRequest>,
++    ) -> TonicResult<Self::EdgebindStreamStream> {
++        let bind_id = request.into_inner().bind_id;
++
++        run_server_streaming(&self.sender, move |state, sender| {
++            let binds = &mut state.pinnacle.input_state.bind_state.edgebinds;
++            forward_triggers(bind_id, binds, sender)
++        })
++        .await
++    }
++
++    async fn pinchbind_stream(
++        &self,
++        request: Request<PinchbindStreamRequest>,
++    ) -> TonicResult<Self::PinchbindStreamStream> {
++        let bind_id = request.into_inner().bind_id;
++
++        run_server_streaming(&self.sender, move |state, sender| {
++            let binds = &mut state.pinnacle.input_state.bind_state.pinchbinds;
++            forward_triggers(bind_id, binds, sender)
++        })
++        .await
++    }
++
++    async fn holdbind_stream(
++        &self,
++        request: Request<HoldbindStreamRequest>,
++    ) -> TonicResult<Self::HoldbindStreamStream> {
++        let bind_id = request.into_inner().bind_id;
++
++        run_server_streaming(&self.sender, move |state, sender| {
++            let binds = &mut state.pinnacle.input_state.bind_state.holdbinds;
++            forward_triggers(bind_id, binds, sender)
++        })
++        .await
++    }
++
++    async fn set_touch_gestures(
++        &self,
++        request: Request<SetTouchGesturesRequest>,
++    ) -> TonicResult<()> {
++        let request = request.into_inner();
++
++        run_unary_no_response(&self.sender, move |state| {
++            let options = &mut state.pinnacle.input_state.bind_state.touch_gestures;
++            if let Some(enabled) = request.long_press_right_click {
++                options.long_press_right_click = enabled;
++            }
++            if let Some(enabled) = request.two_finger_scroll {
++                options.two_finger_scroll = enabled;
++            }
++            if let Some(enabled) = request.tap_drag {
++                options.tap_drag = enabled;
++            }
++        })
++        .await
++    }
++
+     async fn keybind_on_press(&self, request: Request<KeybindOnPressRequest>) -> TonicResult<()> {
+         let bind_id = request.into_inner().bind_id;
+ 
+diff --git a/src/input.rs b/src/input.rs
+index e50922d1..b6f5eed5 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -1,10 +1,17 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
+ pub mod bind;
++pub mod gesture;
+ pub mod libinput;
++pub mod swipe;
+ 
+ use std::{any::Any, time::Duration};
+ 
++use smithay::{
++    backend::input::TouchSlot,
++    reexports::calloop::timer::{TimeoutAction, Timer},
++};
++
+ use crate::{
+     api::signal::Signal as _,
+     focus::pointer::{PointerContents, PointerFocusTarget},
+@@ -20,7 +27,7 @@ use smithay::{
+             GestureBeginEvent, GestureEndEvent, InputBackend, InputEvent, KeyState,
+             KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
+             ProximityState, TabletToolButtonEvent, TabletToolEvent, TabletToolProximityEvent,
+-            TabletToolTipEvent, TabletToolTipState, TouchEvent, TouchSlot,
++            TabletToolTipEvent, TabletToolTipState, TouchEvent,
+         },
+         renderer::utils::with_renderer_surface_state,
+         winit::WinitVirtualDevice,
+@@ -28,7 +35,7 @@ use smithay::{
+     desktop::{WindowSurfaceType, layer_map_for_output, space::SpaceElement},
+     output::Output,
+     input::{
+-        keyboard::{FilterResult, keysyms},
++        keyboard::{FilterResult, ModifiersState, keysyms},
+         pointer::{
+             AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent,
+             GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent,
+@@ -55,6 +62,10 @@ use crate::state::State;
+ pub struct InputState {
+     pub bind_state: BindState,
+     pub libinput_state: LibinputState,
++    pub swipe: swipe::Tracker,
++    pub pinch: swipe::PinchTracker,
++    pub hold: swipe::HoldTracker,
++    pub touch: gesture::Tracker<TouchSlot>,
+ }
+ 
+ impl InputState {
+@@ -553,6 +564,48 @@ impl State {
+         }
+     }
+ 
++    /// Focus what was just pressed at `loc`, by pointer button or finger.
++    /// `pointer_contents` must already describe `loc`.
++    fn focus_pressed(&mut self, loc: Point<f64, Logical>) {
++        let output_under = self.pinnacle.space.output_under(loc).next().cloned();
++
++        if let Some(output_under) = output_under {
++            self.pinnacle.focus_output(&output_under);
++        }
++
++        if let Some((focus, _)) = self.pinnacle.pointer_contents.focus_under.as_ref() {
++            if let Some(window) = focus.window_for(&self.pinnacle) {
++                self.pinnacle.raise_window(window.clone());
++                for output in self.pinnacle.space.outputs_for_element(&window) {
++                    self.schedule_render(&output);
++                }
++                if !window.is_x11_override_redirect() {
++                    self.pinnacle.keyboard_focus_stack.set_focus(window.clone());
++                }
++                self.pinnacle.on_demand_layer_focus = None;
++            } else if let Some(layer) = focus.layer_for(&self.pinnacle) {
++                if layer.can_receive_keyboard_focus() {
++                    self.pinnacle.on_demand_layer_focus = Some(layer);
++                } else if let wlr_layer::Layer::Bottom | wlr_layer::Layer::Background =
++                    layer.layer()
++                {
++                    // Only unset focus when clicking on background stuff
++                    self.pinnacle.keyboard_focus_stack.unset_focus();
++                    self.pinnacle.on_demand_layer_focus = None;
++                }
++            } else if !self.pinnacle.lock_state.is_unlocked() {
++                if let Some(lock_surface) = focus.lock_surface_for(&self.pinnacle) {
++                    self.pinnacle.lock_surface_focus = Some(lock_surface);
++                } else {
++                    self.pinnacle.keyboard_focus_stack.unset_focus();
++                }
++            }
++        } else {
++            self.pinnacle.keyboard_focus_stack.unset_focus();
++            self.pinnacle.on_demand_layer_focus = None;
++        }
++    }
++
+     fn on_pointer_button<I: InputBackend>(&mut self, event: I::PointerButtonEvent) {
+         let _span = tracy_client::span!("State::on_pointer_button");
+ 
+@@ -608,19 +661,8 @@ impl State {
+         }
+ 
+         if button_state == ButtonState::Pressed {
+-            let output_under = self
+-                .pinnacle
+-                .space
+-                .output_under(pointer_loc)
+-                .next()
+-                .cloned();
+-
+-            if let Some(output_under) = output_under {
+-                self.pinnacle.focus_output(&output_under);
+-            }
+-
+-            self.update_surface_focus(self.pinnacle.pointer_contents.focus_under.clone());
+-        };
++            self.focus_pressed(pointer_loc);
++        }
+ 
+         pointer.button(
+             self,
+@@ -913,11 +955,91 @@ impl State {
+         pointer.frame(self);
+     }
+ 
++    fn trigger_swipebind(&mut self, fingers: u32, direction: swipe::Direction) {
++        let mods = self.modifier_state();
++        let is_locked = !self.pinnacle.lock_state.is_unlocked();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let action = bind_state.swipebinds.trigger(
++            (fingers, direction),
++            mods,
++            bind_state.current_layer(),
++            is_locked,
++        );
++        self.run_gesture_action(action);
++    }
++
++    fn trigger_pinchbind(&mut self, fingers: u32, direction: swipe::PinchDirection) {
++        let mods = self.modifier_state();
++        let is_locked = !self.pinnacle.lock_state.is_unlocked();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let action = bind_state.pinchbinds.trigger(
++            (fingers, direction),
++            mods,
++            bind_state.current_layer(),
++            is_locked,
++        );
++        self.run_gesture_action(action);
++    }
++
++    fn trigger_holdbind(&mut self, fingers: u32) {
++        let mods = self.modifier_state();
++        let is_locked = !self.pinnacle.lock_state.is_unlocked();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let action =
++            bind_state
++                .holdbinds
++                .trigger(fingers, mods, bind_state.current_layer(), is_locked);
++        self.run_gesture_action(action);
++    }
++
++    fn trigger_edgebind(&mut self, edge: gesture::ScreenEdge) {
++        let mods = self.modifier_state();
++        let is_locked = !self.pinnacle.lock_state.is_unlocked();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let action =
++            bind_state
++                .edgebinds
++                .trigger(edge, mods, bind_state.current_layer(), is_locked);
++        self.run_gesture_action(action);
++    }
++
++    fn modifier_state(&self) -> ModifiersState {
++        self.pinnacle
++            .seat
++            .get_keyboard()
++            .map(|keyboard| keyboard.modifier_state())
++            .unwrap_or_default()
++    }
++
++    fn run_gesture_action(&mut self, action: bind::BindAction) {
++        match action {
++            bind::BindAction::Quit => self.pinnacle.shutdown(),
++            bind::BindAction::ReloadConfig => {
++                info!("Reloading config");
++                self.pinnacle
++                    .start_config(false)
++                    .expect("failed to restart config");
++            }
++            bind::BindAction::Forward | bind::BindAction::Suppress => (),
++        }
++    }
++
+     fn on_gesture_swipe_begin<I: InputBackend>(&mut self, event: I::GestureSwipeBeginEvent) {
+         let Some(pointer) = self.pinnacle.seat.get_pointer() else {
+             return;
+         };
+ 
++        let fingers = event.fingers();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let claimed = bind_state.swipebinds.claims(
++            |&(bound, _)| bound == fingers,
++            &bind_state.current_layer(),
++            !self.pinnacle.lock_state.is_unlocked(),
++        );
++        if self.pinnacle.input_state.swipe.begin(fingers, claimed) {
++            return;
++        }
++
+         pointer.gesture_swipe_begin(
+             self,
+             &GestureSwipeBeginEvent {
+@@ -935,6 +1057,16 @@ impl State {
+ 
+         use smithay::backend::input::GestureSwipeUpdateEvent as _;
+ 
++        let delta = event.delta();
++        match self.pinnacle.input_state.swipe.update(delta.x, delta.y) {
++            swipe::Update::Pass => (),
++            swipe::Update::Withheld => return,
++            swipe::Update::Trigger(fingers, direction) => {
++                self.trigger_swipebind(fingers, direction);
++                return;
++            }
++        }
++
+         pointer.gesture_swipe_update(
+             self,
+             &GestureSwipeUpdateEvent {
+@@ -949,6 +1081,10 @@ impl State {
+             return;
+         };
+ 
++        if self.pinnacle.input_state.swipe.end() {
++            return;
++        }
++
+         pointer.gesture_swipe_end(
+             self,
+             &GestureSwipeEndEvent {
+@@ -964,6 +1100,17 @@ impl State {
+             return;
+         };
+ 
++        let fingers = event.fingers();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let claimed = bind_state.pinchbinds.claims(
++            |&(bound, _)| bound == fingers,
++            &bind_state.current_layer(),
++            !self.pinnacle.lock_state.is_unlocked(),
++        );
++        if self.pinnacle.input_state.pinch.begin(fingers, claimed) {
++            return;
++        }
++
+         pointer.gesture_pinch_begin(
+             self,
+             &GesturePinchBeginEvent {
+@@ -981,6 +1128,15 @@ impl State {
+ 
+         use smithay::backend::input::GesturePinchUpdateEvent as _;
+ 
++        match self.pinnacle.input_state.pinch.update(event.scale()) {
++            swipe::PinchUpdate::Pass => (),
++            swipe::PinchUpdate::Withheld => return,
++            swipe::PinchUpdate::Trigger(fingers, direction) => {
++                self.trigger_pinchbind(fingers, direction);
++                return;
++            }
++        }
++
+         pointer.gesture_pinch_update(
+             self,
+             &GesturePinchUpdateEvent {
+@@ -997,6 +1153,10 @@ impl State {
+             return;
+         };
+ 
++        if self.pinnacle.input_state.pinch.end() {
++            return;
++        }
++
+         pointer.gesture_pinch_end(
+             self,
+             &GesturePinchEndEvent {
+@@ -1012,6 +1172,22 @@ impl State {
+             return;
+         };
+ 
++        let fingers = event.fingers();
++        let bind_state = &self.pinnacle.input_state.bind_state;
++        let claimed = bind_state.holdbinds.claims(
++            |&bound| bound == fingers,
++            &bind_state.current_layer(),
++            !self.pinnacle.lock_state.is_unlocked(),
++        );
++        if self
++            .pinnacle
++            .input_state
++            .hold
++            .begin(fingers, claimed, event.time_msec())
++        {
++            return;
++        }
++
+         pointer.gesture_hold_begin(
+             self,
+             &GestureHoldBeginEvent {
+@@ -1027,6 +1203,20 @@ impl State {
+             return;
+         };
+ 
++        match self
++            .pinnacle
++            .input_state
++            .hold
++            .end(event.time_msec(), event.cancelled())
++        {
++            swipe::HoldEnd::Pass => (),
++            swipe::HoldEnd::Swallowed => return,
++            swipe::HoldEnd::Trigger(fingers) => {
++                self.trigger_holdbind(fingers);
++                return;
++            }
++        }
++
+         pointer.gesture_hold_end(
+             self,
+             &GestureHoldEndEvent {
+@@ -1064,10 +1254,64 @@ impl State {
+ 
+         self.update_touch_locs(event.slot(), touch_loc);
+ 
+-        let output_under = self.pinnacle.space.output_under(touch_loc).next().cloned();
++        let geo = self
++            .pinnacle
++            .space
++            .output_under(touch_loc)
++            .next()
++            .and_then(|output| self.pinnacle.space.output_geometry(output));
++        if let Some(geo) = geo {
++            let is_locked = !self.pinnacle.lock_state.is_unlocked();
++            // App gestures stay off over the lock screen; only binds that allow
++            // it can claim a touch there.
++            let window = !is_locked
++                && self
++                    .pinnacle
++                    .pointer_contents_under(touch_loc)
++                    .focus_under
++                    .is_some_and(|(focus, _)| focus.window_for(&self.pinnacle).is_some());
++            let local = touch_loc - geo.loc.to_f64();
++            let input = &mut self.pinnacle.input_state;
++            let binds = &input.bind_state;
++            let layer = binds.current_layer();
++            let reply = input.touch.down(
++                event.slot(),
++                gesture::Down {
++                    pos: (touch_loc.x, touch_loc.y),
++                    local: (local.x, local.y),
++                    size: (f64::from(geo.size.w), f64::from(geo.size.h)),
++                    time: event.time_msec(),
++                    window,
++                    options: binds.touch_gestures,
++                    edge_bound: &|edge| {
++                        binds
++                            .edgebinds
++                            .claims(|&bound| bound == edge, &layer, is_locked)
++                    },
++                    swipe_bound: &|fingers| {
++                        binds
++                            .swipebinds
++                            .claims(|&(bound, _)| bound == fingers, &layer, is_locked)
++                    },
++                },
++            );
++            self.touch_acts(reply.acts, event.time_msec());
++            if !reply.forward {
++                return;
++            }
++        }
+ 
+-        if let Some(output_under) = output_under {
+-            self.pinnacle.focus_output(&output_under);
++        // The first finger acts like a click: the cursor goes there and the window
++        // under it takes focus. Later fingers are part of the same gesture.
++        if !touch.is_grabbed()
++            && self
++                .pinnacle
++                .seat
++                .get_pointer()
++                .is_some_and(|pointer| !pointer.is_grabbed())
++        {
++            self.warp_cursor_to_global_loc(touch_loc);
++            self.focus_pressed(touch_loc);
+         }
+ 
+         let focus = self.pinnacle.pointer_contents_under(touch_loc);
+@@ -1098,6 +1342,17 @@ impl State {
+         };
+ 
+         self.update_touch_locs(event.slot(), touch_loc);
++
++        let reply = self
++            .pinnacle
++            .input_state
++            .touch
++            .motion(event.slot(), (touch_loc.x, touch_loc.y));
++        self.touch_acts(reply.acts, event.time_msec());
++        if !reply.forward {
++            return;
++        }
++
+         let focus = self.pinnacle.pointer_contents_under(touch_loc);
+ 
+         touch.motion(
+@@ -1119,6 +1374,15 @@ impl State {
+         self.pinnacle
+             .touch_positions
+             .retain(|(s, _)| s != &event.slot());
++        let reply = self
++            .pinnacle
++            .input_state
++            .touch
++            .up(event.slot(), event.time_msec());
++        self.touch_acts(reply.acts, event.time_msec());
++        if !reply.forward {
++            return;
++        }
+ 
+         touch.up(
+             self,
+@@ -1148,9 +1412,97 @@ impl State {
+             .touch_positions
+             .retain(|(s, _)| s != &event.slot());
+ 
++        let acts = self.pinnacle.input_state.touch.cancel();
++        let time = Duration::from(self.pinnacle.clock.now()).as_millis() as u32;
++        self.touch_acts(acts, time);
+         touch.cancel(self);
+     }
+ 
++    /// Carry out what the gesture recognizer asked for.
++    fn touch_acts(&mut self, acts: Vec<gesture::Act>, time: u32) {
++        const BTN_LEFT: u32 = 0x110;
++        const BTN_RIGHT: u32 = 0x111;
++
++        for act in acts {
++            match act {
++                gesture::Act::Cancel => {
++                    if let Some(touch) = self.pinnacle.seat.get_touch() {
++                        touch.cancel(self);
++                    }
++                }
++                gesture::Act::EdgeSwipe(edge) => self.trigger_edgebind(edge),
++                gesture::Act::Swipe(fingers, direction) => {
++                    self.trigger_swipebind(fingers, direction)
++                }
++                gesture::Act::MoveTo(pos) => self.warp_cursor_to_global_loc(Point::from(pos)),
++                gesture::Act::LeftDown => self.touch_button(BTN_LEFT, ButtonState::Pressed, time),
++                gesture::Act::LeftUp => self.touch_button(BTN_LEFT, ButtonState::Released, time),
++                gesture::Act::RightClick => {
++                    self.touch_button(BTN_RIGHT, ButtonState::Pressed, time);
++                    self.touch_button(BTN_RIGHT, ButtonState::Released, time);
++                }
++                gesture::Act::Scroll((dx, dy)) => {
++                    // Content follows the fingers, whatever the touchpad is set to.
++                    let frame = AxisFrame::new(time)
++                        .source(AxisSource::Finger)
++                        .value(Axis::Horizontal, -dx)
++                        .value(Axis::Vertical, -dy);
++                    self.touch_axis(frame);
++                }
++                gesture::Act::ScrollStop => {
++                    let frame = AxisFrame::new(time)
++                        .source(AxisSource::Finger)
++                        .stop(Axis::Horizontal)
++                        .stop(Axis::Vertical);
++                    self.touch_axis(frame);
++                }
++                gesture::Act::ArmLongPress(press) => {
++                    let timer = Timer::from_duration(Duration::from_millis(gesture::LONG_PRESS_MS));
++                    let armed = self.pinnacle.loop_handle.insert_source(
++                        timer,
++                        move |_, _, state: &mut State| {
++                            let acts = state.pinnacle.input_state.touch.long_press(press);
++                            let time =
++                                Duration::from(state.pinnacle.clock.now()).as_millis() as u32;
++                            state.touch_acts(acts, time);
++                            TimeoutAction::Drop
++                        },
++                    );
++                    if let Err(err) = armed {
++                        error!("Failed to start the long press timer: {err}");
++                    }
++                }
++            }
++        }
++    }
++
++    fn touch_button(&mut self, button: u32, state: ButtonState, time: u32) {
++        let Some(pointer) = self.pinnacle.seat.get_pointer() else {
++            return;
++        };
++        if state == ButtonState::Pressed {
++            self.focus_pressed(pointer.current_location());
++        }
++        pointer.button(
++            self,
++            &ButtonEvent {
++                button,
++                state,
++                serial: SERIAL_COUNTER.next_serial(),
++                time,
++            },
++        );
++        pointer.frame(self);
++    }
++
++    fn touch_axis(&mut self, frame: AxisFrame) {
++        let Some(pointer) = self.pinnacle.seat.get_pointer() else {
++            return;
++        };
++        pointer.axis(self, frame);
++        pointer.frame(self);
++    }
++
+     fn on_tablet_tool_proximity<I: InputBackend>(&mut self, event: I::TabletToolProximityEvent)
+     where
+         I::Device: 'static,
+diff --git a/src/input/bind.rs b/src/input/bind.rs
+index df69a592..d9a05648 100644
+--- a/src/input/bind.rs
++++ b/src/input/bind.rs
+@@ -10,6 +10,11 @@ use smithay::input::keyboard::ModifiersState;
+ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+ use xkbcommon::xkb::Keysym;
+ 
++use super::{
++    gesture::{self, ScreenEdge},
++    swipe::{Direction, PinchDirection},
++};
++
+ static BIND_ID_COUNTER: AtomicU32 = AtomicU32::new(0);
+ 
+ #[derive(Debug, Default)]
+@@ -17,6 +22,15 @@ pub struct BindState {
+     pub layer_stack: Vec<String>,
+     pub keybinds: Keybinds,
+     pub mousebinds: Mousebinds,
++    /// Keyed by finger count and direction.
++    pub swipebinds: GestureBinds<(u32, Direction)>,
++    pub edgebinds: GestureBinds<ScreenEdge>,
++    /// Touchpad pinch, keyed by finger count and whether it spreads or closes.
++    pub pinchbinds: GestureBinds<(u32, PinchDirection)>,
++    /// Touchpad hold, keyed by finger count.
++    pub holdbinds: GestureBinds<u32>,
++    /// Lives here so that a config reload resets it along with the binds.
++    pub touch_gestures: gesture::Options,
+ }
+ 
+ impl BindState {
+@@ -25,6 +39,11 @@ impl BindState {
+         self.keybinds.keysym_map.clear();
+         self.mousebinds.id_map.clear();
+         self.mousebinds.button_map.clear();
++        self.swipebinds.id_map.clear();
++        self.edgebinds.id_map.clear();
++        self.pinchbinds.id_map.clear();
++        self.holdbinds.id_map.clear();
++        self.touch_gestures = Default::default();
+     }
+ 
+     pub fn enter_layer(&mut self, layer: Option<String>) {
+@@ -45,44 +64,70 @@ impl BindState {
+         self.layer_stack.pop();
+     }
+ 
+-    pub fn set_bind_group(&self, bind_id: u32, group: String) {
++    pub fn set_bind_group(&mut self, bind_id: u32, group: String) {
+         if let Some(bind) = self.keybinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.group = group;
+         } else if let Some(bind) = self.mousebinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.group = group;
++        } else if let Some(bind_data) = self.gesture_bind_data(bind_id) {
++            bind_data.group = group;
+         }
+     }
+ 
+-    pub fn set_bind_desc(&self, bind_id: u32, desc: String) {
++    pub fn set_bind_desc(&mut self, bind_id: u32, desc: String) {
+         if let Some(bind) = self.keybinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.desc = desc;
+         } else if let Some(bind) = self.mousebinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.desc = desc;
++        } else if let Some(bind_data) = self.gesture_bind_data(bind_id) {
++            bind_data.desc = desc;
+         }
+     }
+ 
+-    pub fn set_quit(&self, bind_id: u32, quit: bool) {
++    pub fn set_quit(&mut self, bind_id: u32, quit: bool) {
+         if let Some(bind) = self.keybinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.is_quit_bind = quit;
+         } else if let Some(bind) = self.mousebinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.is_quit_bind = quit;
++        } else if let Some(bind_data) = self.gesture_bind_data(bind_id) {
++            bind_data.is_quit_bind = quit;
+         }
+     }
+ 
+-    pub fn set_reload_config(&self, bind_id: u32, reload_config: bool) {
++    pub fn set_reload_config(&mut self, bind_id: u32, reload_config: bool) {
+         if let Some(bind) = self.keybinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.is_reload_config_bind = reload_config;
+         } else if let Some(bind) = self.mousebinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.is_reload_config_bind = reload_config;
++        } else if let Some(bind_data) = self.gesture_bind_data(bind_id) {
++            bind_data.is_reload_config_bind = reload_config;
+         }
+     }
+ 
+-    pub fn set_allow_when_locked(&self, bind_id: u32, allow_when_locked: bool) {
++    pub fn set_allow_when_locked(&mut self, bind_id: u32, allow_when_locked: bool) {
+         if let Some(bind) = self.keybinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.allow_when_locked = allow_when_locked;
+         } else if let Some(bind) = self.mousebinds.id_map.get(&bind_id) {
+             bind.borrow_mut().bind_data.allow_when_locked = allow_when_locked;
++        } else if let Some(bind_data) = self.gesture_bind_data(bind_id) {
++            bind_data.allow_when_locked = allow_when_locked;
++        }
++    }
++
++    fn gesture_bind_data(&mut self, bind_id: u32) -> Option<&mut BindData> {
++        if let Some(bind) = self.swipebinds.id_map.get_mut(&bind_id) {
++            return Some(&mut bind.bind_data);
++        }
++        if let Some(bind) = self.edgebinds.id_map.get_mut(&bind_id) {
++            return Some(&mut bind.bind_data);
++        }
++        if let Some(bind) = self.pinchbinds.id_map.get_mut(&bind_id) {
++            return Some(&mut bind.bind_data);
+         }
++        self.holdbinds
++            .id_map
++            .get_mut(&bind_id)
++            .map(|bind| &mut bind.bind_data)
+     }
+ }
+ 
+@@ -531,3 +576,111 @@ impl Mousebinds {
+         mousebind.borrow_mut().has_on_press = true;
+     }
+ }
++
++// Gesture binds
++//
++// Prior art: pinnacle-comp/pinnacle#417 (rustysec), a wider gesture bind API.
++
++#[derive(Debug)]
++pub struct GestureBind<T> {
++    pub bind_data: BindData,
++    pub trigger: T,
++    sender: UnboundedSender<()>,
++    pub recv: Option<UnboundedReceiver<()>>,
++}
++
++/// Binds that fire once per gesture, so unlike keys they have no release.
++#[derive(Debug)]
++pub struct GestureBinds<T> {
++    pub id_map: IndexMap<u32, GestureBind<T>>,
++}
++
++impl<T> Default for GestureBinds<T> {
++    fn default() -> Self {
++        Self {
++            id_map: IndexMap::new(),
++        }
++    }
++}
++
++impl<T: PartialEq> GestureBinds<T> {
++    #[allow(clippy::too_many_arguments)]
++    pub fn add(
++        &mut self,
++        trigger: T,
++        mods: ModMask,
++        layer: Option<String>,
++        group: String,
++        desc: String,
++        is_quit_bind: bool,
++        is_reload_config_bind: bool,
++        allow_when_locked: bool,
++    ) -> u32 {
++        let id = BIND_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
++        let (sender, recv) = tokio::sync::mpsc::unbounded_channel();
++        let bind_data = BindData {
++            id,
++            mods,
++            layer,
++            group,
++            desc,
++            is_quit_bind,
++            is_reload_config_bind,
++            allow_when_locked,
++        };
++        self.id_map.insert(
++            id,
++            GestureBind {
++                bind_data,
++                trigger,
++                sender,
++                recv: Some(recv),
++            },
++        );
++        id
++    }
++
++    /// Whether a gesture matching `wanted` could fire something right now, and
++    /// so belongs to the compositor rather than the app.
++    pub fn claims(
++        &self,
++        wanted: impl Fn(&T) -> bool,
++        current_layer: &Option<String>,
++        is_locked: bool,
++    ) -> bool {
++        self.id_map.values().any(|bind| {
++            wanted(&bind.trigger)
++                && bind.bind_data.layer == *current_layer
++                && (!is_locked || bind.bind_data.allow_when_locked)
++        })
++    }
++
++    pub fn trigger(
++        &self,
++        trigger: T,
++        mods: ModifiersState,
++        current_layer: Option<String>,
++        is_locked: bool,
++    ) -> BindAction {
++        let mut action = BindAction::Forward;
++        for bind in self.id_map.values() {
++            let data = &bind.bind_data;
++            if bind.trigger != trigger || !data.mods.matches(mods) {
++                continue;
++            }
++            // Like keys, quit and reload work from any layer.
++            if data.is_quit_bind {
++                return BindAction::Quit;
++            }
++            if data.is_reload_config_bind {
++                return BindAction::ReloadConfig;
++            }
++            if data.layer == current_layer && (!is_locked || data.allow_when_locked) {
++                // An error only means the config stopped listening.
++                let _ = bind.sender.send(());
++                action = BindAction::Suppress;
++            }
++        }
++        action
++    }
++}
+diff --git a/src/input/gesture.rs b/src/input/gesture.rs
+new file mode 100644
+index 00000000..10bd9dd2
+--- /dev/null
++++ b/src/input/gesture.rs
+@@ -0,0 +1,687 @@
++//! Touchscreen gestures. Std-only so it tests with a bare `rustc --test`.
++//!
++//! Clients get touches as usual until a gesture is recognised; then their touch
++//! is cancelled and the compositor acts instead.
++
++use super::swipe::Direction;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ScreenEdge {
++    Top,
++    Bottom,
++    Left,
++    Right,
++}
++
++pub type Pos = (f64, f64);
++
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum Act {
++    /// Send clients `wl_touch.cancel`.
++    Cancel,
++    EdgeSwipe(ScreenEdge),
++    /// Three or more fingers.
++    Swipe(u32, Direction),
++    MoveTo(Pos),
++    LeftDown,
++    LeftUp,
++    RightClick,
++    /// Finger travel since the last one.
++    Scroll(Pos),
++    ScrollStop,
++    /// Call `long_press` with this number after `LONG_PRESS_MS`.
++    ArmLongPress(u64),
++}
++
++#[derive(Debug, Default, PartialEq)]
++pub struct Reply {
++    /// Whether the event still goes to clients.
++    pub forward: bool,
++    pub acts: Vec<Act>,
++}
++
++/// Gestures on app windows. Off unless the config asks: each one takes over a
++/// touch the app might have handled itself.
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
++pub struct Options {
++    pub long_press_right_click: bool,
++    pub two_finger_scroll: bool,
++    pub tap_drag: bool,
++}
++
++/// What a new touch landed on, and what is bound.
++pub struct Down<'a> {
++    pub pos: Pos,
++    /// Relative to the output, and that output's size.
++    pub local: Pos,
++    pub size: Pos,
++    pub time: u32,
++    /// An app window, not the shell's own surfaces.
++    pub window: bool,
++    pub options: Options,
++    pub edge_bound: &'a dyn Fn(ScreenEdge) -> bool,
++    /// By finger count.
++    pub swipe_bound: &'a dyn Fn(u32) -> bool,
++}
++
++pub const LONG_PRESS_MS: u64 = 500;
++/// Movement a finger can make and still be tapping or holding.
++const SLOP: f64 = 12.0;
++/// A second tap this soon and this near the first continues it.
++const TAP_AGAIN_MS: u32 = 300;
++const TAP_AGAIN_PX: f64 = 32.0;
++const EDGE_MARGIN: f64 = 20.0;
++const SWIPE_TRAVEL: f64 = 60.0;
++/// Each of two fingers moves this far before they are a scroll or a pinch.
++const PAIR_TRAVEL: f64 = 10.0;
++
++#[derive(Debug, Default)]
++enum State {
++    #[default]
++    Idle,
++    One {
++        edges: Vec<ScreenEdge>,
++        time: u32,
++        still: bool,
++    },
++    /// The second tap, held back until it lifts or moves. Moving makes it a
++    /// drag, as with libinput's tap-and-drag on touchpads.
++    SecondTap,
++    Dragging,
++    Two,
++    Scrolling {
++        last: Pos,
++    },
++    Swiping {
++        fingers: u32,
++        start: Pos,
++    },
++    /// Clients' business until every finger lifts.
++    Passive,
++    /// A gesture happened; nothing more until every finger lifts.
++    Spent,
++}
++
++#[derive(Debug)]
++struct Finger<S> {
++    slot: S,
++    start: Pos,
++    at: Pos,
++}
++
++#[derive(Debug)]
++pub struct Tracker<S> {
++    fingers: Vec<Finger<S>>,
++    state: State,
++    /// Clients were never told about a finger still down.
++    blind: bool,
++    window: bool,
++    last_tap: Option<(u32, Pos)>,
++    press: u64,
++}
++
++impl<S> Default for Tracker<S> {
++    fn default() -> Self {
++        Self {
++            fingers: Vec::new(),
++            state: State::Idle,
++            blind: false,
++            window: false,
++            last_tap: None,
++            press: 0,
++        }
++    }
++}
++
++fn sub(a: Pos, b: Pos) -> Pos {
++    (a.0 - b.0, a.1 - b.1)
++}
++
++fn len(a: Pos) -> f64 {
++    a.0.hypot(a.1)
++}
++
++impl<S: Copy + PartialEq> Tracker<S> {
++    fn centre(&self) -> Pos {
++        let n = self.fingers.len().max(1) as f64;
++        let (x, y) = self
++            .fingers
++            .iter()
++            .fold((0.0, 0.0), |(x, y), f| (x + f.at.0, y + f.at.1));
++        (x / n, y / n)
++    }
++
++    fn reply(&self, acts: Vec<Act>) -> Reply {
++        Reply {
++            forward: !self.blind
++                && !matches!(
++                    self.state,
++                    State::Spent | State::Dragging | State::Scrolling { .. }
++                ),
++            acts,
++        }
++    }
++
++    fn swallow(acts: Vec<Act>) -> Reply {
++        Reply {
++            forward: false,
++            acts,
++        }
++    }
++
++    pub fn down(&mut self, slot: S, down: Down) -> Reply {
++        self.fingers.retain(|f| f.slot != slot);
++        self.fingers.push(Finger {
++            slot,
++            start: down.pos,
++            at: down.pos,
++        });
++        self.press += 1;
++        let last_tap = self.last_tap.take();
++
++        match (self.fingers.len(), &self.state) {
++            (1, _) => {
++                self.blind = false;
++                self.window = down.window;
++                let (x, y) = down.local;
++                let (w, h) = down.size;
++                let edges: Vec<_> = [
++                    (ScreenEdge::Top, y),
++                    (ScreenEdge::Bottom, h - y),
++                    (ScreenEdge::Left, x),
++                    (ScreenEdge::Right, w - x),
++                ]
++                .into_iter()
++                .filter(|&(edge, distance)| distance <= EDGE_MARGIN && (down.edge_bound)(edge))
++                .map(|(edge, _)| edge)
++                .collect();
++                let again = last_tap.is_some_and(|(time, pos)| {
++                    down.time.wrapping_sub(time) <= TAP_AGAIN_MS
++                        && len(sub(down.pos, pos)) <= TAP_AGAIN_PX
++                });
++                if down.window && down.options.tap_drag && edges.is_empty() && again {
++                    self.state = State::SecondTap;
++                    self.blind = true;
++                    return Self::swallow(Vec::new());
++                }
++                let held = down.window && down.options.long_press_right_click && edges.is_empty();
++                let acts = if held {
++                    vec![Act::ArmLongPress(self.press)]
++                } else {
++                    Vec::new()
++                };
++                self.state = State::One {
++                    edges,
++                    time: down.time,
++                    still: true,
++                };
++                self.reply(acts)
++            }
++            (2, State::One { .. } | State::SecondTap) => {
++                self.window &= down.window;
++                self.state = if self.window && down.options.two_finger_scroll {
++                    State::Two
++                } else {
++                    State::Passive
++                };
++                self.reply(Vec::new())
++            }
++            (
++                n,
++                State::One { .. }
++                | State::SecondTap
++                | State::Two
++                | State::Passive
++                | State::Swiping { .. },
++            ) if n >= 3 && (down.swipe_bound)(n as u32) => {
++                self.state = State::Swiping {
++                    fingers: n as u32,
++                    start: self.centre(),
++                };
++                self.reply(Vec::new())
++            }
++            (_, State::Dragging | State::Scrolling { .. } | State::Spent) => {
++                Self::swallow(Vec::new())
++            }
++            _ => {
++                self.state = State::Passive;
++                self.reply(Vec::new())
++            }
++        }
++    }
++
++    pub fn motion(&mut self, slot: S, pos: Pos) -> Reply {
++        let Some(index) = self.fingers.iter().position(|f| f.slot == slot) else {
++            return Reply {
++                forward: true,
++                acts: Vec::new(),
++            };
++        };
++        self.fingers[index].at = pos;
++        let start = self.fingers[index].start;
++        let travel = sub(pos, start);
++        let centre = self.centre();
++
++        match &mut self.state {
++            State::One { edges, still, .. } => {
++                if len(travel) > SLOP {
++                    *still = false;
++                }
++                if len(travel) < SWIPE_TRAVEL || edges.is_empty() {
++                    return self.reply(Vec::new());
++                }
++                let (dx, dy) = travel;
++                let inward = edges.iter().copied().find(|edge| match edge {
++                    ScreenEdge::Top => dy >= dx.abs(),
++                    ScreenEdge::Bottom => -dy >= dx.abs(),
++                    ScreenEdge::Left => dx >= dy.abs(),
++                    ScreenEdge::Right => -dx >= dy.abs(),
++                });
++                // Too late to become an edge swipe once it has gone elsewhere.
++                edges.clear();
++                match inward {
++                    Some(edge) => {
++                        self.state = State::Spent;
++                        Self::swallow(vec![Act::Cancel, Act::EdgeSwipe(edge)])
++                    }
++                    None => self.reply(Vec::new()),
++                }
++            }
++            State::SecondTap => {
++                if len(travel) <= SLOP {
++                    return Self::swallow(Vec::new());
++                }
++                self.state = State::Dragging;
++                Self::swallow(vec![Act::MoveTo(start), Act::LeftDown, Act::MoveTo(pos)])
++            }
++            State::Dragging => {
++                Self::swallow(if index == 0 { vec![Act::MoveTo(pos)] } else { Vec::new() })
++            }
++            State::Two => {
++                let (a, b) = (&self.fingers[0], &self.fingers[1]);
++                let (da, db) = (sub(a.at, a.start), sub(b.at, b.start));
++                if len(da) < PAIR_TRAVEL || len(db) < PAIR_TRAVEL {
++                    return self.reply(Vec::new());
++                }
++                let spread = (len(sub(a.at, b.at)) - len(sub(a.start, b.start))).abs();
++                let shift = len(((da.0 + db.0) / 2.0, (da.1 + db.1) / 2.0));
++                if da.0 * db.0 + da.1 * db.1 <= 0.0 || spread > shift {
++                    // A pinch or a twist.
++                    self.state = State::Passive;
++                    return self.reply(Vec::new());
++                }
++                let mut acts = Vec::new();
++                if !self.blind {
++                    acts.push(Act::Cancel);
++                }
++                acts.push(Act::MoveTo(centre));
++                self.state = State::Scrolling { last: centre };
++                Self::swallow(acts)
++            }
++            State::Scrolling { last } => {
++                let delta = sub(centre, *last);
++                *last = centre;
++                Self::swallow(vec![Act::Scroll(delta)])
++            }
++            State::Swiping { fingers, start } => {
++                let fingers = *fingers;
++                let travel = sub(centre, *start);
++                if len(travel) < SWIPE_TRAVEL {
++                    return self.reply(Vec::new());
++                }
++                let mut acts = Vec::new();
++                if !self.blind {
++                    acts.push(Act::Cancel);
++                }
++                acts.push(Act::Swipe(fingers, Direction::of(travel)));
++                self.state = State::Spent;
++                Self::swallow(acts)
++            }
++            State::Spent => Self::swallow(Vec::new()),
++            State::Idle | State::Passive => self.reply(Vec::new()),
++        }
++    }
++
++    pub fn up(&mut self, slot: S, time: u32) -> Reply {
++        let Some(index) = self.fingers.iter().position(|f| f.slot == slot) else {
++            return Reply {
++                forward: true,
++                acts: Vec::new(),
++            };
++        };
++        let finger = self.fingers.remove(index);
++        let mut reply = self.reply(Vec::new());
++        self.press += 1;
++
++        match std::mem::take(&mut self.state) {
++            State::One {
++                time: since, still, ..
++            } => {
++                if self.window && still && time.wrapping_sub(since) <= TAP_AGAIN_MS {
++                    self.last_tap = Some((time, finger.start));
++                }
++            }
++            State::SecondTap => {
++                reply.acts = vec![Act::MoveTo(finger.start), Act::LeftDown, Act::LeftUp];
++            }
++            State::Dragging => {
++                reply.acts = vec![Act::LeftUp];
++                self.state = State::Spent;
++            }
++            State::Scrolling { .. } => {
++                reply.acts = vec![Act::ScrollStop];
++                self.state = State::Spent;
++            }
++            State::Two | State::Swiping { .. } => self.state = State::Passive,
++            other => self.state = other,
++        }
++        if self.fingers.is_empty() {
++            self.state = State::Idle;
++            self.blind = false;
++        }
++        reply
++    }
++
++    /// The timer asked for by `ArmLongPress(press)` fired.
++    pub fn long_press(&mut self, press: u64) -> Vec<Act> {
++        let held = matches!(self.state, State::One { still: true, .. });
++        if press != self.press || !held {
++            return Vec::new();
++        }
++        let at = self.fingers[0].start;
++        self.state = State::Spent;
++        vec![Act::Cancel, Act::MoveTo(at), Act::RightClick]
++    }
++
++    /// The device cancelled every touch. Returns what to let go of.
++    pub fn cancel(&mut self) -> Vec<Act> {
++        let acts = match self.state {
++            State::Dragging => vec![Act::LeftUp],
++            State::Scrolling { .. } => vec![Act::ScrollStop],
++            _ => Vec::new(),
++        };
++        let press = self.press + 1;
++        *self = Self::default();
++        self.press = press;
++        acts
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const SIZE: Pos = (1000.0, 600.0);
++
++    struct Pad {
++        t: Tracker<u32>,
++        window: bool,
++        options: Options,
++        time: u32,
++    }
++
++    impl Pad {
++        fn new(window: bool) -> Self {
++            Self {
++                t: Tracker::default(),
++                window,
++                options: Options {
++                    long_press_right_click: true,
++                    two_finger_scroll: true,
++                    tap_drag: true,
++                },
++                time: 1000,
++            }
++        }
++
++        fn down(&mut self, slot: u32, x: f64, y: f64) -> Reply {
++            self.t.down(
++                slot,
++                Down {
++                    pos: (x, y),
++                    local: (x, y),
++                    size: SIZE,
++                    time: self.time,
++                    window: self.window,
++                    options: self.options,
++                    edge_bound: &|e| e != ScreenEdge::Left,
++                    swipe_bound: &|fingers| fingers == 3 || fingers == 4,
++                },
++            )
++        }
++
++        fn motion(&mut self, slot: u32, x: f64, y: f64) -> Reply {
++            self.t.motion(slot, (x, y))
++        }
++
++        fn up(&mut self, slot: u32) -> Reply {
++            self.t.up(slot, self.time)
++        }
++
++        fn tap(&mut self, x: f64, y: f64) {
++            self.down(0, x, y);
++            self.up(0);
++            self.time += 100;
++        }
++    }
++
++    fn pass() -> Reply {
++        Reply {
++            forward: true,
++            acts: Vec::new(),
++        }
++    }
++
++    fn keep(acts: Vec<Act>) -> Reply {
++        Reply {
++            forward: false,
++            acts,
++        }
++    }
++
++    #[test]
++    fn a_tap_and_a_drag_are_the_apps() {
++        let mut p = Pad::new(true);
++        assert!(p.down(0, 500.0, 300.0).forward);
++        assert_eq!(p.motion(0, 500.0, 450.0), pass());
++        assert_eq!(p.up(0), pass());
++    }
++
++    #[test]
++    fn tap_then_drag_drags_the_mouse_from_where_it_started() {
++        let mut p = Pad::new(true);
++        p.tap(500.0, 300.0);
++        assert_eq!(p.down(0, 505.0, 300.0), keep(vec![]));
++        assert_eq!(p.motion(0, 508.0, 300.0), keep(vec![]));
++        assert_eq!(
++            p.motion(0, 600.0, 300.0),
++            keep(vec![
++                Act::MoveTo((505.0, 300.0)),
++                Act::LeftDown,
++                Act::MoveTo((600.0, 300.0))
++            ])
++        );
++        assert_eq!(
++            p.motion(0, 700.0, 300.0),
++            keep(vec![Act::MoveTo((700.0, 300.0))])
++        );
++        assert_eq!(p.up(0), keep(vec![Act::LeftUp]));
++        assert!(
++            p.down(0, 100.0, 300.0).forward,
++            "the next touch is ordinary"
++        );
++    }
++
++    #[test]
++    fn a_double_tap_clicks_once_more() {
++        let mut p = Pad::new(true);
++        p.tap(500.0, 300.0);
++        p.down(0, 500.0, 300.0);
++        assert_eq!(
++            p.up(0),
++            keep(vec![
++                Act::MoveTo((500.0, 300.0)),
++                Act::LeftDown,
++                Act::LeftUp
++            ])
++        );
++    }
++
++    #[test]
++    fn a_late_or_distant_second_tap_is_just_a_tap() {
++        let mut p = Pad::new(true);
++        p.tap(500.0, 300.0);
++        p.time += 400;
++        assert!(p.down(0, 500.0, 300.0).forward);
++        p.up(0);
++        p.time += 50;
++        assert!(p.down(0, 700.0, 300.0).forward);
++    }
++
++    #[test]
++    fn long_press_right_clicks_only_a_finger_that_stayed() {
++        let mut p = Pad::new(true);
++        let Act::ArmLongPress(press) = p.down(0, 500.0, 300.0).acts[0] else {
++            panic!("no timer");
++        };
++        assert_eq!(
++            p.t.long_press(press),
++            vec![Act::Cancel, Act::MoveTo((500.0, 300.0)), Act::RightClick]
++        );
++        assert_eq!(p.up(0), keep(vec![]));
++
++        let Act::ArmLongPress(press) = p.down(0, 500.0, 300.0).acts[0] else {
++            panic!("no timer");
++        };
++        p.motion(0, 500.0, 340.0);
++        assert!(p.t.long_press(press).is_empty());
++        p.up(0);
++        assert!(p.t.long_press(press).is_empty());
++    }
++
++    #[test]
++    fn the_shells_own_surfaces_keep_their_touches() {
++        let mut p = Pad::new(false);
++        assert_eq!(p.down(0, 500.0, 300.0), pass());
++        p.up(0);
++        assert_eq!(p.down(0, 500.0, 300.0), pass(), "no tap-then-drag");
++        assert_eq!(p.down(1, 600.0, 300.0), pass());
++        assert_eq!(p.motion(0, 500.0, 400.0), pass());
++        assert_eq!(p.motion(1, 600.0, 400.0), pass(), "no two-finger scroll");
++    }
++
++    #[test]
++    fn two_fingers_moving_together_scroll() {
++        let mut p = Pad::new(true);
++        p.down(0, 400.0, 300.0);
++        assert!(p.down(1, 500.0, 300.0).forward);
++        assert_eq!(p.motion(0, 400.0, 320.0), pass());
++        assert_eq!(
++            p.motion(1, 500.0, 320.0),
++            keep(vec![Act::Cancel, Act::MoveTo((450.0, 320.0))])
++        );
++        assert_eq!(
++            p.motion(0, 400.0, 340.0),
++            keep(vec![Act::Scroll((0.0, 10.0))])
++        );
++        assert_eq!(p.up(0), keep(vec![Act::ScrollStop]));
++        assert_eq!(p.motion(1, 500.0, 400.0), keep(vec![]));
++        assert_eq!(p.up(1), keep(vec![]));
++    }
++
++    #[test]
++    fn a_pinch_stays_the_apps() {
++        let mut p = Pad::new(true);
++        p.down(0, 400.0, 300.0);
++        p.down(1, 500.0, 300.0);
++        assert_eq!(p.motion(0, 370.0, 300.0), pass());
++        assert_eq!(p.motion(1, 530.0, 300.0), pass());
++        assert_eq!(p.motion(1, 600.0, 300.0), pass());
++    }
++
++    #[test]
++    fn three_fingers_swipe_once() {
++        for window in [true, false] {
++            let mut p = Pad::new(window);
++            p.down(0, 400.0, 300.0);
++            p.down(1, 500.0, 300.0);
++            p.down(2, 600.0, 300.0);
++            p.motion(0, 400.0, 220.0);
++            p.motion(1, 500.0, 220.0);
++            assert_eq!(
++                p.motion(2, 600.0, 220.0),
++                keep(vec![Act::Cancel, Act::Swipe(3, Direction::Up)])
++            );
++            assert_eq!(p.motion(0, 400.0, 100.0), keep(vec![]));
++            for slot in 0..3 {
++                assert_eq!(p.up(slot), keep(vec![]));
++            }
++            assert!(p.down(0, 100.0, 300.0).forward);
++        }
++    }
++
++    #[test]
++    fn a_fourth_finger_makes_it_a_four_finger_swipe() {
++        let mut p = Pad::new(true);
++        for slot in 0..4 {
++            p.down(slot, 400.0 + 50.0 * f64::from(slot), 300.0);
++        }
++        let mut acts = Vec::new();
++        for slot in 0..4 {
++            acts.extend(p.motion(slot, 400.0 + 50.0 * f64::from(slot), 200.0).acts);
++        }
++        assert_eq!(acts, vec![Act::Cancel, Act::Swipe(4, Direction::Up)]);
++    }
++
++    #[test]
++    fn app_gestures_are_off_unless_asked_for() {
++        let mut p = Pad::new(true);
++        p.options = Options::default();
++        assert_eq!(p.down(0, 500.0, 300.0), pass(), "no long press");
++        p.up(0);
++        p.time += 100;
++        assert_eq!(p.down(0, 500.0, 300.0), pass(), "no tap-then-drag");
++        p.down(1, 600.0, 300.0);
++        assert_eq!(p.motion(0, 500.0, 400.0), pass());
++        assert_eq!(p.motion(1, 600.0, 400.0), pass(), "no two-finger scroll");
++    }
++
++    #[test]
++    fn inward_travel_from_a_bound_edge_swipes() {
++        for (start, end, want) in [
++            ((500.0, 5.0), (500.0, 90.0), ScreenEdge::Top),
++            ((500.0, 595.0), (500.0, 500.0), ScreenEdge::Bottom),
++            ((995.0, 300.0), (900.0, 300.0), ScreenEdge::Right),
++            ((995.0, 5.0), (990.0, 100.0), ScreenEdge::Top),
++        ] {
++            let mut p = Pad::new(false);
++            assert!(p.down(0, start.0, start.1).forward);
++            assert_eq!(
++                p.motion(0, end.0, end.1),
++                keep(vec![Act::Cancel, Act::EdgeSwipe(want)])
++            );
++            assert_eq!(p.up(0), keep(vec![]));
++        }
++    }
++
++    #[test]
++    fn unbound_edges_and_scrolls_along_an_edge_do_not_swipe() {
++        let mut p = Pad::new(false);
++        p.down(0, 5.0, 300.0);
++        assert_eq!(p.motion(0, 200.0, 300.0), pass());
++        p.up(0);
++        p.down(0, 995.0, 300.0);
++        assert_eq!(p.motion(0, 992.0, 400.0), pass());
++        assert_eq!(p.motion(0, 700.0, 400.0), pass());
++    }
++
++    #[test]
++    fn a_device_cancel_releases_the_button() {
++        let mut p = Pad::new(true);
++        p.tap(500.0, 300.0);
++        p.down(0, 500.0, 300.0);
++        p.motion(0, 600.0, 300.0);
++        assert_eq!(p.t.cancel(), vec![Act::LeftUp]);
++        assert_eq!(p.motion(0, 700.0, 300.0), pass());
++    }
++}
+diff --git a/src/input/swipe.rs b/src/input/swipe.rs
+new file mode 100644
+index 00000000..f9036d52
+--- /dev/null
++++ b/src/input/swipe.rs
+@@ -0,0 +1,251 @@
++//! Touchpad swipe, pinch and hold recognition. Std-only so it tests with a bare `rustc --test`.
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Direction {
++    Left,
++    Right,
++    Up,
++    Down,
++}
++
++impl Direction {
++    /// The way a travel of `(dx, dy)` mostly points.
++    pub fn of((dx, dy): (f64, f64)) -> Self {
++        if dx.abs() >= dy.abs() {
++            if dx < 0.0 { Self::Left } else { Self::Right }
++        } else if dy < 0.0 {
++            Self::Up
++        } else {
++            Self::Down
++        }
++    }
++}
++
++#[derive(Debug, PartialEq, Eq)]
++pub enum Update {
++    Pass,
++    Withheld,
++    Trigger(u32, Direction),
++}
++
++const THRESHOLD: f64 = 50.0;
++
++#[derive(Debug)]
++struct Swipe {
++    fingers: u32,
++    dx: f64,
++    dy: f64,
++    fired: bool,
++}
++
++#[derive(Debug, Default)]
++pub struct Tracker {
++    current: Option<Swipe>,
++}
++
++impl Tracker {
++    pub fn begin(&mut self, fingers: u32, claimed: bool) -> bool {
++        self.current = claimed.then_some(Swipe {
++            fingers,
++            dx: 0.0,
++            dy: 0.0,
++            fired: false,
++        });
++        claimed
++    }
++
++    pub fn update(&mut self, dx: f64, dy: f64) -> Update {
++        let Some(s) = &mut self.current else {
++            return Update::Pass;
++        };
++        s.dx += dx;
++        s.dy += dy;
++        if s.fired || s.dx.hypot(s.dy) < THRESHOLD {
++            return Update::Withheld;
++        }
++        s.fired = true;
++        Update::Trigger(s.fingers, Direction::of((s.dx, s.dy)))
++    }
++
++    pub fn end(&mut self) -> bool {
++        self.current.take().is_some()
++    }
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum PinchDirection {
++    In,
++    Out,
++}
++
++#[derive(Debug, PartialEq, Eq)]
++pub enum PinchUpdate {
++    Pass,
++    Withheld,
++    Trigger(u32, PinchDirection),
++}
++
++/// Scale at which a pinch counts as spreading or closing.
++const PINCH_OUT: f64 = 1.3;
++const PINCH_IN: f64 = 0.75;
++
++#[derive(Debug, Default)]
++pub struct PinchTracker {
++    /// Finger count, and whether the bind already fired.
++    current: Option<(u32, bool)>,
++}
++
++impl PinchTracker {
++    pub fn begin(&mut self, fingers: u32, claimed: bool) -> bool {
++        self.current = claimed.then_some((fingers, false));
++        claimed
++    }
++
++    pub fn update(&mut self, scale: f64) -> PinchUpdate {
++        let Some((fingers, fired)) = &mut self.current else {
++            return PinchUpdate::Pass;
++        };
++        if *fired {
++            return PinchUpdate::Withheld;
++        }
++        let direction = if scale >= PINCH_OUT {
++            PinchDirection::Out
++        } else if scale <= PINCH_IN {
++            PinchDirection::In
++        } else {
++            return PinchUpdate::Withheld;
++        };
++        *fired = true;
++        PinchUpdate::Trigger(*fingers, direction)
++    }
++
++    pub fn end(&mut self) -> bool {
++        self.current.take().is_some()
++    }
++}
++
++#[derive(Debug, PartialEq, Eq)]
++pub enum HoldEnd {
++    Pass,
++    Swallowed,
++    Trigger(u32),
++}
++
++/// How long the fingers have to rest. A shorter one is a tap, which libinput
++/// also reports as a hold.
++const HOLD_MS: u32 = 500;
++
++#[derive(Debug, Default)]
++pub struct HoldTracker {
++    /// Finger count and the time it began.
++    current: Option<(u32, u32)>,
++}
++
++impl HoldTracker {
++    pub fn begin(&mut self, fingers: u32, claimed: bool, time_ms: u32) -> bool {
++        self.current = claimed.then_some((fingers, time_ms));
++        claimed
++    }
++
++    /// A hold that turns into a swipe or pinch ends cancelled.
++    pub fn end(&mut self, time_ms: u32, cancelled: bool) -> HoldEnd {
++        match self.current.take() {
++            None => HoldEnd::Pass,
++            Some((fingers, start)) if !cancelled && time_ms.wrapping_sub(start) >= HOLD_MS => {
++                HoldEnd::Trigger(fingers)
++            }
++            Some(_) => HoldEnd::Swallowed,
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn claimed() -> Tracker {
++        let mut t = Tracker::default();
++        assert!(t.begin(3, true));
++        t
++    }
++
++    #[test]
++    fn unclaimed_swipes_pass_through() {
++        let mut t = Tracker::default();
++        assert!(!t.begin(4, false));
++        assert_eq!(t.update(500.0, 0.0), Update::Pass);
++        assert!(!t.end());
++    }
++
++    #[test]
++    fn short_travel_does_not_trigger() {
++        let mut t = claimed();
++        assert_eq!(t.update(20.0, 0.0), Update::Withheld);
++        assert!(t.end());
++    }
++
++    #[test]
++    fn travel_accumulates_and_fires_once() {
++        let mut t = claimed();
++        assert_eq!(t.update(30.0, 0.0), Update::Withheld);
++        assert_eq!(t.update(30.0, 0.0), Update::Trigger(3, Direction::Right));
++        assert_eq!(t.update(300.0, 0.0), Update::Withheld);
++        assert!(t.end());
++    }
++
++    #[test]
++    fn dominant_axis_wins() {
++        for (dx, dy, want) in [
++            (-80.0, 30.0, Direction::Left),
++            (80.0, -30.0, Direction::Right),
++            (30.0, -80.0, Direction::Up),
++            (-30.0, 80.0, Direction::Down),
++        ] {
++            assert_eq!(claimed().update(dx, dy), Update::Trigger(3, want));
++        }
++    }
++
++    #[test]
++    fn a_finished_swipe_leaves_nothing_behind() {
++        let mut t = claimed();
++        t.end();
++        assert_eq!(t.update(500.0, 0.0), Update::Pass);
++        assert!(!t.end());
++    }
++    #[test]
++    fn pinch_fires_once_past_either_threshold() {
++        let mut t = PinchTracker::default();
++        assert!(t.begin(3, true));
++        assert_eq!(t.update(1.1), PinchUpdate::Withheld);
++        assert_eq!(t.update(1.4), PinchUpdate::Trigger(3, PinchDirection::Out));
++        assert_eq!(t.update(2.0), PinchUpdate::Withheld);
++        assert!(t.end());
++
++        assert!(t.begin(4, true));
++        assert_eq!(t.update(0.7), PinchUpdate::Trigger(4, PinchDirection::In));
++    }
++
++    #[test]
++    fn unclaimed_pinch_passes_through() {
++        let mut t = PinchTracker::default();
++        assert!(!t.begin(2, false));
++        assert_eq!(t.update(3.0), PinchUpdate::Pass);
++        assert!(!t.end());
++    }
++
++    #[test]
++    fn hold_needs_time_and_no_cancel() {
++        let mut t = HoldTracker::default();
++        assert!(t.begin(3, true, 1000));
++        assert_eq!(t.end(1600, false), HoldEnd::Trigger(3));
++
++        assert!(t.begin(3, true, 1000));
++        assert_eq!(t.end(1200, false), HoldEnd::Swallowed);
++
++        assert!(t.begin(3, true, 1000));
++        assert_eq!(t.end(2000, true), HoldEnd::Swallowed);
++
++        assert!(!t.begin(3, false, 1000));
++        assert_eq!(t.end(2000, false), HoldEnd::Pass);
++    }
++}

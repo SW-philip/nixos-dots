@@ -39,10 +39,10 @@ let
         case "$action" in
           add)
             notify-send -a usb -u normal "USB" "$label connected" 2>/dev/null || true
-            pw-play ${../assets/sounds/connect.wav} >/dev/null 2>&1 || true ;;
+            [ -e "''${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] || pw-play ${../assets/sounds/connect.wav} >/dev/null 2>&1 || true ;;
           remove)
             notify-send -a usb -u low "USB" "$label disconnected" 2>/dev/null || true
-            pw-play ${../assets/sounds/disconnect.wav} >/dev/null 2>&1 || true ;;
+            [ -e "''${XDG_STATE_HOME:-$HOME/.local/state}/notify-quiet" ] || pw-play ${../assets/sounds/disconnect.wav} >/dev/null 2>&1 || true ;;
         esac
       done
     '';
@@ -50,7 +50,7 @@ let
 in
 {
   systemd.user.services.usb-notify = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Notify on USB device plug/unplug";
     };
     Service = {

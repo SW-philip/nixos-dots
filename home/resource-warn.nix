@@ -8,7 +8,7 @@ let
 in
 {
   systemd.user.services.resource-warn = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
       Description = "Toast and chime when temperature, memory or disk I/O is under strain";
     };
     Service = {

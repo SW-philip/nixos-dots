@@ -10,7 +10,9 @@ let
     tailscale-serve-https = 443; # jellyfin, tailnet interface only
     adguard-ui = 3080;
     go-librespot = 3678;
+    go-librespot-kid = 3679; # their own device, home/kid/music.nix
     qbittorrent-webui = 8080; # web UI + API, 127.0.0.1 only
+    nfs = 2049; # desktop exports, tailnet only
     jackett = 9117;
     flaresolverr = 8191; # Jackett's Cloudflare helper, desktop only
     jellyfin = 8096;
@@ -21,6 +23,14 @@ let
     myln-embedding = 8768;
     myln-inference-backend = 8769; # llama-server behind the socket
     ersatztv-logos = 8770;
+    sonarr = 8989; # modules/usenet.nix; only seerr is open on the tailnet
+    radarr = 7878;
+    prowlarr = 9696;
+    sabnzbd = 8085; # upstream default 8080 is qbittorrent's
+    seerr = 5055;
+    maintainerr = 6246;
+    immich = 2283; # modules/immich.nix; tailnet only
+    immich-ml = 3003; # machine-learning backend, localhost
     syncthing-sync = 22000;
     sunshine = 47989; # base port; the derived ones are below
     kid-dashboard = 47823;

@@ -12,7 +12,6 @@ home/zsh/default.nix  # zsh-highlight fallback when no palette var is exported
 home/zed/theme.nix  # fully transparent #00000000 is "no color", not a palette entry
 home/openrgb/rgb-reactive.nix  # black = LED off, hardware meaning
 home/nix-mark/mark.nix  # sed targets: the upstream Nix logo's own fill values
-home/fastfetch/logo.nix  # Nix logo brand fills and the sed targets that recolor them
 hosts/retro/kiosk.nix  # --replace-fail strings must match Moonlight's source verbatim
 pkgs/greeter/greeter/fallback-palette.sh  # greeter's palette when no theme file loads
 pkgs/greeter/greeter/palette.py  # greeter's palette when no theme file loads, plus brand constants
@@ -22,3 +21,5 @@ modules/ersatztv-logos/src/gen.py  # brand art: fixed TV channel logo colours, n
 modules/ersatztv-logos/src/gen-concerts.py  # brand art: fixed TV channel logo colours, not UI
 home/startpage/index.html  # fallbacks for a missing palette.css
 home/pegasus/colorful-metadata.js  # COLORFUL per-platform brand colours, matching upstream's own table
+assets/hrzn/hrzn-mark-light.svg  # brand art: the hrzn mark's fixed sky/grass colours
+assets/hrzn/hrzn-mark-dark.svg  # brand art: the hrzn mark's fixed sky/grass colours

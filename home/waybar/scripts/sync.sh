@@ -45,4 +45,5 @@ tip=$(jq -r '
 since=$(jq -r '.unsynced_since // empty' "$SNAP")
 if [[ -n $since ]]; then tip+=$'\n'"unsynced for $(age $((NOW - since)))"; fi
 
+if [[ -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/demo-mode" ]]; then tip="hidden in demo mode"; fi
 emit "$text" "$level" "$tip"

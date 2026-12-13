@@ -35,7 +35,7 @@ in
     # driven by a periodic timer, keeping the actual BLE connect off waybar's
     # own poll path entirely.
     systemd.user.services.ember-mug-poll = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
         Description = "Poll Ember mug status into cache";
         After = [ "bluetooth.service" ];
       };

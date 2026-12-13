@@ -2,25 +2,34 @@
 """make-splotch-bg.py — generate a per-theme organic blurred-blob
 wallpaper: writes wallpaper-background.svg and rasterises it to
 wallpaper-<slug>.png (via resvg), plus wallpaper-<slug>-pos1..4.png
-(same blobs re-seeded, one layout per workspace slot) and wallpaper-pit.png.
+(same blobs re-seeded, one layout per workspace slot), the sun series
+wallpaper-<slug>-sun01..12.png and wallpaper-pit.png.
 
 Two blobs sit over a flat, hue-free dark gray field (FLAT_BG — the same
 fixed color on every theme, not derived from the theme's own palette) so
-the blobs' own hue never has to compete with a tinted background. Blob
-colors are guaranteed hued and visible against FLAT_BG (never white/
-black/grey, and never so close in luminance to FLAT_BG that they vanish
-into it): one drawn from the theme's own logo ink (LOGO_VARS), one from
-the rest of the palette (BLOB_CANDIDATE_VARS), each required to be a
-real color and perceptually distinct from the other — with hue/
-lightness synthesis as fallback when a theme has no such candidate on
-its own. The two blobs sit on a seeded random axis through the canvas
-centre, one on each side, at independently-drawn distances; seeded from
-the theme's slug so re-running reproduces the same layout. A fine-linen
-weave is baked in over the blobs as the wallpaper texture.
+the blobs' own hue never has to compete with a tinted background. The
+pair is the theme's own colour combination, pinned in its tracked
+wallpaper-blobs file ("#rrggbb #rrggbb"): the palettes share their
+accents, so colours picked from them make every theme's wallpaper look
+alike. A theme with no pin falls back to picking from its palette: hued,
+visible against FLAT_BG and perceptually distinct from each other (the
+accents first, ACCENT_VARS, then BLOB_CANDIDATE_VARS, then synthesis).
+The two blobs sit on a seeded random axis through the canvas centre, one
+on each side, at independently-drawn distances; seeded from the theme's
+slug so re-running reproduces the same layout. A fine-linen weave is
+baked in over the blobs as the wallpaper texture.
+
+The sun series is one layout in SUN_STEPS steps from night to noon: each
+step a little brighter (field and blob opacity) and the blobs turned a
+little further, so Pinnacle's sun-driven wallpaper changes slightly at
+each step (home/pinnacle/config/wallpaper.lua; drmis caches the series).
 
 Usage:
-  make-splotch-bg.py <theme-dir>
-  make-splotch-bg.py --all [themes-root]
+  make-splotch-bg.py [--sun] <theme-dir>
+  make-splotch-bg.py [--sun] --all [themes-root]
+
+--sun renders only the sun series, leaving the plain picture, the posN
+layouts and the pit as they are.
 """
 import colorsys
 import math
@@ -38,6 +47,8 @@ import pit_bg  # noqa: E402  (sibling module; script dir is on sys.path)
 
 W, H = 1920, 1080
 VARIANTS = 5
+SUN_STEPS = 12      # ~30 min apart at the equinox (see the spec's Phase 1)
+BLOBS = 2
 DIFFUSE_STDDEV = 90
 
 # Fixed, hue-free dark slate gray — identical across every theme so the
@@ -55,26 +66,33 @@ CENTER = (W / 2, H / 2)
 D_MIN = 0.0
 D_MAX = 0.32 * W   # max blob-centre distance from canvas centre
 
+# Sun series, night → noon: field and blob opacity ramp up, the layout
+# turns SUN_TURN in all.
+SUN_FIELD_DARK = ("#141414", FLAT_BG)
+SUN_FIELD_LIGHT = ("#a6a6a6", FLAT_BG_LIGHT)
+SUN_OPACITY = (0.45, 1.0)
+SUN_OPACITY_LIGHT = (0.85, 0.85)  # stronger blobs darken a light field
+SUN_TURN = math.radians(24)
 
-# Palette vars that historically carried a theme's logo/mark ink — used
-# as the primary source for one of the two blob fill colors so the
-# wallpaper's blurred accent still echoes the theme's identity colour.
-LOGO_VARS = ("HALL", "ROOT", "FIFTH", "SEVENTH", "SOTTO", "FORTE", "PIANO")
+
+# The theme's accents, in the order blob colors are taken from them.
+ACCENT_VARS = ("SUN", "MOON", "STAR", "METEOR", "FLARE", "SPOT", "AURORA", "ECLIPSE", "CORONA")
 
 # Non-logo palette vars, in priority order, considered as blob fill
-# candidates — LEDGER/REST first since they're the most vivid non-logo
+# candidates — CORONA/HAZE first since they're the most vivid non-logo
 # accents (for chromatic themes) or read as plain neutral gray (for
-# monochrome ones); LYRIC/SCORE last since they're near-white by
+# monochrome ones); DAWN/LIGHT last since they're near-white by
 # construction and always fail is_hued()'s saturation floor — they're
 # never picked directly here, only ever used as synthesis donors.
-BLOB_CANDIDATE_VARS = ("LEDGER", "REST", "BAR", "WING", "STAGE", "MUTE", "DIM", "LYRIC", "SCORE")
+BLOB_CANDIDATE_VARS = ("CORONA", "HAZE", "HORIZON", "FADE", "DUSK", "GLOAM", "MURK", "DAWN", "LIGHT")
 
 DEFAULT_COLORS = {
-    "HALL": "#000000", "ROOT": "#8a7070", "FIFTH": "#978d8b",
-    "SEVENTH": "#dbd8d7", "SOTTO": "#a8a8a8", "FORTE": "#8a7070", "PIANO": "#978d8b",
-    "SCORE": "#e6e6e6", "LYRIC": "#bfbfbf", "REST": "#8c8c8c",
-    "LEDGER": "#7c6565", "BAR": "#595959", "STAGE": "#181616", "WING": "#2e292a",
-    "MUTE": "#1f1f1f", "DIM": "#0d0c0c",
+    "NIGHT": "#000000", "SUN": "#8a7070", "MOON": "#978d8b",
+    "STAR": "#dbd8d7", "METEOR": "#a8a8a8", "FLARE": "#8a7070", "SPOT": "#978d8b",
+    "AURORA": "#8a7070", "ECLIPSE": "#978d8b",
+    "LIGHT": "#e6e6e6", "DAWN": "#bfbfbf", "HAZE": "#8c8c8c",
+    "CORONA": "#7c6565", "HORIZON": "#595959", "DUSK": "#181616", "FADE": "#2e292a",
+    "GLOAM": "#1f1f1f", "MURK": "#0d0c0c",
 }
 
 
@@ -162,7 +180,7 @@ def _xyz_to_lab(xyz):
 
 def _delta_e(hex1, hex2):
     """CIE76 perceptual color distance. Two colors can be hex-inequal yet
-    look identical once blurred (e.g. a theme's ROOT and its LEDGER
+    look identical once blurred (e.g. a theme's SUN and its CORONA
     accent are often near-twin shades) — exact-hex exclusion doesn't
     catch that; ΔE does."""
     lab1, lab2 = _xyz_to_lab(_rgb_to_xyz(hex1)), _xyz_to_lab(_rgb_to_xyz(hex2))
@@ -172,7 +190,7 @@ def _delta_e(hex1, hex2):
 def is_hued(hexcolor, bg=FLAT_BG):
     """True for anything that reads as an actual color, visible against
     FLAT_BG — false for black, white, the low-saturation structural
-    grays used for UI chrome (REST/BAR/MUTE/DIM/...), and anything too
+    grays used for UI chrome (HAZE/HORIZON/GLOAM/MURK/...), and anything too
     close in luminance to FLAT_BG itself to register as a distinct blob."""
     _h, l, s = _hls(hexcolor)
     if s < HUED_MIN_SAT or l > HUED_LIGHT_HI:
@@ -224,16 +242,36 @@ def synthesize_hued(colors, var_list, distinct_from=frozenset(), bg=FLAT_BG):
     return candidate
 
 
-def pick_blob_colors(colors, bg=FLAT_BG):
-    """Two blob fill colors: one drawn from the theme's own logo ink
-    (LOGO_VARS), one from the rest of the palette (BLOB_CANDIDATE_VARS).
-    Both are guaranteed hued and visible against bg, and guaranteed
-    perceptually distinct from each other — via synthesis when the theme
-    has no naturally-hued-and-distinct candidate in the relevant list."""
-    logo = pick_hued(colors, LOGO_VARS, bg=bg) or synthesize_hued(colors, LOGO_VARS, bg=bg)
-    palette = pick_hued(colors, BLOB_CANDIDATE_VARS, distinct_from={logo}, bg=bg) or \
-        synthesize_hued(colors, BLOB_CANDIDATE_VARS, distinct_from={logo}, bg=bg)
-    return [logo, palette]
+def pick_blob_colors(colors, bg=FLAT_BG, n=BLOBS):
+    """n blob fill colors, each hued, visible against bg and perceptually
+    distinct from the others: the theme's accents first (ACCENT_VARS), then
+    the rest of the palette, then synthesis for a theme that runs out. After
+    the first, each is the candidate furthest from those already picked, so
+    a theme's pink beats a second shade of its blue."""
+    order = ACCENT_VARS + BLOB_CANDIDATE_VARS
+    picked = []
+    while len(picked) < n:
+        pool = []
+        for tier in (ACCENT_VARS, BLOB_CANDIDATE_VARS):  # ground/edge tones only once accents run out
+            pool = [colors[v] for v in tier
+                    if colors.get(v) and is_hued(colors[v], bg) and is_distinct(colors[v], picked)]
+            if pool:
+                break
+        if pool:
+            # max() keeps the first of equals, so ties go to palette order
+            c = max(pool, key=lambda x: min((_delta_e(x, p) for p in picked), default=0))
+        else:
+            c = synthesize_hued(colors, order, distinct_from=set(picked), bg=bg)
+        picked.append(c)
+    return picked
+
+
+def pinned_colors(theme_dir):
+    f = Path(theme_dir) / "wallpaper-blobs"
+    if not f.is_file():
+        return None
+    pair = re.findall(r"#[0-9a-fA-F]{6}", f.read_text())
+    return pair if len(pair) == BLOBS else None
 
 
 def seed_for(slug):
@@ -285,16 +323,37 @@ def field_for(theme_dir):
     return FLAT_BG
 
 
-def plan_blobs(theme_dir, variant=0):
+def _mix(hex1, hex2, t):
+    a = [int(hex1.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    b = [int(hex2.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
+def sun_look(theme_dir, step):
+    """(field, blob opacity, turn) for sun step 1..SUN_STEPS, night → noon."""
+    t = (step - 1) / (SUN_STEPS - 1)
+    light = field_for(theme_dir) == FLAT_BG_LIGHT
+    (lo, hi), (o0, o1) = (SUN_FIELD_LIGHT, SUN_OPACITY_LIGHT) if light else (SUN_FIELD_DARK, SUN_OPACITY)
+    return _mix(lo, hi, t), o0 + (o1 - o0) * t, SUN_TURN * t
+
+
+def plan_blobs(theme_dir, variant=0, turn=0.0):
+    """variant: 0 the plain picture, 1.. the posN layouts, "sun" the sun
+    series' layout; turn rotates the layout about the centre."""
     theme_dir = Path(theme_dir)
-    # variant 0 keeps the original seed so existing wallpapers don't move
+    # variant 0 keeps the original seed
     rng = random.Random(seed_for(theme_dir.name if not variant else f"{theme_dir.name}#{variant}"))
     colors = load_colors(theme_dir)
 
+    pinned = pinned_colors(theme_dir)
     blob_colors = pick_blob_colors(colors, field_for(theme_dir))
+    # shuffled even when pinned, so the seeded stream (and the layout) matches
+    # the pictures the pins were read back from
     rng.shuffle(blob_colors)
+    if pinned:
+        blob_colors = pinned
 
-    theta = rng.uniform(0, 2 * math.pi)
+    theta = rng.uniform(0, 2 * math.pi) + turn
     ux, uy = math.cos(theta), math.sin(theta)
     cx0, cy0 = CENTER
 
@@ -302,17 +361,19 @@ def plan_blobs(theme_dir, variant=0):
     blobs = []
     for sign, color in ((+1, blob_colors[0]), (-1, blob_colors[1])):
         d = rng.uniform(D_MIN, D_MAX)
-        cx = cx0 + sign * d * ux
-        cy = cy0 + sign * d * uy
         r = third_r * rng.uniform(0.85, 1.15)
-        blobs.append((color, cx, cy, r, make_wobbles(rng, r)))
+        blobs.append((color, cx0 + sign * d * ux, cy0 + sign * d * uy, r, make_wobbles(rng, r)))
     return colors, blobs
 
 
-def build(theme_dir, variant=0):
-    _, blobs = plan_blobs(theme_dir, variant)
+def build(theme_dir, variant=0, sun_step=None):
+    field, opacity, turn = field_for(theme_dir), 1.0, 0.0
+    if sun_step is not None:
+        variant = "sun"
+        field, opacity, turn = sun_look(theme_dir, sun_step)
+    _, blobs = plan_blobs(theme_dir, variant, turn)
     body = "".join(
-        f'<path d="{blob_path(cx, cy, r, wobbles)}" fill="{color}" filter="url(#sp-diffuse)"/>'
+        f'<path d="{blob_path(cx, cy, r, wobbles)}" fill="{color}" fill-opacity="{opacity:.3f}" filter="url(#sp-diffuse)"/>'
         for color, cx, cy, r, wobbles in blobs
     )
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">
@@ -327,7 +388,7 @@ def build(theme_dir, variant=0):
 <rect width="8" height="1.5" fill="#000" opacity="0.06"/>
 </pattern>
 </defs>
-<rect width="{W}" height="{H}" fill="{field_for(theme_dir)}"/>
+<rect width="{W}" height="{H}" fill="{field}"/>
 {body}
 <rect width="{W}" height="{H}" fill="url(#lin-h)"/>
 <rect width="{W}" height="{H}" fill="url(#lin-d)"/>
@@ -354,13 +415,22 @@ def _require_resvg():
         sys.exit("make-splotch-bg: 'resvg' not found on PATH — cannot rasterise wallpapers")
 
 
-def render(theme_dir):
+def render(theme_dir, sun_only=False):
     """Write wallpaper-background.svg + wallpaper-<slug>.png into theme_dir.
     Returns the PNG path."""
     theme_dir = Path(theme_dir)
     slug = theme_dir.name
     svg_path = theme_dir / "wallpaper-background.svg"
     png_path = theme_dir / f"wallpaper-{slug}.png"
+    if slug.startswith("ghost-"):
+        # the ghost themes draw their own room, with no splotches, pit or sun series
+        if not sun_only:
+            subprocess.run([sys.executable, str(Path(__file__).with_name("ghost-wallpaper.py")), str(theme_dir)],
+                           check=True)
+        return png_path
+    if sun_only:
+        render_sun(theme_dir)
+        return png_path
     svg_path.write_text(build(theme_dir))
     subprocess.run(
         ["resvg", "--width", str(W), "--height", str(H), str(svg_path), str(png_path)],
@@ -375,17 +445,31 @@ def render(theme_dir):
             check=True,
         )
         alt_svg.unlink()
+    render_sun(theme_dir)
     pit_bg.render(theme_dir)
     return png_path
 
 
-def generate_all(themes_root):
+def render_sun(theme_dir):
+    slug = theme_dir.name
+    for step in range(1, SUN_STEPS + 1):
+        sun_svg = theme_dir / f"wallpaper-background-sun{step:02d}.svg"
+        sun_svg.write_text(build(theme_dir, sun_step=step))
+        subprocess.run(
+            ["resvg", "--width", str(W), "--height", str(H), str(sun_svg),
+             str(theme_dir / f"wallpaper-{slug}-sun{step:02d}.png")],
+            check=True,
+        )
+        sun_svg.unlink()
+
+
+def generate_all(themes_root, sun_only=False):
     """Render every theme in parallel (the blur is single-threaded in resvg),
     printing each as it lands so a long run doesn't look hung."""
     _require_resvg()
     written = []
     with ProcessPoolExecutor() as pool:
-        futures = [pool.submit(render, d) for d in iter_theme_dirs(themes_root)]
+        futures = [pool.submit(render, d, sun_only) for d in iter_theme_dirs(themes_root)]
         for fut in as_completed(futures):
             out = fut.result()
             print(f"🎨 wrote {out}", flush=True)
@@ -394,17 +478,19 @@ def generate_all(themes_root):
 
 
 def main():
-    if "--all" in sys.argv:
-        rest = [a for a in sys.argv[1:] if a != "--all"]
+    sun_only = "--sun" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--sun"]
+    if "--all" in args:
+        rest = [a for a in args if a != "--all"]
         themes_root = rest[0] if rest else DEFAULT_THEMES_ROOT
-        generate_all(themes_root)
+        generate_all(themes_root, sun_only)
         return
 
-    if len(sys.argv) < 2:
+    if not args:
         print(__doc__)
         sys.exit(1)
     _require_resvg()
-    out = render(sys.argv[1])
+    out = render(args[0], sun_only)
     print(f"🎨 wrote {out}")
 
 

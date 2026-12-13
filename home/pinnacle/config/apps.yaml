@@ -1,0 +1,150 @@
+# Every app Horizon knows by name, whether or not it is installed here.
+# Section (a slice of the dial) > kind > role: [desktop ids].
+# Typing an app's name finds its role-mates, then its kind, then its section.
+
+Web:
+  icon: "󰇧"
+  Browsing:
+    browsers: [floorp, zen-beta, firefox, google-chrome, chromium, microsoft-edge, vivaldi-stable, librewolf, opera]
+    private: [tor-browser, mullvad-browser]
+  Messaging:
+    mail: [thunderbird, org.gnome.Geary, evolution]
+    chat: [element-desktop, discord, signal-desktop, org.telegram.desktop]
+  Downloads:
+    torrents: [torrent, torbox, org.qbittorrent.qBittorrent, transmission-gtk]
+
+Games:
+  icon: "󰊗"
+  Launchers:
+    frontends: [org.pegasus_frontend.Pegasus, retroarch]
+    stores: [steam, geforce-now, lutris, heroic]
+    streaming: [com.moonlight_stream.Moonlight, dev.lizardbyte.app.Sunshine]
+
+Media:
+  icon: "󰐌"
+  Video:
+    players: [mpv, vlc, io.github.celluloid_player.Celluloid, org.gnome.Totem, haruna]
+  Audio:
+    players: [spotify, sqlch-gui, rhythmbox, audacious]
+  Reading:
+    ebooks: [koreader, calibre]
+    documents: [org.pwmt.zathura, okular]
+  Photos:
+    managers: [org.kde.digikam, shotwell]
+  Visuals:
+    visualizers: [projectm, karmaviz]
+  Remote:
+    remotes: [uniremote]
+
+Create:
+  icon: "󰏘"
+  Drawing:
+    painting: [org.kde.krita, gimp]
+    notes: [com.github.xournalpp.xournalpp]
+  Office:
+    suites: [startcenter, onlyoffice-desktopeditors]
+  Video:
+    editors: [org.kde.kdenlive, losslesscut, shotcut]
+  Music:
+    production: [Helio, org.hydrogenmusic.Hydrogen, net.sourceforge.VMPK, ardour, audacity]
+
+System:
+  icon: "󰒓"
+  Files:
+    managers: [nemo, yazi, org.gnome.Nautilus]
+  Monitoring:
+    monitors: [btop, htop, nvtop]
+  Audio:
+    mixers: [com.saivert.pwvucontrol, org.pulseaudio.pavucontrol]
+    effects: [com.github.wwmm.easyeffects]
+    routing: [org.rncbc.qpwgraph, helvum]
+  Devices:
+    bluetooth: [blueman-manager]
+    phone: [org.kde.kdeconnect.app]
+  Network:
+    sync: [tether-gtk, syncthing-ui]
+  Tools:
+    duplicates: [io.github.qarmin.krokiet]
+  Hardware:
+    lights: [org.openrgb.OpenRGB]
+    graphics: [nvidia-settings]
+  Appearance:
+    themes: [nwg-look]
+
+Dev:
+  icon: "󰅩"
+  Terminals:
+    terminals: [com.mitchellh.ghostty, kitty, alacritty]
+  Editors:
+    editors: [dev.zed.Zed, nvim, code]
+  Machines:
+    vms: [virt-manager]
+  Network:
+    dns: [dnslog]
+
+# The dial. _half: the four tiles on the half sun (a role name for a label).
+_half:
+  floorp: "󰖟 Browser"
+  com.mitchellh.ghostty: "󰆍 Terminal"
+  thunderbird: "󰇮 Mail"
+  org.pegasus_frontend.Pegasus: "󰊗 Games"
+
+# _apps: the tiles pinned to the dial, in section order. Anything above and not here
+# is only found by typing. Each is "glyph Label".
+_apps:
+  floorp: "󰖟 Floorp"
+  zen-beta: "󰇧 Zen"
+  firefox: "󰈹 Firefox"
+  tor-browser: "󰗹 Tor"
+  thunderbird: "󰇮 Mail"
+  element-desktop: "󰭹 Element"
+  torrent: "󰇚 Torrent"
+  torbox: "󰅢 TorBox"
+  org.pegasus_frontend.Pegasus: "󰊗 Pegasus"
+  steam: "󰓓 Steam"
+  geforce-now: "󰄙 GeForce"
+  com.moonlight_stream.Moonlight: "󰢹 Moonlight"
+  dev.lizardbyte.app.Sunshine: "󰖨 Sunshine"
+  mpv: "󰐌 mpv"
+  vlc: "󰻏 VLC"
+  spotify: "󰓇 Spotify"
+  sqlch-gui: "󰐹 Radio"
+  koreader: "󱓷 Books"
+  org.kde.digikam: "󰋹 digiKam"
+  projectm: "󱑽 projectM"
+  karmaviz: "󰥛 KarmaViz"
+  uniremote: "󰻅 Remote"
+  org.kde.krita: "󰃣 Krita"
+  com.github.xournalpp.xournalpp: "󰽉 Notes"
+  startcenter: "󰈙 Office"
+  org.kde.kdenlive: "󰿎 Kdenlive"
+  losslesscut: "󰆐 Cut"
+  Helio: "󰌳 Helio"
+  org.hydrogenmusic.Hydrogen: "󰝚 Hydrogen"
+  net.sourceforge.VMPK: "󰙽 Piano"
+  nemo: "󰉋 Files"
+  yazi: "󰥨 yazi"
+  btop: "󰨇 btop"
+  com.saivert.pwvucontrol: "󰕾 Volume"
+  com.github.wwmm.easyeffects: "󰺢 Effects"
+  org.rncbc.qpwgraph: "󰕙 Patchbay"
+  blueman-manager: "󰂯 Bluetooth"
+  org.kde.kdeconnect.app: "󰄡 Connect"
+  tether-gtk: "󰛈 Tether"
+  syncthing-ui: "󰓦 Syncthing"
+  io.github.qarmin.krokiet: "󱉶 Dupes"
+  org.openrgb.OpenRGB: "󰌬 RGB"
+  nvidia-settings: "󰍛 NVIDIA"
+  nwg-look: "󰉼 GTK look"
+  com.mitchellh.ghostty: "󰆍 Ghostty"
+  dev.zed.Zed: "󰅩 Zed"
+  nvim: "󰞷 Neovim"
+  virt-manager: "󰍺 VMs"
+  dnslog: "󰇖 DNS log"
+
+# _variants: an app whose flavours live in a small menu behind one tile, instead of
+# each being its own search result. The parent opens the menu; its own plain launch
+# is the menu's first tile.
+_variants:
+  projectm: [projectm-chill, projectm-build, projectm-peak, projectm-drop]
+  startcenter: [writer, calc, impress, draw, base, math]

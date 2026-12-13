@@ -42,21 +42,21 @@ let
         width: 320px; height: 320px;
         border-radius: 32px;
         background: ${moon.PIT_SURFACE};
-        border: 6px solid ${moon.BAR};
-        color: ${moon.SCORE};
+        border: 6px solid ${moon.HORIZON};
+        color: ${moon.LIGHT};
         text-decoration: none;
         font-size: 42px;
         font-weight: bold;
       }
       a.tile .icon { font-size: 120px; margin-bottom: 24px; }
-      a.tile:active { background: ${moon.ROOT}; border-color: ${moon.ROOT}; }
+      a.tile:active { background: ${moon.SUN}; border-color: ${moon.SUN}; }
 
       #eggclock {
         position: fixed;
         top: 24px; right: 32px;
         background: ${moon.PIT_SURFACE};
-        border: 4px solid ${moon.BAR};
-        color: ${moon.SCORE};
+        border: 4px solid ${moon.HORIZON};
+        color: ${moon.LIGHT};
         border-radius: 20px;
         padding: 10px 22px;
         font-size: 26px;

@@ -12,6 +12,10 @@ rustPlatform.buildRustPackage rec {
     hash = "sha256-fL0vrQ2xINm2kWeZWFOn4zl0DpukyHhKjeWQrl9ixcY=";
   };
 
+  # Falls back to plain Wayland (xdg-output, the Wayland socket) when
+  # NIRI_SOCKET is unset, so the bridge also runs under Pinnacle.
+  patches = [ ./generic-compositor.patch ];
+
   cargoLock = {
     # Vendored copy: reading it from ${src} is import-from-derivation, which
     # breaks `nix flake check --no-build`. Refresh on a version bump.

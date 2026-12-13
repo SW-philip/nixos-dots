@@ -1,0 +1,662 @@
+diff --git a/api/lua/pinnacle/grpc/defs.lua b/api/lua/pinnacle/grpc/defs.lua
+index 9b1d4cc2..e8a69ef6 100644
+--- a/api/lua/pinnacle/grpc/defs.lua
++++ b/api/lua/pinnacle/grpc/defs.lua
+@@ -1181,6 +1181,11 @@ local pinnacle_v1_Backend = {
+ ---@field bottom_right number?
+ ---@field bottom_left number?
+ 
++---@class pinnacle.window.v1.SetSnapGroupRequest
++---@field window_id integer?
++---@field group string?
++---@field threshold integer?
++
+ ---@class pinnacle.window.v1.MoveToTagRequest
+ ---@field window_id integer?
+ ---@field tag_id integer?
+@@ -1598,6 +1603,7 @@ pinnacle.window.v1.SetFloatingRequest = {}
+ pinnacle.window.v1.SetFocusedRequest = {}
+ pinnacle.window.v1.SetDecorationModeRequest = {}
+ pinnacle.window.v1.SetCornerRadiusRequest = {}
++pinnacle.window.v1.SetSnapGroupRequest = {}
+ pinnacle.window.v1.MoveToTagRequest = {}
+ pinnacle.window.v1.SetTagRequest = {}
+ pinnacle.window.v1.SetTagsRequest = {}
+@@ -2938,6 +2944,23 @@ pinnacle.window.v1.WindowService.SetCornerRadius.response = ".google.protobuf.Em
+ function Client:pinnacle_window_v1_WindowService_SetCornerRadius(data)
+     return self:unary_request(pinnacle.window.v1.WindowService.SetCornerRadius, data)
+ end
++pinnacle.window.v1.WindowService.SetSnapGroup = {}
++pinnacle.window.v1.WindowService.SetSnapGroup.service = "pinnacle.window.v1.WindowService"
++pinnacle.window.v1.WindowService.SetSnapGroup.method = "SetSnapGroup"
++pinnacle.window.v1.WindowService.SetSnapGroup.request = ".pinnacle.window.v1.SetSnapGroupRequest"
++pinnacle.window.v1.WindowService.SetSnapGroup.response = ".google.protobuf.Empty"
++
++---Performs a unary request.
++---
++---@nodiscard
++---
++---@param data pinnacle.window.v1.SetSnapGroupRequest
++---
++---@return google.protobuf.Empty | nil response
++---@return string | nil error An error string, if any
++function Client:pinnacle_window_v1_WindowService_SetSnapGroup(data)
++    return self:unary_request(pinnacle.window.v1.WindowService.SetSnapGroup, data)
++end
+ pinnacle.window.v1.WindowService.MoveToTag = {}
+ pinnacle.window.v1.WindowService.MoveToTag.service = "pinnacle.window.v1.WindowService"
+ pinnacle.window.v1.WindowService.MoveToTag.method = "MoveToTag"
+diff --git a/api/lua/pinnacle/window.lua b/api/lua/pinnacle/window.lua
+index af9a8970..0edbe947 100644
+--- a/api/lua/pinnacle/window.lua
++++ b/api/lua/pinnacle/window.lua
+@@ -512,6 +512,36 @@ function WindowHandle:set_decoration_mode(mode)
+     end
+ end
+ 
++---Puts this window in a snap group, or removes it from its group with `nil`.
++---
++---While a floating window in a group is being dragged, its edges snap to the edges of
++---other windows in the same group and to the edges of its output. Windows whose edges
++---touch move together. Holding shift when starting the drag moves the window alone.
++---
++---Can be called from a window rule.
++---
++---@param group string? The group name.
++---@param opts { threshold: integer? }? `threshold` is the snap distance in logical pixels (default 12, at most 4096).
++function WindowHandle:set_snap_group(group, opts)
++    local threshold = opts and opts.threshold
++    if type(threshold) == "number" then
++        -- Out-of-range values would fail to encode as a uint32.
++        threshold = math.max(0, math.min(4096, math.floor(threshold)))
++    else
++        threshold = 0
++    end
++
++    local _, err = client:pinnacle_window_v1_WindowService_SetSnapGroup({
++        window_id = self.id,
++        group = group,
++        threshold = threshold,
++    })
++
++    if err then
++        log.error(err)
++    end
++end
++
+ ---Moves this window to the specified output.
+ ---
+ ---This will set the window tags to the output tags, and update the window position.
+diff --git a/api/protobuf/pinnacle/window/v1/window.proto b/api/protobuf/pinnacle/window/v1/window.proto
+index f077bd32..f2dcdb92 100644
+--- a/api/protobuf/pinnacle/window/v1/window.proto
++++ b/api/protobuf/pinnacle/window/v1/window.proto
+@@ -146,6 +146,16 @@ message SetCornerRadiusRequest {
+   float bottom_left = 5;
+ }
+ 
++// Puts the window in a snap group. Windows in the same group snap to each
++// other's edges and to output edges while dragged, and a docked stack moves
++// together. An unset group removes the window from its group.
++message SetSnapGroupRequest {
++  uint32 window_id = 1;
++  optional string group = 2;
++  // Snap distance in logical pixels. 0 uses the default (12).
++  uint32 threshold = 3;
++}
++
+ message MoveToTagRequest {
+   uint32 window_id = 1;
+   uint32 tag_id = 2;
+@@ -254,6 +264,7 @@ service WindowService {
+   rpc SetFocused(SetFocusedRequest) returns (google.protobuf.Empty);
+   rpc SetDecorationMode(SetDecorationModeRequest) returns (google.protobuf.Empty);
+   rpc SetCornerRadius(SetCornerRadiusRequest) returns (google.protobuf.Empty);
++  rpc SetSnapGroup(SetSnapGroupRequest) returns (google.protobuf.Empty);
+   rpc MoveToTag(MoveToTagRequest) returns (google.protobuf.Empty);
+   rpc SetTag(SetTagRequest) returns (google.protobuf.Empty);
+   // Sets the exact tags of this window.
+diff --git a/src/api/window/v1.rs b/src/api/window/v1.rs
+index 078c2ef9..f050cd35 100644
+--- a/src/api/window/v1.rs
++++ b/src/api/window/v1.rs
+@@ -18,7 +18,7 @@ use pinnacle_api_defs::pinnacle::{
+             LowerResponse, MoveGrabRequest, MoveToOutputRequest, MoveToOutputResponse,
+             MoveToTagRequest, RaiseRequest, ResizeGrabRequest, ResizeTileRequest,
+             SetCornerRadiusRequest, SetDecorationModeRequest, SetFloatingRequest, SetFocusedRequest, SetFullscreenRequest,
+-            SetGeometryRequest, SetMaximizedRequest, SetTagRequest, SetTagsRequest,
++            SetGeometryRequest, SetMaximizedRequest, SetSnapGroupRequest, SetTagRequest, SetTagsRequest,
+             SetTagsResponse, SetVrrDemandRequest, SetVrrDemandResponse, SwapRequest, SwapResponse,
+             TouchMoveGrabRequest, TouchMoveGrabResponse, TouchResizeGrabRequest,
+             TouchResizeGrabResponse, WindowRuleRequest, WindowRuleResponse,
+@@ -636,6 +636,30 @@ impl v1::window_service_server::WindowService for super::WindowService {
+         .await
+     }
+ 
++    async fn set_snap_group(&self, request: Request<SetSnapGroupRequest>) -> TonicResult<()> {
++        let request = request.into_inner();
++
++        let window_id = WindowId(request.window_id);
++        let group = request.group.filter(|g| !g.is_empty());
++        let threshold = crate::snap::threshold_from_request(request.threshold);
++
++        run_unary_no_response(&self.sender, move |state| {
++            // Window rules run before the window maps, so set it on unmapped windows too.
++            let window = window_id.window(&state.pinnacle).or_else(|| {
++                window_id
++                    .unmapped_window_mut(&mut state.pinnacle)
++                    .map(|unmapped| unmapped.window.clone())
++            });
++            let Some(window) = window else { return };
++
++            window.with_state_mut(|state| {
++                state.snap_group = group;
++                state.snap_threshold = threshold;
++            });
++        })
++        .await
++    }
++
+     async fn move_to_tag(&self, request: Request<MoveToTagRequest>) -> TonicResult<()> {
+         let request = request.into_inner();
+ 
+diff --git a/src/grab/move_grab.rs b/src/grab/move_grab.rs
+index 6c6b2116..61527a0f 100644
+--- a/src/grab/move_grab.rs
++++ b/src/grab/move_grab.rs
+@@ -23,7 +23,7 @@ use tracing::{debug, warn};
+ 
+ use crate::{
+     grab::InputGrabStartData,
+-    state::{State, WithState},
++    state::{Pinnacle, State, WithState},
+     window::{WindowElement, window_state::LayoutModeKind},
+ };
+ 
+@@ -33,6 +33,8 @@ pub struct MoveSurfaceGrab {
+     /// The window being moved
+     pub window: WindowElement,
+     pub initial_window_loc: Point<f64, Logical>,
++    /// Docked windows that move with the dragged window, with their locations at grab start.
++    pub group_members: Vec<(WindowElement, Point<f64, Logical>)>,
+ }
+ 
+ impl MoveSurfaceGrab {
+@@ -42,6 +44,14 @@ impl MoveSurfaceGrab {
+         location: Point<f64, Logical>,
+         output_under: Option<Output>,
+     ) {
++        // A docked window may close mid-drag; mapping it again would resurrect it in the space.
++        self.group_members.retain(|(m, _)| m.alive());
++
++        // Members are in stacking order, so raising them in turn keeps the stack's own order,
++        // with the dragged window raised last to stay on top.
++        for (member, _) in &self.group_members {
++            state.pinnacle.raise_window(member.clone());
++        }
+         state.pinnacle.raise_window(self.window.clone());
+         let mut layout_mode = self.window.with_state(|state| state.layout_mode.current());
+ 
+@@ -119,14 +129,55 @@ impl MoveSurfaceGrab {
+             }
+             LayoutModeKind::Floating | LayoutModeKind::Spilled => {
+                 let delta = location - self.start_data.location();
+-                let new_loc = self.initial_window_loc.to_f64() + delta;
++                let mut new_loc = (self.initial_window_loc + delta).to_i32_round();
++
++                let (group, threshold) = self
++                    .window
++                    .with_state(|s| (s.snap_group.clone(), s.snap_threshold));
++
++                if let Some(group) = group {
++                    let size = self.window.geometry().size;
++                    let rect = crate::snap::Rect {
++                        x: new_loc.x,
++                        y: new_loc.y,
++                        w: size.w,
++                        h: size.h,
++                    };
++                    // Members ride along with the drag, so they are not snap targets.
++                    let siblings: Vec<_> = state
++                        .pinnacle
++                        .snap_siblings(&self.window, &group)
++                        .into_iter()
++                        .filter(|w| !self.group_members.iter().any(|(m, _)| m == w))
++                        .filter_map(|w| state.pinnacle.snap_rect(&w))
++                        .collect();
++                    let bounds = self
++                        .window
++                        .output(&state.pinnacle)
++                        .and_then(|op| state.pinnacle.space.output_geometry(&op))
++                        .map(|g| crate::snap::Rect {
++                            x: g.loc.x,
++                            y: g.loc.y,
++                            w: g.size.w,
++                            h: g.size.h,
++                        });
++
++                    let (dx, dy) = crate::snap::snap_delta(rect, &siblings, bounds, threshold);
++                    new_loc += Point::from((dx, dy));
++                }
+ 
+-                state
+-                    .pinnacle
+-                    .map_window_to(&self.window, new_loc.to_i32_round());
++                // Carry the docked stack by the dragged window's total displacement, snap included.
++                let applied = new_loc.to_f64() - self.initial_window_loc;
++                for (member, initial) in &self.group_members {
++                    let loc = (*initial + applied).to_i32_round();
++                    state.pinnacle.map_window_to(member, loc);
++                    member.with_state_mut(|s| s.set_floating_loc(loc));
++                }
++
++                state.pinnacle.map_window_to(&self.window, new_loc);
+ 
+                 self.window.with_state_mut(|state| {
+-                    state.set_floating_loc(new_loc.to_i32_round());
++                    state.set_floating_loc(new_loc);
+                 });
+             }
+             LayoutModeKind::Maximized | LayoutModeKind::Fullscreen => {
+@@ -406,7 +457,82 @@ impl TouchGrab<State> for MoveSurfaceGrab {
+     }
+ }
+ 
++impl Pinnacle {
++    /// The window's on-screen rectangle in logical coordinates, if mapped.
++    pub fn snap_rect(&self, window: &WindowElement) -> Option<crate::snap::Rect> {
++        let loc = self.space.element_location(window)?;
++        let size = window.geometry().size;
++        Some(crate::snap::Rect {
++            x: loc.x,
++            y: loc.y,
++            w: size.w,
++            h: size.h,
++        })
++    }
++
++    /// Visible floating windows in `group`, other than `window`.
++    pub fn snap_siblings(&self, window: &WindowElement, group: &str) -> Vec<WindowElement> {
++        self.space
++            .elements()
++            .filter(|w| *w != window && w.is_on_active_tag())
++            .filter(|w| {
++                w.with_state(|s| {
++                    s.snap_group.as_deref() == Some(group)
++                        && s.layout_mode.current() == LayoutModeKind::Floating
++                })
++            })
++            .cloned()
++            .collect()
++    }
++}
++
+ impl State {
++    /// Other windows docked to `window`, with their current locations, for a grab to carry along.
++    ///
++    /// Empty when `window` is not floating, has no snap group, or shift is held, so
++    /// shift-dragging detaches.
++    fn grab_group_members(
++        &self,
++        window: &WindowElement,
++    ) -> Vec<(WindowElement, Point<f64, Logical>)> {
++        let Some(group) = window.with_state(|s| {
++            (s.layout_mode.current() == LayoutModeKind::Floating)
++                .then(|| s.snap_group.clone())
++                .flatten()
++        }) else {
++            return Vec::new();
++        };
++        let shift = self
++            .pinnacle
++            .seat
++            .get_keyboard()
++            .is_some_and(|kb| kb.modifier_state().shift);
++        if shift {
++            return Vec::new();
++        }
++
++        let mut windows = vec![window.clone()];
++        windows.extend(self.pinnacle.snap_siblings(window, &group));
++
++        let rects: Vec<_> = windows
++            .iter()
++            .filter_map(|w| self.pinnacle.snap_rect(w))
++            .collect();
++        if rects.len() != windows.len() {
++            return Vec::new();
++        }
++
++        crate::snap::docked_set(&rects, 0)
++            .into_iter()
++            .filter(|&i| i != 0)
++            .filter_map(|i| {
++                let w = windows[i].clone();
++                let loc = self.pinnacle.space.element_location(&w)?.to_f64();
++                Some((w, loc))
++            })
++            .collect()
++    }
++
+     /// The application initiated a move grab e.g. when you drag a titlebar.
+     pub fn move_request_client(&mut self, surface: &WlSurface, seat: &Seat<State>, serial: Serial) {
+         let pointer = seat.get_pointer().expect("seat had no pointer");
+@@ -426,10 +552,13 @@ impl State {
+                 return;
+             };
+ 
++            let group_members = self.grab_group_members(&window);
++
+             let grab = MoveSurfaceGrab {
+                 start_data: start_data.into(),
+                 window,
+                 initial_window_loc,
++                group_members,
+             };
+ 
+             pointer.set_grab(self, grab, serial, Focus::Clear);
+@@ -468,10 +597,13 @@ impl State {
+         }
+         .into();
+ 
++        let group_members = self.grab_group_members(&window);
++
+         let grab = MoveSurfaceGrab {
+             start_data,
+             window,
+             initial_window_loc,
++            group_members,
+         };
+ 
+         pointer.set_grab(self, grab, serial, Focus::Clear);
+@@ -512,10 +644,13 @@ impl State {
+             location,
+         };
+ 
++        let group_members = self.grab_group_members(&window);
++
+         let grab = MoveSurfaceGrab {
+             start_data: start_data.into(),
+             window,
+             initial_window_loc,
++            group_members,
+         };
+ 
+         touch.set_grab(self, grab, serial);
+diff --git a/src/lib.rs b/src/lib.rs
+index 4f360915..bfde0bfb 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -15,6 +15,7 @@ pub mod process;
+ pub mod protocol;
+ pub mod render;
+ pub mod session;
++pub mod snap;
+ pub mod state;
+ pub mod tag;
+ pub mod util;
+diff --git a/src/snap.rs b/src/snap.rs
+new file mode 100644
+index 00000000..cfcfe2ec
+--- /dev/null
++++ b/src/snap.rs
+@@ -0,0 +1,234 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++//! Edge snapping and docking for grouped floating windows.
++//!
++//! Plain integer rectangles so the math is testable without a compositor.
++
++pub const DEFAULT_THRESHOLD: i32 = 12;
++/// Keeps the edge math far from `i32` overflow.
++pub const MAX_THRESHOLD: i32 = 4096;
++
++/// The threshold to store for a `SetSnapGroup` request, where 0 means the default.
++pub fn threshold_from_request(threshold: u32) -> i32 {
++    match threshold {
++        0 => DEFAULT_THRESHOLD,
++        t => i32::try_from(t).unwrap_or(i32::MAX).min(MAX_THRESHOLD),
++    }
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct Rect {
++    pub x: i32,
++    pub y: i32,
++    pub w: i32,
++    pub h: i32,
++}
++
++impl Rect {
++    pub fn right(&self) -> i32 {
++        self.x + self.w
++    }
++
++    pub fn bottom(&self) -> i32 {
++        self.y + self.h
++    }
++}
++
++/// Whether the closed ranges [a0, a1] and [b0, b1] share any point.
++fn ranges_meet(a0: i32, a1: i32, b0: i32, b1: i32) -> bool {
++    a0 <= b1 && b0 <= a1
++}
++
++/// Length of the overlap of [a0, a1] and [b0, b1], zero or negative if none.
++fn overlap(a0: i32, a1: i32, b0: i32, b1: i32) -> i32 {
++    a1.min(b1) - a0.max(b0)
++}
++
++/// The smallest-magnitude candidate within `threshold`, if any.
++fn closest(candidates: impl Iterator<Item = i32>, threshold: i32) -> i32 {
++    candidates
++        .filter(|d| d.abs() <= threshold)
++        .min_by_key(|d| d.abs())
++        .unwrap_or(0)
++}
++
++/// The offset to add to `moving` so its edges meet nearby sibling and output edges.
++///
++/// A sibling only contributes on an axis when the windows are within `threshold`
++/// of overlapping on the other axis, so windows far apart don't pull on each other.
++pub fn snap_delta(
++    moving: Rect,
++    siblings: &[Rect],
++    bounds: Option<Rect>,
++    threshold: i32,
++) -> (i32, i32) {
++    let mut xs = Vec::new();
++    let mut ys = Vec::new();
++
++    for s in siblings {
++        if ranges_meet(
++            moving.y - threshold,
++            moving.bottom() + threshold,
++            s.y,
++            s.bottom(),
++        ) {
++            xs.push(s.right() - moving.x);
++            xs.push(s.x - moving.right());
++            xs.push(s.x - moving.x);
++            xs.push(s.right() - moving.right());
++        }
++        if ranges_meet(
++            moving.x - threshold,
++            moving.right() + threshold,
++            s.x,
++            s.right(),
++        ) {
++            ys.push(s.bottom() - moving.y);
++            ys.push(s.y - moving.bottom());
++            ys.push(s.y - moving.y);
++            ys.push(s.bottom() - moving.bottom());
++        }
++    }
++
++    if let Some(b) = bounds {
++        xs.push(b.x - moving.x);
++        xs.push(b.right() - moving.right());
++        ys.push(b.y - moving.y);
++        ys.push(b.bottom() - moving.bottom());
++    }
++
++    (
++        closest(xs.into_iter(), threshold),
++        closest(ys.into_iter(), threshold),
++    )
++}
++
++/// Indices of every rect connected to `start` through shared edges, `start` included.
++///
++/// Two rects are docked when an edge of one lies exactly on an edge of the other
++/// and they overlap along that edge by more than a point.
++pub fn docked_set(rects: &[Rect], start: usize) -> Vec<usize> {
++    let touching = |a: &Rect, b: &Rect| {
++        let side = (a.right() == b.x || b.right() == a.x) && overlap(a.y, a.bottom(), b.y, b.bottom()) > 0;
++        let stack = (a.bottom() == b.y || b.bottom() == a.y) && overlap(a.x, a.right(), b.x, b.right()) > 0;
++        side || stack
++    };
++
++    let mut seen = vec![false; rects.len()];
++    let mut queue = vec![start];
++    seen[start] = true;
++
++    while let Some(i) = queue.pop() {
++        for j in 0..rects.len() {
++            if !seen[j] && touching(&rects[i], &rects[j]) {
++                seen[j] = true;
++                queue.push(j);
++            }
++        }
++    }
++
++    (0..rects.len()).filter(|&i| seen[i]).collect()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
++        Rect { x, y, w, h }
++    }
++
++    #[test]
++    fn snaps_right_edge_to_sibling_left_edge() {
++        // moving's right edge is at 295, sibling starts at 300 -> dx = 5
++        let d = snap_delta(r(195, 0, 100, 50), &[r(300, 0, 100, 50)], None, 12);
++        assert_eq!(d, (5, 0));
++    }
++
++    #[test]
++    fn snaps_left_edge_to_sibling_right_edge() {
++        let d = snap_delta(r(405, 0, 100, 50), &[r(300, 0, 100, 50)], None, 12);
++        assert_eq!(d, (-5, 0));
++    }
++
++    #[test]
++    fn snaps_top_to_sibling_bottom_and_aligns_left() {
++        // x differs by 3 (left alignment), y gap of 4 below the sibling
++        let d = snap_delta(r(103, 154, 100, 50), &[r(100, 100, 100, 50)], None, 12);
++        assert_eq!(d, (-3, -4));
++    }
++
++    #[test]
++    fn ignores_edges_beyond_threshold() {
++        let d = snap_delta(r(0, 0, 100, 50), &[r(200, 0, 100, 50)], None, 12);
++        assert_eq!(d, (0, 0));
++    }
++
++    #[test]
++    fn no_edge_snap_when_ranges_do_not_overlap_on_the_other_axis() {
++        // right edge within 5px of sibling.x, but sibling is 500px lower
++        let d = snap_delta(r(195, 0, 100, 50), &[r(300, 500, 100, 50)], None, 12);
++        assert_eq!(d, (0, 0));
++    }
++
++    #[test]
++    fn snaps_to_output_edges() {
++        let bounds = r(0, 0, 1920, 1080);
++        let d = snap_delta(r(7, 1030, 100, 45), &[], Some(bounds), 12);
++        assert_eq!(d, (-7, 5));
++        let d = snap_delta(r(1815, 3, 100, 45), &[], Some(bounds), 12);
++        assert_eq!(d, (5, -3));
++    }
++
++    #[test]
++    fn picks_the_closest_candidate() {
++        let d = snap_delta(
++            r(195, 0, 100, 50),
++            &[r(300, 0, 100, 50), r(298, 0, 100, 50)],
++            None,
++            12,
++        );
++        assert_eq!(d, (3, 0));
++    }
++
++    #[test]
++    fn docked_set_follows_touching_chain() {
++        // a | b | c side by side, d far away, e stacked under c
++        let rects = [
++            r(0, 0, 100, 100),
++            r(100, 0, 100, 100),
++            r(200, 0, 100, 100),
++            r(900, 900, 50, 50),
++            r(200, 100, 100, 40),
++        ];
++        assert_eq!(docked_set(&rects, 0), vec![0, 1, 2, 4]);
++        assert_eq!(docked_set(&rects, 3), vec![3]);
++    }
++
++    #[test]
++    fn corner_contact_is_not_docked() {
++        let rects = [r(0, 0, 100, 100), r(100, 100, 100, 100)];
++        assert_eq!(docked_set(&rects, 0), vec![0]);
++    }
++
++    #[test]
++    fn nothing_nearby_means_no_snap_and_no_dock() {
++        let a = r(500, 500, 100, 100);
++        assert_eq!(snap_delta(a, &[], None, DEFAULT_THRESHOLD), (0, 0));
++        assert_eq!(docked_set(&[a], 0), vec![0]);
++    }
++
++    #[test]
++    fn a_one_pixel_gap_is_not_docked() {
++        let rects = [r(0, 0, 100, 100), r(101, 0, 100, 100)];
++        assert_eq!(docked_set(&rects, 0), vec![0]);
++    }
++
++    #[test]
++    fn requested_threshold_defaults_on_zero_and_is_capped() {
++        assert_eq!(threshold_from_request(0), DEFAULT_THRESHOLD);
++        assert_eq!(threshold_from_request(30), 30);
++        assert_eq!(threshold_from_request(5000), MAX_THRESHOLD);
++        assert_eq!(threshold_from_request(u32::MAX), MAX_THRESHOLD);
++    }
++}
+diff --git a/src/window/window_state.rs b/src/window/window_state.rs
+index 0d4f1a0b..74f72a59 100644
+--- a/src/window/window_state.rs
++++ b/src/window/window_state.rs
+@@ -402,6 +402,11 @@ pub struct WindowElementState {
+     /// Per-corner rounding in logical pixels: top left, top right, bottom right, bottom left.
+     pub corner_radius: [f32; 4],
+ 
++    /// Windows sharing a snap group snap to each other's edges while dragged.
++    pub snap_group: Option<String>,
++    /// Snap distance in logical pixels.
++    pub snap_threshold: i32,
++
+     pub vrr_demand: Option<VrrDemand>,
+ }
+ 
+@@ -673,6 +678,8 @@ impl WindowElementState {
+             foreign_toplevel_list_handle: None,
+             decoration_surfaces: Vec::new(),
+             corner_radius: [0.0; 4],
++            snap_group: None,
++            snap_threshold: crate::snap::DEFAULT_THRESHOLD,
+             vrr_demand: None,
+         }
+     }

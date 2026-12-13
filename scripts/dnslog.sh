@@ -34,7 +34,7 @@ clients=${DNS_CLIENTS_JSON:-$HOME/.config/dnslog/clients.json}
 if [ -r "$clients" ]; then
   names=$(jq -c 'with_entries({key: .value, value: .key})' "$clients")
 else
-  names=$(jq -c 'with_entries({key: .value.ip, value: .key})' "$fleet" 2>/dev/null || echo '{}')
+  names=$(jq -c 'with_entries(select(.value.ip != null) | {key: .value.ip, value: .key})' "$fleet" 2>/dev/null || echo '{}')
 fi
 # a fleet host name matches its tailnet IP, the form the log records
 if [ -n "$pattern" ] && ip=$({ jq -er --arg h "$pattern" '.[$h] // empty' "$clients" 2>/dev/null \

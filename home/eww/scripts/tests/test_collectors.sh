@@ -99,5 +99,22 @@ need "mug survives malformed cache (valid JSON)" "$GM" '.available == false'
 if [ "$rc" -eq 0 ]; then echo "ok   - mug exits 0 on malformed cache"; else echo "FAIL - mug rc=$rc"; fails=$((fails+1)); fi
 rm -rf "$MUGTMP"
 
+MUGTMP=$(mktemp -d); mkdir -p "$MUGTMP/waybar/ember-mug"
+mug_rail() { # ok age liquid battery charging
+  jq -nc --argjson ok "$1" --argjson age "$2" --arg l "$3" --argjson b "$4" --argjson c "$5" \
+    '{ok:$ok, fetched_at:(now - $age), current_temp:134.6, target_temp:135, battery_pct:$b, charging:$c, liquid_state:$l}' \
+    > "$MUGTMP/waybar/ember-mug/status.json"
+  XDG_CACHE_HOME="$MUGTMP" XDG_RUNTIME_DIR="$MUGTMP" bash "$DIR/../mug.sh" --rail
+}
+need "mug rail: perfect"        "$(mug_rail true 10 Perfect 80 false)" '.text == "󰅶 57" and .class == "perfect"'
+need "mug rail: tooltip"        "$(mug_rail true 10 Heating 80 true)"  '.tooltip == "State: Heating\nTemperature: 57°C → 57°C\nBattery: 80% (charging)"'
+need "mug rail: empty"          "$(mug_rail true 10 Empty 80 false)"   '.text == "󰅶" and .class == "empty"'
+need "mug rail: low battery"    "$(mug_rail true 10 Heating 15 false)" '.class == "low"'
+need "mug rail: charging != low" "$(mug_rail true 10 Heating 15 true)" '.class == ""'
+need "mug rail: stale is away"  "$(mug_rail true 600 Perfect 80 false)" '.class == "away" and .text == ""'
+need "mug rail: failed is away" "$(mug_rail false 10 Perfect 80 false)" '.class == "away"'
+if [ ! -e "$MUGTMP/eww-mug.json" ]; then echo "ok   - mug rail leaves eww state alone"; else echo "FAIL - mug rail wrote eww-mug.json"; fails=$((fails+1)); fi
+rm -rf "$MUGTMP"
+
 echo
 if [[ $fails -eq 0 ]]; then echo "ALL PASS"; else echo "$fails FAILED"; exit 1; fi

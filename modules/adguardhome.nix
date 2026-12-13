@@ -13,7 +13,19 @@ let
   # add entries here, not in the UI. An allow rule also covers subdomains.
   # Find candidates with `dnslog -b -f <device>` while the broken thing retries.
   allow = {
-    # "example.com" = "what breaks without it";
+    # HaGeZi Pro blocks all of amplitude.com
+    "mcp.amplitude.com" = "Amplitude MCP connector";
+    "mcp.eu.amplitude.com" = "Amplitude MCP connector (EU)";
+    # ThreatMetrix device fingerprinting gates logins
+    "online-metrix.net" = "Intuit/bank sign-in fraud checks";
+    "qfp.intuit.com" = "Intuit sign-in fraud checks";
+  };
+  # Trackers no list catches. Same rule syntax and subdomain reach as allow.
+  block = {
+    "intercom.io" = "support-chat widget";
+    "intercomcdn.com" = "support-chat widget";
+    "featurebase.app" = "feedback widget";
+    "jam.dev" = "bug-report widget";
   };
 in
 {
@@ -45,6 +57,12 @@ in
         id = 2;
         name = "Perflyst SmartTV";
         url = "https://raw.githubusercontent.com/Perflyst/PiHoleBlocklist/master/SmartTV.txt";
+      } {
+        # telemetry/analytics the AdGuard list misses (Datadog intake, Sentry, Firebase, Amazon metrics)
+        enabled = true;
+        id = 3;
+        name = "HaGeZi Pro";
+        url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt";
       }];
       # The SD card is the live disk: the file lives on tmpfs and retro pulls it
       # (hosts/retro/dns-querylog.nix). Rotation keeps two intervals, so retro has
@@ -58,8 +76,10 @@ in
         interval = "24h";
       };
       statistics.interval = "24h";
-      # "!" starts a comment in AdGuard rule syntax
-      user_rules = lib.mapAttrsToList (d: why: "@@||${d}^ ! ${why}") allow;
+      # "!" comments only at line start: a trailing "! why" invalidates the rule
+      user_rules =
+        let rules = prefix: set: lib.concatLists (lib.mapAttrsToList (d: why: [ "! ${why}" "${prefix}||${d}^" ]) set);
+        in rules "@@" allow ++ rules "" block;
     };
   };
 

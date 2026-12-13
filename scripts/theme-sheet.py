@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from theme_lib.paths import THEMES_ROOT
 
 TILE_W, TILE_H, GAP, PAD = 420, 96, 14, 18
-ACCENTS = ("ROOT", "FIFTH", "SEVENTH", "SOTTO", "FORTE", "PIANO")
+ACCENTS = ("SUN", "MOON", "STAR", "METEOR", "FLARE", "SPOT")
 
 
 def read_palette(slug_dir: Path) -> dict:
@@ -37,16 +37,16 @@ def tile(x: int, y: int, name: str, p: dict) -> str:
         f'<rect x="{x + 150 + i * 42}" y="{y + 18}" width="34" height="34" rx="8" fill="{p[k]}"/>'
         for i, k in enumerate(ACCENTS))
     return (
-        f'<rect x="{x}" y="{y}" width="{TILE_W}" height="{TILE_H}" rx="14" fill="{p["HALL"]}"/>'
-        f'<rect x="{x + 14}" y="{y + 60}" width="60" height="22" rx="6" fill="{p["STAGE"]}"/>'
-        f'<rect x="{x + 80}" y="{y + 60}" width="60" height="22" rx="6" fill="{p["WING"]}"/>'
+        f'<rect x="{x}" y="{y}" width="{TILE_W}" height="{TILE_H}" rx="14" fill="{p["NIGHT"]}"/>'
+        f'<rect x="{x + 14}" y="{y + 60}" width="60" height="22" rx="6" fill="{p["DUSK"]}"/>'
+        f'<rect x="{x + 80}" y="{y + 60}" width="60" height="22" rx="6" fill="{p["FADE"]}"/>'
         f'<text x="{x + 16}" y="{y + 38}" font-family="sans-serif" font-size="22" '
-        f'font-weight="bold" fill="{p["SCORE"]}">Aa</text>'
+        f'font-weight="bold" fill="{p["LIGHT"]}">Aa</text>'
         f'<text x="{x + 50}" y="{y + 38}" font-family="sans-serif" font-size="14" '
-        f'fill="{p["SCORE"]}">{name}</text>'
+        f'fill="{p["LIGHT"]}">{name}</text>'
         f'{chips}'
-        f'<rect x="{x + 150}" y="{y + 62}" width="252" height="6" rx="3" fill="{p["LYRIC"]}"/>'
-        f'<rect x="{x + 150}" y="{y + 74}" width="170" height="6" rx="3" fill="{p["REST"]}"/>'
+        f'<rect x="{x + 150}" y="{y + 62}" width="252" height="6" rx="3" fill="{p["DAWN"]}"/>'
+        f'<rect x="{x + 150}" y="{y + 74}" width="170" height="6" rx="3" fill="{p["HAZE"]}"/>'
     )
 
 

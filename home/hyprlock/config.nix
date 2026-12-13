@@ -6,10 +6,10 @@ let
   home = config.home.homeDirectory;
   sc   = if config.myConfig.hiDpi then 2 else 1;
 
-  # The greeter's field outline: colors.mix(SCORE, HALL, 0.45), opaque.
+  # The greeter's field outline: colors.mix(LIGHT, NIGHT, 0.45), opaque.
   ch      = col: i: lib.fromHexString (builtins.substring i 2 (h col));
   hex2    = n: lib.toLower (lib.fixedWidthString 2 "0" (lib.toHexString n));
-  outline = lib.concatMapStrings (i: hex2 ((ch p.SCORE i * 55 + ch p.HALL i * 45 + 50) / 100)) [ 0 2 4 ];
+  outline = lib.concatMapStrings (i: hex2 ((ch p.LIGHT i * 55 + ch p.NIGHT i * 45 + 50) / 100)) [ 0 2 4 ];
 
   # hyprlock works in physical pixels with no output scaling, and font_size is
   # Pango *points* at 96 dpi (pt = px × 3/4). The layout below is in logical px,
@@ -49,9 +49,9 @@ in ''
       contrast    = 1.0
   }
 
-  # ── mark + clock + date — HALL glow, no band (greeter text/icon-shadow) ──
+  # ── mark + clock + date — NIGHT glow, no band (greeter text/icon-shadow) ──
 
-  # nix mark — flat REST silhouette, drmis-managed (state/nix-mark-img).
+  # nix mark — flat HAZE silhouette, drmis-managed (state/nix-mark-img).
   image {
       path          = ${home}/.local/state/nix-mark-img
       size          = ${s markPx}
@@ -59,7 +59,7 @@ in ''
       border_size   = 0
       shadow_passes = 3
       shadow_size   = ${s 10}
-      shadow_color  = rgba(${h p.HALL}f2)
+      shadow_color  = rgba(${h p.NIGHT}f2)
       shadow_boost  = 1.6
       position      = 0, ${s markOff}
       halign        = center
@@ -69,12 +69,12 @@ in ''
   # Clock — greeter clock_text(): 12h unless ~/.cache/quantum_clock/24h is "1".
   label {
       text          = cmd[update:1000] [ "$(cat ~/.cache/quantum_clock/24h 2>/dev/null)" = 1 ] && date +%H:%M || date +"%-I:%M %p"
-      color         = rgba(${h p.SCORE}ff)
+      color         = rgba(${h p.LIGHT}ff)
       font_size     = ${pt 96}
       font_family   = Josefin Sans SemiBold
       shadow_passes = 4
       shadow_size   = ${s 24}
-      shadow_color  = rgba(${h p.HALL}f2)
+      shadow_color  = rgba(${h p.NIGHT}f2)
       shadow_boost  = 2.2
       position      = 0, ${s clockMid}
       halign        = center
@@ -84,12 +84,12 @@ in ''
   # Date
   label {
       text          = cmd[update:60000] date +"%A, %d %B"
-      color         = rgba(${h p.REST}ff)
+      color         = rgba(${h p.HAZE}ff)
       font_size     = ${pt 32}
       font_family   = Josefin Sans
       shadow_passes = 3
       shadow_size   = ${s 12}
-      shadow_color  = rgba(${h p.HALL}f2)
+      shadow_color  = rgba(${h p.NIGHT}f2)
       shadow_boost  = 1.8
       position      = 0, ${s dateOff}
       halign        = center
@@ -106,19 +106,19 @@ in ''
       dots_center       = true
 
       outer_color       = rgba(${outline}ff)
-      inner_color       = rgba(${h p.STAGE}ff)
-      font_color        = rgba(${h p.SCORE}ff)
+      inner_color       = rgba(${h p.DUSK}ff)
+      font_color        = rgba(${h p.LIGHT}ff)
       font_family       = Josefin Sans
       fade_on_empty     = false
       rounding          = ${s 6}
-      check_color       = rgba(${h p.PIANO}ff)
-      fail_color        = rgba(${h p.FORTE}ff)
+      check_color       = rgba(${h p.SPOT}ff)
+      fail_color        = rgba(${h p.FLARE}ff)
       fail_text         = @@SNARK@@
       placeholder_text  =
       hide_input        = false
       shadow_passes     = 1
       shadow_size       = ${s 4}
-      shadow_color      = rgba(${h p.HALL}a6)
+      shadow_color      = rgba(${h p.NIGHT}a6)
       position          = 0, ${s fieldOff}
       halign            = center
       valign            = center

@@ -2,21 +2,46 @@
 let
   artDir = "${config.users.users.${config.myConfig.user}.home}/.local/share/retro-tiles/art";
   tileSystems = builtins.filter (s: s.tile or false)
-    (import ../hosts/retro-systems.nix { inherit pkgs; });
+    (import ../lib/retro-systems.nix { inherit pkgs; });
   # KMS capture grabs the first enabled output and floods "Couldn't get drm
   # fb for plane" (frozen video) when that output is switched off mid-stream.
-  # Dropping to DP-2 alone *before* capture starts, and back after, makes DP-2
+  # Dropping to one monitor *before* capture starts, and back after, makes it
   # the captured monitor and keeps the mode from changing under it.
   kanshictl = "${pkgs.kanshi}/bin/kanshictl";
   # The flag lets `settings` hide monitor switching mid-stream. Path must match
   # STREAM_FLAG in scripts/settings/display.sh. Sunshine is a user service, so
   # XDG_RUNTIME_DIR is set.
+  # kanshi only runs under niri, and its profiles would impose niri's 1.25
+  # scale on Pinnacle (which runs at 1.0). Under Pinnacle, set the outputs
+  # directly over the same wlr-output-management protocol, mirroring the
+  # desktop-stream profile and restoring Pinnacle's own layout afterwards.
+  wlrRandr = "${pkgs.wlr-randr}/bin/wlr-randr";
+  # Connectors move with the cables; resolve them by serial (lib/monitors.nix).
+  monitorPort = "${(import ../lib/monitors.nix { inherit pkgs; }).port}/bin/monitor-port";
+  monitorPorts = ''
+    left=$(${monitorPort} left) || exit 1
+    right=$(${monitorPort} right) || exit 1
+  '';
   streamBegin = pkgs.writeShellScript "stream-begin" ''
     touch "$XDG_RUNTIME_DIR/sunshine-streaming"
+    # 1.75 is for the 65" TV; the Surface asks for 720p and wants 1.25.
+    if [ "$XDG_CURRENT_DESKTOP" = pinnacle ]; then
+      ${monitorPorts}
+      # Surface (below 1080p) streams the left monitor; the TV keeps the right.
+      if [ "''${SUNSHINE_CLIENT_HEIGHT:-1080}" -lt 1080 ]; then
+        exec ${wlrRandr} --output "$right" --off --output "$left" --pos 0,0 --scale 1.25
+      fi
+      exec ${wlrRandr} --output "$left" --off --output "$right" --pos 0,0 --scale 1.75
+    fi
     exec ${kanshictl} switch desktop-stream
   '';
   streamEnd = pkgs.writeShellScript "stream-end" ''
     rm -f "$XDG_RUNTIME_DIR/sunshine-streaming"
+    if [ "$XDG_CURRENT_DESKTOP" = pinnacle ]; then
+      ${monitorPorts}
+      exec ${wlrRandr} --output "$left" --on --pos 0,0 --scale 1 \
+        --output "$right" --pos 1920,0 --scale 1
+    fi
     exec ${kanshictl} switch desktop-dual
   '';
   soloWhileStreaming = [{
@@ -94,7 +119,8 @@ in
 
   # The upstream module's mkDefault true ties with roles/base.nix's mkDefault
   # false. Clients reach Sunshine at its tailnet IP, so mDNS discovery is unused.
-  services.avahi.enable = false;
+  # Above mkDefault only, so a module that needs mDNS (tether) still wins.
+  services.avahi.enable = lib.mkOverride 900 false;
 
   services.sunshine = {
     enable = true;
@@ -135,17 +161,21 @@ in
       # back -- unit "active" but nothing ever binds 47984/47989/47990/48010.
       capture = "kms";
 
+      # Default p1 is NVENC's fastest/worst. The 1660 runs p4 at 1080p60 with ~1 ms
+      # more encode, for cleaner gradients and dark scenes at the same bitrate.
+      nvenc_preset = 4;
+
       # Present a DualShock 4, not the auto-picked DualSense: SDL names the DS4
-      # "PS4 Controller", which is what the rpcs3/dolphin bindings (and every
-      # real pad here) are written against; a virtual DualSense is "PS5 Controller"
-      # and leaves rpcs3 saying "not detected".
+      # "PS4 Controller", which is what the dolphin bindings (and every real
+      # pad here) are written against; a virtual DualSense is "PS5 Controller"
+      # and those bindings miss it.
       gamepad = "ds4";
     };
 
     applications.apps = [
       {
         # The same Pegasus build already indexing every system (including
-        # ps3/gamecube-wii, home/emulation/default.nix) -- launched fresh
+        # gamecube-wii, home/emulation/default.nix) -- launched fresh
         # inside prepko's niri session, same as running it interactively.
         name = "Pegasus";
         cmd = "${pkgs.pegasus-frontend}/bin/pegasus-fe";

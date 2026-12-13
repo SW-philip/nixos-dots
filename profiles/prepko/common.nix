@@ -8,69 +8,6 @@ let
   sqlchYtdlp = pkgs.writeShellScript "yt-dlp-wait" ''
     YT_DLP=${pkgs.yt-dlp}/bin/yt-dlp POPUP_MPV=${pkgs.mpv}/bin/mpv exec ${pkgs.python3}/bin/python3 ${../../scripts/yt-dlp-wait.py} "$@"
   '';
-
-  sqlchHttpBridge = pkgs.writeScript "sqlch-http-bridge" ''
-    #!${pkgs.python3}/bin/python3
-    import json, os, socket
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-
-    PORT = ${toString ports.sqlch-http-bridge}
-    SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "sqlch", "control.sock")
-
-    def sqlch(msg):
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(2.0)
-            s.connect(SOCK)
-            s.sendall((json.dumps(msg) + "\n").encode())
-            buf = b""
-            while not buf.endswith(b"\n"):
-                chunk = s.recv(4096)
-                if not chunk:
-                    break
-                buf += chunk
-        return json.loads(buf.decode("utf-8", errors="replace"))
-
-    class H(BaseHTTPRequestHandler):
-        def _send(self, code, body):
-            b = json.dumps(body).encode()
-            self.send_response(code)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", len(b))
-            self.end_headers()
-            self.wfile.write(b)
-
-        def do_OPTIONS(self):
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.end_headers()
-
-        def do_GET(self):
-            if self.path != "/status":
-                self._send(404, {"error": "not found"}); return
-            try:
-                self._send(200, sqlch({"cmd": "status"}))
-            except Exception as e:
-                self._send(503, {"ok": False, "error": str(e)})
-
-        def do_POST(self):
-            if self.path != "/command":
-                self._send(404, {"error": "not found"}); return
-            try:
-                n = int(self.headers.get("Content-Length", 0))
-                msg = json.loads(self.rfile.read(n))
-                self._send(200, sqlch(msg))
-            except Exception as e:
-                self._send(503, {"ok": False, "error": str(e)})
-
-        def log_message(self, *_): pass
-
-    HTTPServer(("127.0.0.1", PORT), H).serve_forever()
-  '';
 in
 {
   imports = [
@@ -90,13 +27,33 @@ in
     ../../home/on.nix
     ../../home/tunnel.nix
     ../../home/dnslog.nix
+    ../../home/agent-pick.nix
+    ../../home/floorp
     inputs.sqlch.homeManagerModules.default
   ];
 
   sqlch.gui.enable = true;
+  sqlch.gui.bridgeUrl = "http://127.0.0.1:${toString ports.sqlch-http-bridge}";
+
+  # Real towns lettered onto the weather radar (home/waybar/scripts/weather_radar_mpv.py).
+  # Here, not in home/waybar: other accounts get the plain map.
+  xdg.configFile."waybar/radar-places.json".text = builtins.toJSON [
+    { name = "Intercourse"; lat = 40.0376; lon = -76.1058; dx = -34; dy = 5; }
+    { name = "Blue Ball"; lat = 40.1187; lon = -76.0455; dx = -22; dy = -17; }
+    { name = "Bald Friar"; lat = 39.7057; lon = -76.2127; dx = -24; dy = 6; }
+    { name = "Little Heaven"; lat = 39.0418; lon = -75.4566; dx = 6; dy = -7; }
+    { name = "Loveladies"; lat = 39.725; lon = -74.1261; dx = -70; dy = -7; }
+    { name = "Cheesequake"; lat = 40.4248; lon = -74.2876; dx = -46; dy = 3; }
+  ];
 
   # Firefox homepage (home/firefox). palette.css beside it is written by the theme engine.
-  xdg.dataFile."startpage/index.html" = { source = ../../home/startpage/index.html; force = true; };
+  # Immich lives on desktop; the Surface reaches it over the tailnet.
+  xdg.dataFile."startpage/index.html" = {
+    text = builtins.replaceStrings [ "@immichUrl@" ]
+      [ "http://${if config.myConfig.isDesktop then "localhost" else inventory.desktop.ip}:${toString ports.immich}" ]
+      (builtins.readFile ../../home/startpage/index.html);
+    force = true;
+  };
   home.sessionVariables.CLAUDE_ENV_FILE = "$HOME/.claude/.env";
 
   systemd.user.services = {
@@ -107,7 +64,8 @@ in
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
-        ExecStart = "${pkgs.bash}/bin/bash -c 'set -a; . /run/secrets/spotify_env; set +a; exec ${pkgs.sqlch}/bin/sqlch daemon'";
+        ExecStart = "${pkgs.sqlch}/bin/sqlch daemon";
+        EnvironmentFile = "/run/secrets/spotify_env";
         Restart = "on-failure";
         # mpv children (video + ytdl cache) live in this cgroup; 300M OOM-killed
         # the whole unit, window and all, as soon as a video source started.
@@ -120,19 +78,21 @@ in
 
     sqlch-http-bridge = {
       Unit = {
-        Description = "sqlch HTTP bridge for Firefox startpage";
+        Description = "sqlch HTTP bridge for the startpage and fleet peers";
         After = [ "sqlch-daemon.service" "graphical-session.target" ];
         BindsTo = [ "sqlch-daemon.service" ];
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
-        ExecStart = "${sqlchHttpBridge}";
+        ExecStart = "${pkgs.python3}/bin/python3 ${../../scripts/sqlch-http-bridge.py} ${toString ports.sqlch-http-bridge} ${config.myConfig.self} ${config.myConfig.peer}=${inventory.${config.myConfig.peer}.ip}";
         Restart = "on-failure";
         RestartSec = "3s";
       };
       Install.WantedBy = [ "graphical-session.target" ];
     };
   };
+
+  waybar.sqlch.bridgePort = ports.sqlch-http-bridge;
 
   programs.zsh.shellAliases = {
       lb = "sudo rm -f /boot/EFI/systemd/systemd-bootx64.efi /boot/EFI/BOOT/BOOTX64.EFI && sudo rm -f /boot/EFI/Linux/nixos-*.efi";
@@ -171,7 +131,7 @@ in
     # `*`: ssh keeps the first value it sees per option.
     settings = let
       patterns = lib.concatLists (lib.mapAttrsToList
-        (name: h: [ name h.ts h.ip "${name}.*.ts.net" "${h.ts}.*.ts.net" ]) inventory);
+        (name: h: [ name h.ts "${name}.*.ts.net" "${h.ts}.*.ts.net" ] ++ lib.optional (h.ip != null) h.ip) inventory);
     in {
       fleet = lib.hm.dag.entryBefore [ "*" ] {
         header = "Host ${lib.concatStringsSep " " patterns}";
@@ -190,20 +150,16 @@ in
   home.packages = with pkgs; [
     claude-code
     sqlch            # prepko only: it has a YouTube source, so never system-wide
+    snowhush         # weather snow/rain over Pinnacle (home/pinnacle/config/snowhush.lua); noncommercial licence
     (writeShellScriptBin "get-theme" ''
       exec ${pythonEnv}/bin/python3 ~/nixos/scripts/auto-theme.py "$@"
     '')
-
-    (writeShellScriptBin "scrape" ''
-      exec ~/nixos/scripts/skyscraper-scrape.sh "$@"
-    '')
-
-    (writeShellScriptBin "openb64" ''
-      exec ~/nixos/scripts/openb64.sh "$@"
-    '')
-
-    (writeShellScriptBin "extract-to-backup" ''
-      exec ~/nixos/scripts/extract-to-backup.sh "$@"
-    '')
-  ];
+  ] ++ lib.mapAttrsToList
+    (name: script: writeShellScriptBin name ''exec ~/nixos/scripts/${script} "$@"'')
+    {
+      scrape = "skyscraper-scrape.sh";
+      openb64 = "openb64.sh";
+      extract-to-backup = "extract-to-backup.sh";
+      snowhush-try = "snowhush-try.sh";
+    };
 }

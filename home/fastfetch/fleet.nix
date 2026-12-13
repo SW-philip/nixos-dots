@@ -2,10 +2,10 @@
 { pkgs, lib, an, rs, p }:
 let
   colourEnv = ''
-    export FF_OK=${lib.escapeShellArg (an p.FIFTH)}
-    export FF_WARN=${lib.escapeShellArg (an p.FERMATA)}
-    export FF_BAD=${lib.escapeShellArg (an p.FORTE)}
-    export FF_DIM=${lib.escapeShellArg (an p.REST)}
+    export FF_OK=${lib.escapeShellArg (an p.MOON)}
+    export FF_WARN=${lib.escapeShellArg (an p.AURORA)}
+    export FF_BAD=${lib.escapeShellArg (an p.FLARE)}
+    export FF_DIM=${lib.escapeShellArg (an p.HAZE)}
     export FF_RS=${lib.escapeShellArg rs}
   '';
   wrap = { name, file, inputs, pre ? "" }: pkgs.writeShellApplication {

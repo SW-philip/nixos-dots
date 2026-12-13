@@ -109,7 +109,7 @@ def main():
                 sys.exit(1)
         else:
             family_dirs = [d for d in sorted(THEMES_ROOT.iterdir()) if d.is_dir()]
-        seeds_keys = ("HALL", "TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT")
+        seeds_keys = ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS")
         ok = fail = skip = 0
         for fam_dir in family_dirs:
             print(f"\n── {fam_dir.name} ──")
@@ -129,7 +129,7 @@ def main():
                 try:
                     if args.force:
                         # --force: re-derive the palette from seed colors (requires seeds).
-                        # Musical .sh stores them as SEED_*; legacy files used bare names.
+                        # A generated .sh stores them as SEED_*; legacy files used bare names.
                         raw = _read_sh_palette(sh_path)
                         initial = {k: raw[f"SEED_{k}"] if f"SEED_{k}" in raw else raw.get(k)
                                    for k in seeds_keys}
@@ -144,7 +144,7 @@ def main():
                     else:
                         # Default: regenerate derived files (wallpaper) from the existing
                         # palette — preserves palette-*.sh, needs no seeds. This is what makes
-                        # `drmis regen` work on musical themes, which carry no BASE/LOVE seeds.
+                        # `drmis regen` work on themes stored in the hrzn palette, which carry no BASE/LOVE seeds.
                         register_theme(slug, {}, "batch", force=False, output_dir=theme_dir)
                     print(f"  ✅ {slug}")
                     ok += 1
@@ -162,9 +162,9 @@ def main():
         name = variant_display[variant]
 
         official = fetch_rose_pine_palette(variant)
-        seeds = {k: official[k] for k in ("HALL", "TONIC", "MEDIANT", "DOMINANT", "SUBDOMINANT") if k in official}
+        seeds = {k: official[k] for k in ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS") if k in official}
         p = derive_full_palette(seeds, rp_strength=args.rp_strength, family="Rose-Pine")
-        for k in ("STAGE", "WING", "BAR", "REST", "SCORE", "SUBMEDIANT", "SUPERTONIC", "MUTE"):
+        for k in ("DUSK", "FADE", "HORIZON", "HAZE", "LIGHT", "SATURN", "JUPITER", "GLOAM"):
             if k in official:
                 p[k] = official[k]
 
@@ -179,7 +179,7 @@ def main():
         if len(codes) != 5:
             print("❌ Error: --manual requires exactly 5 hex codes (base,love,rose,pine,foam)")
             return
-        initial = {"HALL": codes[0], "TONIC": codes[1], "MEDIANT": codes[2], "DOMINANT": codes[3], "SUBDOMINANT": codes[4]}
+        initial = {"NIGHT": codes[0], "MARS": codes[1], "VENUS": codes[2], "NEPTUNE": codes[3], "URANUS": codes[4]}
         p = derive_full_palette(initial, rp_strength=args.rp_strength)
         slug, _ = register_theme("Manual Theme", p, "manual", force=args.force, output_dir=output_dir, raw_seeds=initial)
         if not args.register_only:
@@ -192,7 +192,7 @@ def main():
         if res:
             p = res["palette"]
             print(f"Query: {res['query']} -> {res['palette_name']}")
-            print(f"Colors: {', '.join([p['HALL'], p['TONIC'], p['SUPERTONIC'], p['SUBMEDIANT']])}")
+            print(f"Colors: {', '.join([p['NIGHT'], p['MARS'], p['JUPITER'], p['SATURN']])}")
         else:
             print("No results found.")
         return

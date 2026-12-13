@@ -1,19 +1,17 @@
-"""pit_bg — a decaying recursive pattern for the niri overview backdrop.
+"""pit_bg — recursive, half-forgotten workspaces for the niri overview backdrop.
 
-The screen is split recursively into nested frames, echoing the workspace
-cards that shrink toward the centre in the overview. Near the centre the
-structure is whole and orderly; outward it decays: cells subdivide deeper,
-lose quadrants Sierpinski-style, crack loose, tilt and drift outward and
-down, and finally crumble into fractal dust at the screen edges. Colours
-come from the theme (HALL ground, SCORE ink, ROOT/FERMATA accents), so the
-pit belongs to the same family as the wallpaper. Seeded, so a theme always
-renders the same pattern. Imported by make-splotch-bg.py; also runnable on
-its own:
+A workspace holds eight panes and a smaller copy of itself; every pane is in
+turn a fractal of nested panes, built from the waybar/eww kit: FADE and DUSK
+fills, leaf corners, MOON edges with an inset mat line, LIGHT hairlines, accents
+small and rare. Light falls from the top left: most shapes are slabs standing off
+whatever they hang on, PIT ones are wells cut into it. The shapes are written
+to wallpaper-pit.json for pit-fall to zoom through and dissolve; the PNG is a
+still of the same thing (the swaybg fallback). Seeded, so a theme always
+renders the same pattern. Imported by make-splotch-bg.py; also runnable alone:
 
   pit_bg.py <theme-dir>
 """
 import json
-import math
 import random
 import re
 import shutil
@@ -22,12 +20,14 @@ import sys
 from pathlib import Path
 
 W, H = 1920, 1080
-VANISH = (W / 2, H / 2)
-MAX_DEPTH = 13
-MIN_SIDE = 5
-# share of decayed shards left out of the PNG for the pit-fall animator to own
-LOOSE_SHARE = 0.3
-DECAY_GRID = (48, 27)
+LEVELS = 6  # distinct workspaces; the endless zoom cycles through them
+# The spine pane has the screen's aspect, so it can hold the whole picture again.
+# Its fixed point sits far left, in the strip the overview cards leave uncovered.
+SPINE = (0.035, 0.30, 0.46)  # x, y, scale
+PANES = [(.035, .035, .28, .235), (.335, .035, .16, .235), (.515, .035, .205, .50), (.515, .565, .205, .40),
+         (.74, .035, .225, .30), (.74, .365, .225, .60), (.035, .79, .20, .175), (.255, .79, .24, .175)]
+# accents are notes, not surfaces: SUN is waybar's active chip, the rest its icons
+NOTES = ("SUN", "SUN", "AURORA", "HAZE", "METEOR", "MOON")
 
 
 def _palette(theme_dir):
@@ -35,157 +35,210 @@ def _palette(theme_dir):
     for f in Path(theme_dir).glob("palette-*.sh"):
         for m in re.finditer(r'export (\w+)="(#[0-9a-fA-F]{6})"', f.read_text()):
             out[m.group(1)] = m.group(2)
+        for m in re.finditer(r'export (UMBRA_(?:RGB|A_\w+))="([0-9.,]+)"', f.read_text()):
+            out[m.group(1)] = m.group(2)
     return out
 
 
-def _smooth(e0, e1, x):
-    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
-    return t * t * (3 - 2 * t)
+class _Art:
+    """Emits shapes [x, y, w, h, r_leaf, r_tip, fill, stroke, stroke_op, width, mat, lift]:
+    r_leaf rounds top-left and bottom-right, r_tip the other two; mat is the inset
+    of a second line in the stroke colour (0 for none); lift is how far it stands off
+    (or, if negative, sinks into) the surface behind it; outlines have none."""
 
+    def __init__(self, pal):
+        self.ground = pal.get("NIGHT", "#080808")  # palette-lint: ok (fallback when the palette lacks the var)
+        self.ink = pal.get("LIGHT", "#e8e8e8")  # palette-lint: ok
+        self.wing = pal.get("FADE", self.ground)
+        self.stage = pal.get("DUSK", self.ground)
+        self.pit = pal.get("PIT", self.ground)
+        self.edge = pal.get("MOON", self.ink)
+        self.notes = [pal[k] for k in NOTES if k in pal] or [self.ink]
+        rgb = [int(v) for v in pal.get("UMBRA_RGB", "0,0,0").split(",")]
+        dark = float(pal.get("UMBRA_A_DROP", 0.5))
+        if _luma(self.ground) > 128:
+            # light themes tint UMBRA_RGB, and a shadow this long glows unless it's darkened
+            rgb = [round(v * 0.55 + int(self.ink[i:i + 2], 16) * 0.45) for v, i in zip(rgb, (1, 3, 5))]
+            dark *= 0.6
+        self.shadow = [*rgb, dark]
+        # LIGHT is the text colour, so on a light theme the paper is the light
+        self.light = max((self.ink, self.ground), key=_luma)
 
-class _Field:
-    """Decay in [0,1]: 0 at the centre, 1 at the corners, roughened by a few
-    random sine waves so the crumbling front is ragged, not a clean ellipse."""
+    @staticmethod
+    def lift(w, h):
+        return round(max(1.5, min(14, min(w, h) * 0.09)), 2)
 
-    def __init__(self, rng):
-        self.waves = [(rng.uniform(0.002, 0.007), rng.uniform(0, math.tau),
-                       rng.uniform(0, math.tau), rng.uniform(0.04, 0.09)) for _ in range(6)]
+    def leaf(self, w, h, big):
+        """13/3 for chips, 24/6 for panels, scaled down with the smallest squares."""
+        a, b = (24, 6) if big else (13, 3)
+        k = min(1.0, min(w, h) * 0.3 / a)
+        return a * k, max(1.0, b * k)
 
-    def __call__(self, x, y):
-        dx, dy = (x - VANISH[0]) / (W / 2), (y - VANISH[1]) / (H / 2)
-        r = math.hypot(dx, dy) / math.sqrt(2)
-        n = sum(a * math.sin(f * (x * math.cos(d) + y * math.sin(d)) + p)
-                for f, d, p, a in self.waves)
-        return _smooth(0.22, 0.95, r + n)
+    def panel(self, out, x, y, w, h, under):
+        fill = self.stage if under == self.wing else self.wing
+        mat = 5 if min(w, h) > 60 else 3 if min(w, h) > 30 else 0
+        out.append([x, y, w, h, *self.leaf(w, h, True), fill, self.edge, 0.8, 1.1, mat, self.lift(w, h)])
+        return fill
 
+    def chip(self, out, x, y, w, h, under):
+        fill = self.pit if under == self.stage else self.stage
+        out.append([x, y, w, h, *self.leaf(w, h, False), fill, self.ink, 0.15, 1, 0,
+                    self.lift(w, h) * (-1 if fill == self.pit else 0.6)])
+        return fill
 
-def build(theme_dir, loose=None):
-    """SVG for the pit. With a `loose` list, a share of the decayed shards is
-    collected there (rest pose and style, in W×H space) instead of drawn, and a
-    coarse decay grid plus the colours are added, for pit-fall to animate."""
-    pal = _palette(theme_dir)
-    ground = pal.get("HALL", "#080808")  # palette-lint: ok (fallback when the palette lacks the var)
-    ink = pal.get("SCORE", "#e8e8e8")  # palette-lint: ok
-    accents = [pal.get(k) for k in ("ROOT", "FERMATA", "SOTTO") if pal.get(k)] or [ink]
-    rng = random.Random(7)
-    pick = random.Random(11)  # separate stream so the static layout never shifts
-    decay = _Field(rng)
-    vx, vy = VANISH
+    def note(self, out, x, y, w, h, rng):
+        out.append([x, y, w, h, *self.leaf(w, h, False), rng.choice(self.notes), self.ink, 0.15, 1, 0, self.lift(w, h)])
 
-    frames, shards = [], []
-
-    def leaf(x, y, w, h, depth, d):
-        cx, cy = x + w / 2, y + h / 2
-        gap = 1.5 + 2.5 * d
-        x, y, w, h = x + gap, y + gap, w - 2 * gap, h - 2 * gap
-        if w < 1.5 or h < 1.5:
+    def pane(self, out, x, y, w, h, under, rng, depth=0):
+        if w < 8 or h < 8:
             return
-        # loose pieces: drift away from the centre and sag downward
-        drift = d ** 2.2
-        ox, oy = cx - vx, cy - vy
-        norm = math.hypot(ox, oy) or 1
-        push = drift * rng.uniform(10, 70)
-        tx = ox / norm * push + rng.uniform(-1, 1) * 18 * drift
-        ty = oy / norm * push + drift * rng.uniform(15, 110)
-        rot = rng.uniform(-1, 1) * 38 * drift
-        colour = rng.choice(accents) if rng.random() < 0.25 + 0.5 * d else ink
-        op = (0.45 - 0.12 * depth / MAX_DEPTH) * (1 - 0.55 * d)
-        width = max(0.6, 2.4 - depth * 0.2 - d)
-        tf = f' transform="translate({tx:.1f} {ty:.1f}) rotate({rot:.1f} {cx:.1f} {cy:.1f})"' if drift > 0.01 else ""
-        fill_col, fop = None, 0.0
-        if rng.random() < 0.08 + 0.3 * d:
-            fill_col, fop = rng.choice(accents), round(op * rng.uniform(0.08, 0.3), 3)
-        fill = f' fill="{fill_col}" fill-opacity="{fop:.3f}"' if fill_col else ' fill="none"'
-        if loose is not None and d > 0.5 and w * h > 30 and pick.random() < LOOSE_SHARE:
-            loose.append({"x": round(x, 1), "y": round(y, 1), "w": round(w, 1), "h": round(h, 1),
-                          "tx": round(tx, 1), "ty": round(ty, 1), "rot": round(rot, 1), "d": round(d, 3),
-                          "stroke": colour, "sop": round(op, 3), "width": round(width, 2),
-                          "fill": fill_col, "fop": fop})
+        small = max(w, h) < 75
+        if depth and small and rng.random() < 0.13:
+            self.note(out, x, y, w, h, rng)
             return
-        target = shards if d > 0.35 else frames
-        target.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}"{fill} '
-                      f'stroke="{colour}" stroke-opacity="{op:.3f}" stroke-width="{width:.2f}"{tf}/>')
-
-    def split(x, y, w, h, depth):
-        d = decay(x + w / 2, y + h / 2)
-        # cell size shrinks with decay: whole slabs near the centre, grit at the edges
-        target = 300 * (1 - d) ** 1.6 + 7
-        want = depth < 3 or max(w, h) > target * rng.uniform(0.7, 1.4)
-        if depth >= MAX_DEPTH or min(w, h) < MIN_SIDE * 2 or not want:
-            leaf(x, y, w, h, depth, d)
-            return
-        if depth >= 3 and d > 0.5 and rng.random() < 0.75:
-            # Sierpinski decay: quarter the cell and lose one or more quarters
-            hw, hh = w / 2, h / 2
-            quads = [(x, y), (x + hw, y), (x, y + hh), (x + hw, y + hh)]
-            lost = rng.sample(range(4), 1 if d < 0.85 else rng.randint(1, 3))
-            for i, (qx, qy) in enumerate(quads):
-                if i not in lost:
-                    split(qx, qy, hw, hh, depth + 1)
-            return
-        if depth >= 4 and d < 0.45 and rng.random() < 0.4 and min(w, h) > 40:
-            # intact core: a frame with a smaller copy of itself inside
-            leaf(x, y, w, h, depth, d)
-            m = rng.uniform(0.06, 0.14)
-            split(x + w * m, y + h * m, w * (1 - 2 * m), h * (1 - 2 * m), depth + 1)
-            return
-        t = rng.uniform(0.38, 0.62)
-        if w / h >= (W / H) * rng.uniform(0.7, 1.3):
-            split(x, y, w * t, h, depth + 1)
-            split(x + w * t, y, w * (1 - t), h, depth + 1)
+        style = rng.random()
+        if depth and style < 0.10:
+            # only the edge is remembered
+            out.append([x, y, w, h, *self.leaf(w, h, False), None, self.ink, 0.22, 1, 0, 0])
+            fill = under
+        elif depth and style < 0.20:
+            # double exposure: the same chip, hung slightly wrong
+            o = min(6, min(w, h) * 0.08)
+            out.append([x - o, y + o, w, h, *self.leaf(w, h, False), None, self.edge, 0.35, 1, 0, 0])
+            fill = self.chip(out, x, y, w, h, under)
+        elif not depth or style < 0.52:
+            fill = self.panel(out, x, y, w, h, under)
         else:
-            split(x, y, w, h * t, depth + 1)
-            split(x, y + h * t, w, h * (1 - t), depth + 1)
+            fill = self.chip(out, x, y, w, h, under)
+        if depth > 5 or min(w, h) < 26:
+            return
+        m = min(w, h) * rng.uniform(0.05, 0.08) + (8 if min(w, h) > 60 else 2)
+        ix, iy, iw, ih = x + m, y + m, w - 2 * m, h - 2 * m
+        kind = rng.random()
+        if kind < 0.14:
+            # a frame in a frame in a frame
+            f, k = fill, 0
+            while min(iw, ih) > 14 and k < 4:
+                f = self.panel(out, ix, iy, iw, ih, f) if k % 2 else self.chip(out, ix, iy, iw, ih, f)
+                g = min(iw, ih) * 0.14
+                ix, iy, iw, ih, k = ix + g, iy + g, iw - 2 * g, ih - 2 * g, k + 1
+            if rng.random() < 0.35 and min(iw, ih) < 60:
+                self.note(out, ix, iy, iw, ih, rng)
+        elif kind < 0.28 and depth:
+            return  # a blank: nothing left inside
+        elif kind < 0.50:
+            self.shards(out, ix, iy, iw, ih, fill, rng, 0)
+        else:
+            self.columns(out, ix, iy, iw, ih, fill, rng, depth + 1)
 
-    split(0, 0, W, H, 0)
+    def columns(self, out, x, y, w, h, under, rng, depth):
+        """A niri strip in any box: columns, some of them stacked."""
+        n = rng.choice((1, 2, 2, 3)) if w > h * 0.8 else 1
+        widths = [rng.choice((1, 1.5, 2)) for _ in range(n)]
+        g = min(w, h) * 0.04 + 2
+        for cw in widths:
+            bw = w * cw / sum(widths)
+            rows = rng.choice((1, 2, 2, 3)) if h > bw * 0.6 else 1
+            for i in range(rows):
+                if rng.random() < 0.9:
+                    self.pane(out, x + g / 2, y + i * h / rows + g / 2, bw - g, h / rows - g, under, rng, depth)
+            x += bw
 
-    # fractal dust shed past the crumbling front
-    dust = []
-    for _ in range(900):
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        d = decay(x, y)
-        if rng.random() > d ** 1.5:
-            continue
-        s = rng.uniform(1, 4.5) * (0.5 + d)
-        y += d * rng.uniform(0, 60)
-        c = rng.choice(accents) if rng.random() < 0.5 else ink
-        dust.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{s:.1f}" height="{s:.1f}" fill="{c}" '
-                    f'fill-opacity="{rng.uniform(0.08, 0.35) * d:.3f}" '
-                    f'transform="rotate({rng.uniform(0, 90):.0f} {x:.1f} {y:.1f})"/>')
+    def shards(self, out, x, y, w, h, under, rng, depth):
+        """Sierpinski decay: quarter the pane, lose a quarter, repeat."""
+        lost = rng.randrange(4)
+        for i in range(4):
+            if i == lost:
+                continue
+            qx, qy, qw, qh = x + (i % 2) * w / 2, y + (i // 2) * h / 2, w / 2, h / 2
+            if depth < 3 and min(qw, qh) > 13 and rng.random() < 0.72:
+                self.shards(out, qx, qy, qw, qh, under, rng, depth + 1)
+                continue
+            g = min(qw, qh) * 0.08
+            box = (qx + g, qy + g, qw - 2 * g, qh - 2 * g)
+            if max(qw, qh) < 60 and rng.random() < 0.09:
+                self.note(out, *box, rng)
+            elif rng.random() < 0.2:
+                out.append([*box, *self.leaf(qw, qh, False), None, self.ink, 0.2, 1, 0, 0])
+            else:
+                fill = self.pit if under == self.stage else self.stage
+                if rng.random() < 0.25:
+                    fill = self.wing if under != self.wing else self.pit
+                out.append([*box, *self.leaf(qw, qh, False), fill, self.ink, 0.15, 1, 0,
+                            self.lift(qw, qh) * (-1 if fill == self.pit else 0.8)])
 
-    if loose is not None:
-        gx, gy = DECAY_GRID
-        loose.append({"meta": {"W": W, "H": H, "ink": ink, "accents": accents,
-                               "decay": [[round(decay((i + 0.5) * W / gx, (j + 0.5) * H / gy), 3)
-                                          for i in range(gx)] for j in range(gy)]}})
-    glow = accents[0]
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">
-<defs>
-<filter id="bloom" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/></filter>
-<filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="3"/>
-  <feColorMatrix type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0.9 0.9 0.9 0 -0.9"/>
-</filter>
-<radialGradient id="core" cx="{vx}" cy="{vy}" r="{W * 0.55:.0f}" gradientUnits="userSpaceOnUse">
-  <stop offset="0" stop-color="{glow}" stop-opacity="0.10"/>
-  <stop offset="0.5" stop-color="{glow}" stop-opacity="0.03"/>
-  <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
-</radialGradient>
-<radialGradient id="vignette" cx="{vx}" cy="{vy}" r="{W * 0.62:.0f}" gradientUnits="userSpaceOnUse">
-  <stop offset="0.55" stop-color="{ground}" stop-opacity="0"/>
-  <stop offset="1" stop-color="{ground}" stop-opacity="0.55"/>
-</radialGradient>
-</defs>
-<rect width="{W}" height="{H}" fill="{ground}"/>
-<rect width="{W}" height="{H}" fill="url(#core)"/>
-<g filter="url(#bloom)" opacity="0.6">{"".join(shards)}</g>
-<g>{"".join(frames)}</g>
-<g>{"".join(shards)}</g>
-<g>{"".join(dust)}</g>
-<rect width="{W}" height="{H}" filter="url(#grain)" opacity="0.35"/>
-<rect width="{W}" height="{H}" fill="url(#vignette)"/>
-</svg>
-'''
+    def level(self, n):
+        rng = random.Random(n * 7919 + 13)
+        bg = (self.ground, self.pit)[n % 2]
+        hang = random.Random(n * 31 + 7)  # separate stream, so heights don't disturb the pattern
+        panes = []
+        for _, _, pw, ph in PANES:
+            shapes = []
+            # a third of the top panes hang as DUSK, the rest as FADE
+            self.pane(shapes, 0, 0, pw * W, ph * H, self.wing if rng.random() < 0.4 else bg, rng)
+            # the top panes hang at different distances from the wall
+            shapes[0][-1] = hang.choice((10, 16, 24, 32))
+            panes.append([[round(v, 2) if isinstance(v, float) else v for v in s] for s in shapes])
+        return {"hue": self.edge, "bg": bg, "panes": panes}
+
+
+def _luma(hexcol):
+    r, g, b = (int(hexcol[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def _leaf_path(x, y, w, h, a, b):
+    return (f"M{x + a:.2f} {y:.2f}H{x + w - b:.2f}A{b} {b} 0 0 1 {x + w:.2f} {y + b:.2f}V{y + h - a:.2f}"
+            f"A{a} {a} 0 0 1 {x + w - a:.2f} {y + h:.2f}H{x + b:.2f}A{b} {b} 0 0 1 {x:.2f} {y + h - b:.2f}"
+            f"V{y + a:.2f}A{a} {a} 0 0 1 {x + a:.2f} {y:.2f}Z")
+
+
+def build(levels, art):
+    """SVG still: the levels nested into the spine, some panes half gone."""
+    *rgb, alpha = art.shadow
+    cast = "#" + "".join(f"{v:02x}" for v in rgb)
+
+    def paths(shapes):
+        for x, y, w, h, a, b, fill, stroke, sop, sw, mat, lift in shapes:
+            if lift > 0:
+                for i in range(6, 0, -1):
+                    g = lift * (i / 6 * 1.1 - 0.3)
+                    yield (f'<path d="{_leaf_path(x - g + lift * 0.45, y - g + lift * 0.85, w + 2 * g, h + 2 * g, max(1, a + g), max(1, b + g))}" '
+                           f'fill="{cast}" opacity="{alpha * 0.26:.3f}"/>')
+                t = lift * 0.28
+                side = _leaf_path(x + t * 0.5, y + t, w, h, a, b)
+                yield f'<path d="{side}" fill="{fill}"/><path d="{side}" fill="{cast}" opacity="0.45"/>'
+            yield (f'<path d="{_leaf_path(x, y, w, h, a, b)}" fill="{fill or "none"}" '
+                   f'stroke="{stroke}" stroke-opacity="{sop}" stroke-width="{sw}"/>')
+            if fill and lift:
+                face = _leaf_path(x, y, w, h, a, b)
+                yield f'<path d="{face}" fill="url(#{"lit" if lift > 0 else "well"})"/>'
+                yield f'<path d="{face}" fill="none" stroke="url(#{"rim" if lift > 0 else "lip"})" stroke-width="1.2"/>'
+            if mat:
+                yield (f'<path d="{_leaf_path(x + mat, y + mat, w - 2 * mat, h - 2 * mat, max(1, a - mat), max(1, b - mat))}" '
+                       f'fill="none" stroke="{stroke}" stroke-opacity="0.35"/>')
+
+    def ramp(name, *stops):
+        s = "".join(f'<stop offset="{o}" stop-color="{c}" stop-opacity="{p}"/>' for o, c, p in stops)
+        return f'<linearGradient id="{name}" x1="0" y1="0" x2="1" y2="1">{s}</linearGradient>'
+
+    lt = art.light
+    defs = (ramp("lit", (0, lt, 0.11), (0.45, lt, 0), (0.55, cast, 0), (1, cast, 0.34))
+            + ramp("rim", (0, lt, 0.5), (0.5, lt, 0.05), (1, cast, 0.5))
+            + ramp("well", (0, cast, 0.6), (0.6, cast, 0.1), (1, lt, 0.03))
+            + ramp("lip", (0, cast, 0.6), (0.5, lt, 0), (1, lt, 0.3)))
+    sx, sy, sc = SPINE
+    rng = random.Random(5)
+    body = ""
+    for lv in reversed(levels):
+        panes = "".join(f'<g transform="translate({px * W} {py * H})" opacity="{rng.uniform(0.35, 1):.2f}">{"".join(paths(p))}</g>'
+                        for (px, py, _, _), p in zip(PANES, lv["panes"]))
+        inner = f'<g transform="translate({sx * W} {sy * H}) scale({sc})">{body}</g>' if body else ""
+        body = (f'<path d="{_leaf_path(0, 0, W, H, 48, 12)}" fill="{lv["bg"]}" stroke="{lv["hue"]}" '
+                f'stroke-opacity="0.5" stroke-width="2"/>'
+                f'<path d="{_leaf_path(0, 0, W, H, 48, 12)}" fill="url(#well)"/>{panes}{inner}')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">'
+            f'<defs>{defs}</defs><rect width="{W}" height="{H}" fill="{art.ground}"/>{body}</svg>')
 
 
 def render(theme_dir):
@@ -194,10 +247,12 @@ def render(theme_dir):
         sys.exit("pit_bg: 'resvg' not found on PATH")
     svg = theme_dir / "wallpaper-pit.svg"
     png = theme_dir / "wallpaper-pit.png"
-    loose = []
-    svg.write_text(build(theme_dir, loose))
-    meta = loose.pop()["meta"]
-    (theme_dir / "wallpaper-pit.json").write_text(json.dumps(dict(meta, pieces=loose)))
+    art = _Art(_palette(theme_dir))
+    levels = [art.level(n) for n in range(LEVELS)]
+    svg.write_text(build(levels, art))
+    (theme_dir / "wallpaper-pit.json").write_text(json.dumps(
+        {"W": W, "H": H, "ground": art.ground, "shadow": art.shadow, "light": art.light,
+         "spine": SPINE, "panes": PANES, "levels": levels}))
     subprocess.run(["resvg", "--width", str(W), "--height", str(H), str(svg), str(png)], check=True)
     svg.unlink()
     return png

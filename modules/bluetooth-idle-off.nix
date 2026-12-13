@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, sandbox, ... }:
 let
   idleOffScript = pkgs.writeShellApplication {
     name = "bluetooth-idle-off";
@@ -100,7 +100,7 @@ in
     after = [ "bluetooth.service" ];
     bindsTo = [ "bluetooth.service" ];
     wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
+    serviceConfig = sandbox // {
       ExecStart = "${idleOffScript}/bin/bluetooth-idle-off";
       Restart = "always";
       RestartSec = 2;
@@ -110,29 +110,8 @@ in
       # allows any user to call org.bluez, so this needs no capabilities,
       # no device nodes, and no network of its own.
       DynamicUser = true;
-      NoNewPrivileges = true;
-      ProtectSystem = "strict";
-      ProtectHome = true;
-      PrivateTmp = true;
-      PrivateDevices = true;
-      ProtectKernelTunables = true;
-      ProtectKernelModules = true;
-      ProtectKernelLogs = true;
-      ProtectControlGroups = true;
-      ProtectClock = true;
-      ProtectHostname = true;
-      ProtectProc = "invisible";
-      ProcSubset = "pid";
-      RestrictSUIDSGID = true;
-      RestrictNamespaces = true;
-      RestrictRealtime = true;
       RestrictAddressFamilies = [ "AF_UNIX" ];
-      LockPersonality = true;
-      RemoveIPC = true;
       MemoryDenyWriteExecute = true;
-      SystemCallFilter = [ "@system-service" ];
-      SystemCallArchitectures = "native";
-      CapabilityBoundingSet = [ ];
       UMask = "0077";
     };
   };

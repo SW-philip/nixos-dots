@@ -1,0 +1,848 @@
+diff --git a/api/lua/pinnacle/grpc/defs.lua b/api/lua/pinnacle/grpc/defs.lua
+index 836990c2..9b1d4cc2 100644
+--- a/api/lua/pinnacle/grpc/defs.lua
++++ b/api/lua/pinnacle/grpc/defs.lua
+@@ -1174,6 +1174,13 @@ local pinnacle_v1_Backend = {
+ ---@field window_id integer?
+ ---@field decoration_mode pinnacle.window.v1.DecorationMode?
+ 
++---@class pinnacle.window.v1.SetCornerRadiusRequest
++---@field window_id integer?
++---@field top_left number?
++---@field top_right number?
++---@field bottom_right number?
++---@field bottom_left number?
++
+ ---@class pinnacle.window.v1.MoveToTagRequest
+ ---@field window_id integer?
+ ---@field tag_id integer?
+@@ -1590,6 +1597,7 @@ pinnacle.window.v1.SetMaximizedRequest = {}
+ pinnacle.window.v1.SetFloatingRequest = {}
+ pinnacle.window.v1.SetFocusedRequest = {}
+ pinnacle.window.v1.SetDecorationModeRequest = {}
++pinnacle.window.v1.SetCornerRadiusRequest = {}
+ pinnacle.window.v1.MoveToTagRequest = {}
+ pinnacle.window.v1.SetTagRequest = {}
+ pinnacle.window.v1.SetTagsRequest = {}
+@@ -2913,6 +2921,23 @@ pinnacle.window.v1.WindowService.SetDecorationMode.response = ".google.protobuf.
+ function Client:pinnacle_window_v1_WindowService_SetDecorationMode(data)
+     return self:unary_request(pinnacle.window.v1.WindowService.SetDecorationMode, data)
+ end
++pinnacle.window.v1.WindowService.SetCornerRadius = {}
++pinnacle.window.v1.WindowService.SetCornerRadius.service = "pinnacle.window.v1.WindowService"
++pinnacle.window.v1.WindowService.SetCornerRadius.method = "SetCornerRadius"
++pinnacle.window.v1.WindowService.SetCornerRadius.request = ".pinnacle.window.v1.SetCornerRadiusRequest"
++pinnacle.window.v1.WindowService.SetCornerRadius.response = ".google.protobuf.Empty"
++
++---Performs a unary request.
++---
++---@nodiscard
++---
++---@param data pinnacle.window.v1.SetCornerRadiusRequest
++---
++---@return google.protobuf.Empty | nil response
++---@return string | nil error An error string, if any
++function Client:pinnacle_window_v1_WindowService_SetCornerRadius(data)
++    return self:unary_request(pinnacle.window.v1.WindowService.SetCornerRadius, data)
++end
+ pinnacle.window.v1.WindowService.MoveToTag = {}
+ pinnacle.window.v1.WindowService.MoveToTag.service = "pinnacle.window.v1.WindowService"
+ pinnacle.window.v1.WindowService.MoveToTag.method = "MoveToTag"
+diff --git a/api/lua/pinnacle/window.lua b/api/lua/pinnacle/window.lua
+index 626f0669..af9a8970 100644
+--- a/api/lua/pinnacle/window.lua
++++ b/api/lua/pinnacle/window.lua
+@@ -475,6 +475,25 @@ function WindowHandle:toggle_focused()
+     end
+ end
+ 
++---Rounds this window's corners, in logical pixels, clipping its contents to them.
++---
++---Fullscreen windows are never rounded. All zero turns rounding off.
++---
++---@param radius { top_left: number?, top_right: number?, bottom_right: number?, bottom_left: number? }
++function WindowHandle:set_corner_radius(radius)
++    local _, err = client:pinnacle_window_v1_WindowService_SetCornerRadius({
++        window_id = self.id,
++        top_left = radius.top_left or 0,
++        top_right = radius.top_right or 0,
++        bottom_right = radius.bottom_right or 0,
++        bottom_left = radius.bottom_left or 0,
++    })
++
++    if err then
++        log.error(err)
++    end
++end
++
+ ---Sets this window's decoration mode.
+ ---
+ ---If not set, the client is allowed to choose its decoration mode, defaulting to client-side if it doesn't.
+diff --git a/api/protobuf/pinnacle/window/v1/window.proto b/api/protobuf/pinnacle/window/v1/window.proto
+index 03f5a63b..f077bd32 100644
+--- a/api/protobuf/pinnacle/window/v1/window.proto
++++ b/api/protobuf/pinnacle/window/v1/window.proto
+@@ -137,6 +137,15 @@ message SetDecorationModeRequest {
+   DecorationMode decoration_mode = 2;
+ }
+ 
++// Rounds the window's corners, in logical pixels. All zero turns it off.
++message SetCornerRadiusRequest {
++  uint32 window_id = 1;
++  float top_left = 2;
++  float top_right = 3;
++  float bottom_right = 4;
++  float bottom_left = 5;
++}
++
+ message MoveToTagRequest {
+   uint32 window_id = 1;
+   uint32 tag_id = 2;
+@@ -244,6 +253,7 @@ service WindowService {
+   rpc SetFloating(SetFloatingRequest) returns (google.protobuf.Empty);
+   rpc SetFocused(SetFocusedRequest) returns (google.protobuf.Empty);
+   rpc SetDecorationMode(SetDecorationModeRequest) returns (google.protobuf.Empty);
++  rpc SetCornerRadius(SetCornerRadiusRequest) returns (google.protobuf.Empty);
+   rpc MoveToTag(MoveToTagRequest) returns (google.protobuf.Empty);
+   rpc SetTag(SetTagRequest) returns (google.protobuf.Empty);
+   // Sets the exact tags of this window.
+diff --git a/src/api/window/v1.rs b/src/api/window/v1.rs
+index 0414c801..078c2ef9 100644
+--- a/src/api/window/v1.rs
++++ b/src/api/window/v1.rs
+@@ -17,7 +17,7 @@ use pinnacle_api_defs::pinnacle::{
+             GetTitleResponse, GetWindowsInDirRequest, GetWindowsInDirResponse, LowerRequest,
+             LowerResponse, MoveGrabRequest, MoveToOutputRequest, MoveToOutputResponse,
+             MoveToTagRequest, RaiseRequest, ResizeGrabRequest, ResizeTileRequest,
+-            SetDecorationModeRequest, SetFloatingRequest, SetFocusedRequest, SetFullscreenRequest,
++            SetCornerRadiusRequest, SetDecorationModeRequest, SetFloatingRequest, SetFocusedRequest, SetFullscreenRequest,
+             SetGeometryRequest, SetMaximizedRequest, SetTagRequest, SetTagsRequest,
+             SetTagsResponse, SetVrrDemandRequest, SetVrrDemandResponse, SwapRequest, SwapResponse,
+             TouchMoveGrabRequest, TouchMoveGrabResponse, TouchResizeGrabRequest,
+@@ -598,6 +598,44 @@ impl v1::window_service_server::WindowService for super::WindowService {
+         .await
+     }
+ 
++    async fn set_corner_radius(
++        &self,
++        request: Request<SetCornerRadiusRequest>,
++    ) -> TonicResult<()> {
++        let request = request.into_inner();
++
++        let window_id = WindowId(request.window_id);
++        let radius = [
++            request.top_left,
++            request.top_right,
++            request.bottom_right,
++            request.bottom_left,
++        ];
++
++        if radius.iter().any(|r| !r.is_finite() || *r < 0.0) {
++            return Err(Status::invalid_argument(
++                "corner radii must be finite and non-negative",
++            ));
++        }
++
++        run_unary_no_response(&self.sender, move |state| {
++            // Window rules run before the window maps, so set it on unmapped windows too.
++            let window = window_id.window(&state.pinnacle).or_else(|| {
++                window_id
++                    .unmapped_window_mut(&mut state.pinnacle)
++                    .map(|unmapped| unmapped.window.clone())
++            });
++            let Some(window) = window else { return };
++
++            window.with_state_mut(|state| state.corner_radius = radius);
++
++            if let Some(output) = window.output(&state.pinnacle) {
++                state.schedule_render(&output);
++            }
++        })
++        .await
++    }
++
+     async fn move_to_tag(&self, request: Request<MoveToTagRequest>) -> TonicResult<()> {
+         let request = request.into_inner();
+ 
+diff --git a/src/render.rs b/src/render.rs
+index 882d8a87..8277abdc 100644
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
++pub mod clipped_surface;
+ pub mod pointer;
+ pub mod render_elements;
+ pub mod texture;
+@@ -25,7 +26,7 @@ use smithay::{
+     },
+     output::Output,
+     reexports::wayland_server::protocol::wl_surface::WlSurface,
+-    utils::{Logical, Physical, Point, Scale},
++    utils::{Logical, Physical, Point, Rectangle, Scale},
+     wayland::shell::wlr_layer,
+ };
+ use util::{snapshot::SnapshotRenderElement, surface::WlSurfaceTextureRenderElement};
+@@ -39,6 +40,7 @@ use crate::{
+ };
+ 
+ use self::{
++    clipped_surface::{ClippedSurfaceRenderElement, clip_shader},
+     pointer::PointerRenderElement, util::surface::texture_render_elements_from_surface_tree,
+ };
+ 
+@@ -49,6 +51,7 @@ pinnacle_render_elements! {
+     #[derive(Debug)]
+     pub enum OutputRenderElement<R> {
+         Surface = WaylandSurfaceRenderElement<R>,
++        ClippedSurface = ClippedSurfaceRenderElement<R>,
+         Pointer = PointerRenderElement<R>,
+         Snapshot = SnapshotRenderElement,
+         SolidColor = SolidColorRenderElement,
+@@ -112,6 +115,20 @@ impl<E> Default for SplitRenderElements<E> {
+     }
+ }
+ 
++/// A window's render elements, split by role.
++#[derive(Debug)]
++pub struct WindowRenderParts<E> {
++    /// Decorations drawn over the window.
++    pub deco_over: Vec<E>,
++    /// The window's own surface tree.
++    pub surface: Vec<E>,
++    /// Decorations drawn under the window.
++    pub deco_under: Vec<E>,
++    pub popups: Vec<E>,
++    /// The window geometry without decorations, output-relative.
++    pub geometry: Rectangle<f64, Logical>,
++}
++
+ // Renders popup elements for the given toplevel surface.
+ fn popup_render_elements<R: PRenderer>(
+     surface: &WlSurface,
+@@ -149,6 +166,28 @@ impl WindowElement {
+         alpha: f32,
+         include_decorations: bool,
+     ) -> SplitRenderElements<WaylandSurfaceRenderElement<R>> {
++        let parts = self.render_parts(renderer, location, scale, alpha, include_decorations);
++        SplitRenderElements {
++            surface_elements: parts
++                .deco_over
++                .into_iter()
++                .chain(parts.surface)
++                .chain(parts.deco_under)
++                .collect(),
++            popup_elements: parts.popups,
++        }
++    }
++
++    /// Like [`Self::render_elements`], but keeps the window's own surfaces apart from its
++    /// decorations so they can be clipped to [`WindowRenderParts::geometry`].
++    pub fn render_parts<R: PRenderer>(
++        &self,
++        renderer: &mut R,
++        location: Point<i32, Logical>,
++        scale: Scale<f64>,
++        alpha: f32,
++        include_decorations: bool,
++    ) -> WindowRenderParts<WaylandSurfaceRenderElement<R>> {
+         let _span = tracy_client::span!("WindowElement::render_elements");
+ 
+         let total_deco_offset = if include_decorations {
+@@ -168,6 +207,12 @@ impl WindowElement {
+         // Popups render relative to the actual window, so offset by the decoration offset.
+         let surface_location = (location + total_deco_offset).to_physical_precise_round(scale);
+ 
++        let geometry = Rectangle::new(
++            location + total_deco_offset,
++            self.geometry_without_decorations().size,
++        )
++        .to_f64();
++
+         let (deco_elems_under, deco_elems_over) =
+             if self.should_not_have_ssd() || !include_decorations {
+                 (Vec::new(), Vec::new())
+@@ -211,44 +256,39 @@ impl WindowElement {
+             WindowSurface::Wayland(toplevel) => {
+                 let surface = toplevel.wl_surface();
+ 
+-                let surface_elements = deco_elems_over
+-                    .into_iter()
+-                    .chain(render_elements_from_surface_tree(
+-                        renderer,
+-                        surface,
+-                        window_location,
+-                        scale,
+-                        alpha,
+-                        element::Kind::Unspecified,
+-                    ))
+-                    .chain(deco_elems_under)
+-                    .collect::<Vec<_>>();
++                let surface_elements = render_elements_from_surface_tree(
++                    renderer,
++                    surface,
++                    window_location,
++                    scale,
++                    alpha,
++                    element::Kind::Unspecified,
++                );
+ 
+                 let popup_elements =
+                     popup_render_elements(surface, renderer, surface_location, scale, alpha);
+ 
+-                SplitRenderElements {
+-                    surface_elements,
+-                    popup_elements,
+-                }
+-            }
+-            WindowSurface::X11(s) => {
+-                let surface_elements = deco_elems_over
+-                    .into_iter()
+-                    .chain(AsRenderElements::render_elements(
+-                        s,
+-                        renderer,
+-                        window_location,
+-                        scale,
+-                        alpha,
+-                    ))
+-                    .chain(deco_elems_under)
+-                    .collect();
+-                SplitRenderElements {
+-                    surface_elements,
+-                    popup_elements: Vec::new(),
++                WindowRenderParts {
++                    deco_over: deco_elems_over,
++                    surface: surface_elements,
++                    deco_under: deco_elems_under,
++                    popups: popup_elements,
++                    geometry,
+                 }
+             }
++            WindowSurface::X11(s) => WindowRenderParts {
++                deco_over: deco_elems_over,
++                surface: AsRenderElements::render_elements(
++                    s,
++                    renderer,
++                    window_location,
++                    scale,
++                    alpha,
++                ),
++                deco_under: deco_elems_under,
++                popups: Vec::new(),
++                geometry,
++            },
+         }
+     }
+ 
+@@ -500,15 +540,54 @@ fn window_render_elements<R: PRenderer + AsGlesRenderer>(
+                 let loc =
+                     space.element_location(win).unwrap_or_default() - output.current_location();
+ 
+-                let SplitRenderElements {
+-                    surface_elements,
+-                    popup_elements,
+-                } = win.render_elements(renderer, loc, scale, 1.0, true);
++                let WindowRenderParts {
++                    deco_over,
++                    surface,
++                    deco_under,
++                    popups: popup_elements,
++                    geometry,
++                } = win.render_parts(renderer, loc, scale, 1.0, true);
+ 
+                 popups.extend(popup_elements.into_iter().map(OutputRenderElement::from));
+ 
+-                let iter = surface_elements.into_iter().map(OutputRenderElement::from);
+-                itertools::Either::Left(iter)
++                let corner_radius = win.with_state(|state| {
++                    if state.layout_mode.is_fullscreen() {
++                        [0.0; 4]
++                    } else {
++                        state.corner_radius
++                    }
++                });
++                let program = (corner_radius != [0.0; 4])
++                    .then(|| clip_shader(renderer.as_gles_renderer()))
++                    .flatten();
++
++                let surface = surface.into_iter().map(|elem| match &program {
++                    Some(program)
++                        if ClippedSurfaceRenderElement::will_clip(
++                            &elem,
++                            scale,
++                            geometry,
++                            corner_radius,
++                        ) =>
++                    {
++                        OutputRenderElement::from(ClippedSurfaceRenderElement::new(
++                            elem,
++                            scale,
++                            geometry,
++                            program.clone(),
++                            corner_radius,
++                        ))
++                    }
++                    _ => OutputRenderElement::from(elem),
++                });
++
++                let elems = deco_over
++                    .into_iter()
++                    .map(OutputRenderElement::from)
++                    .chain(surface)
++                    .chain(deco_under.into_iter().map(OutputRenderElement::from))
++                    .collect::<Vec<_>>();
++                itertools::Either::Left(elems.into_iter())
+             }
+             itertools::Either::Right(snap) => {
+                 if snap.fullscreen {
+diff --git a/src/render/clipped_surface.frag b/src/render/clipped_surface.frag
+new file mode 100644
+index 00000000..ed47eaef
+--- /dev/null
++++ b/src/render/clipped_surface.frag
+@@ -0,0 +1,76 @@
++#version 100
++
++//_DEFINES_
++
++#if defined(EXTERNAL)
++#extension GL_OES_EGL_image_external : require
++#endif
++
++precision highp float;
++#if defined(EXTERNAL)
++uniform samplerExternalOES tex;
++#else
++uniform sampler2D tex;
++#endif
++
++uniform float alpha;
++varying vec2 v_coords;
++
++#if defined(DEBUG_FLAGS)
++uniform float tint;
++#endif
++
++uniform float pin_scale;
++uniform vec2 geo_size;
++uniform vec4 corner_radius;
++uniform mat3 input_to_geo;
++
++// Ported from niri's rounding_alpha.frag.
++float rounding_alpha(vec2 coords, vec2 size, vec4 corner_radius) {
++    vec2 center;
++    float radius;
++
++    if (coords.x < corner_radius.x && coords.y < corner_radius.x) {
++        radius = corner_radius.x;
++        center = vec2(radius, radius);
++    } else if (size.x - corner_radius.y < coords.x && coords.y < corner_radius.y) {
++        radius = corner_radius.y;
++        center = vec2(size.x - radius, radius);
++    } else if (size.x - corner_radius.z < coords.x && size.y - corner_radius.z < coords.y) {
++        radius = corner_radius.z;
++        center = vec2(size.x - radius, size.y - radius);
++    } else if (coords.x < corner_radius.w && size.y - corner_radius.w < coords.y) {
++        radius = corner_radius.w;
++        center = vec2(radius, size.y - radius);
++    } else {
++        return 1.0;
++    }
++
++    float dist = distance(coords, center);
++    float t = clamp((dist - radius) * pin_scale + 0.5, 0.0, 1.0);
++    return 1.0 - t * t * (3.0 - 2.0 * t);
++}
++
++void main() {
++    vec3 coords_geo = input_to_geo * vec3(v_coords, 1.0);
++
++    vec4 color = texture2D(tex, v_coords);
++#if defined(NO_ALPHA)
++    color = vec4(color.rgb, 1.0);
++#endif
++
++    if (coords_geo.x < 0.0 || 1.0 < coords_geo.x || coords_geo.y < 0.0 || 1.0 < coords_geo.y) {
++        color = vec4(0.0);
++    } else {
++        color = color * rounding_alpha(coords_geo.xy * geo_size, geo_size, corner_radius);
++    }
++
++    color = color * alpha;
++
++#if defined(DEBUG_FLAGS)
++    if (tint == 1.0)
++        color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
++#endif
++
++    gl_FragColor = color;
++}
+diff --git a/src/render/clipped_surface.rs b/src/render/clipped_surface.rs
+new file mode 100644
+index 00000000..8573be7f
+--- /dev/null
++++ b/src/render/clipped_surface.rs
+@@ -0,0 +1,341 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++//! Window surfaces clipped to the window geometry with rounded corners.
++//!
++//! Ported from niri's `render_helpers/clipped_surface.rs`: a custom texture shader
++//! overrides the default one for the wrapped element's draw call and zeroes every
++//! pixel outside the geometry or outside a corner's arc.
++
++#[cfg(feature = "testing")]
++use smithay::backend::renderer::test::DummyRenderer;
++use smithay::{
++    backend::renderer::{
++        ImportAll, ImportMem, Renderer, RendererSuper,
++        element::{Element, Id, Kind, RenderElement, UnderlyingStorage, surface::WaylandSurfaceRenderElement},
++        gles::{
++            GlesFrame, GlesRenderer, GlesTexProgram, Uniform, UniformName, UniformType,
++            UniformValue,
++        },
++        utils::{CommitCounter, DamageSet, OpaqueRegions},
++    },
++    utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, Transform},
++};
++use tracing::warn;
++
++use crate::backend::udev::UdevRenderer;
++
++const SHADER: &str = include_str!("clipped_surface.frag");
++
++/// Per-corner radii in logical pixels: top left, top right, bottom right, bottom left.
++pub type CornerRadius = [f32; 4];
++
++/// The compiled shader, cached on the renderer's EGL context.
++struct ClipShader(Option<GlesTexProgram>);
++
++/// Gets the clip shader for this renderer, compiling it on first use.
++pub fn clip_shader(renderer: &mut GlesRenderer) -> Option<GlesTexProgram> {
++    if let Some(shader) = renderer.egl_context().user_data().get::<ClipShader>() {
++        return shader.0.clone();
++    }
++
++    let program = renderer
++        .compile_custom_texture_shader(
++            SHADER,
++            &[
++                UniformName::new("pin_scale", UniformType::_1f),
++                UniformName::new("geo_size", UniformType::_2f),
++                UniformName::new("corner_radius", UniformType::_4f),
++                UniformName::new("input_to_geo", UniformType::Matrix3x3),
++            ],
++        )
++        .map_err(|err| warn!("error compiling clipped surface shader: {err:?}"))
++        .ok();
++
++    renderer
++        .egl_context()
++        .user_data()
++        .insert_if_missing(|| ClipShader(program.clone()));
++
++    program
++}
++
++/// A column-major 3x3 matrix, as GL takes it.
++#[derive(Clone, Copy)]
++struct Mat3([f32; 9]);
++
++impl Mat3 {
++    fn scale(x: f32, y: f32) -> Self {
++        Self([x, 0., 0., 0., y, 0., 0., 0., 1.])
++    }
++
++    fn translate(x: f32, y: f32) -> Self {
++        Self([1., 0., 0., 0., 1., 0., x, y, 1.])
++    }
++
++    fn mul(self, rhs: Self) -> Self {
++        let (a, b) = (self.0, rhs.0);
++        let mut out = [0.; 9];
++        for col in 0..3 {
++            for row in 0..3 {
++                out[col * 3 + row] = (0..3).map(|k| a[k * 3 + row] * b[col * 3 + k]).sum();
++            }
++        }
++        Self(out)
++    }
++}
++
++#[derive(Debug)]
++pub struct ClippedSurfaceRenderElement<R: Renderer> {
++    inner: WaylandSurfaceRenderElement<R>,
++    program: GlesTexProgram,
++    corner_radius: CornerRadius,
++    geometry: Rectangle<f64, Logical>,
++    scale: f32,
++}
++
++impl<R: Renderer + ImportAll + ImportMem> ClippedSurfaceRenderElement<R> {
++    pub fn new(
++        inner: WaylandSurfaceRenderElement<R>,
++        scale: Scale<f64>,
++        geometry: Rectangle<f64, Logical>,
++        program: GlesTexProgram,
++        corner_radius: CornerRadius,
++    ) -> Self {
++        Self {
++            inner,
++            program,
++            corner_radius,
++            geometry,
++            scale: scale.x as f32,
++        }
++    }
++
++    /// Whether clipping changes anything for this element. Elements left alone keep
++    /// direct scanout. Transformed buffers are not handled and stay unclipped.
++    pub fn will_clip(
++        elem: &WaylandSurfaceRenderElement<R>,
++        scale: Scale<f64>,
++        geometry: Rectangle<f64, Logical>,
++        corner_radius: CornerRadius,
++    ) -> bool {
++        if elem.transform() != Transform::Normal {
++            return false;
++        }
++
++        let elem_geo = elem.geometry(scale);
++        let geo = geometry.to_physical_precise_round(scale);
++
++        let corners = rounded_corners(geometry, corner_radius)
++            .into_iter()
++            .map(|rect| rect.to_physical_precise_up(scale));
++        let inside = Rectangle::subtract_rects_many([geo], corners);
++        !Rectangle::subtract_rects_many([elem_geo], inside).is_empty()
++    }
++
++    fn compute_uniforms(&self) -> Vec<Uniform<'static>> {
++        let scale = Scale::from(f64::from(self.scale));
++        let elem_geo = self.inner.geometry(scale);
++        let (elem_x, elem_y) = (elem_geo.loc.x as f32, elem_geo.loc.y as f32);
++        let (elem_w, elem_h) = (elem_geo.size.w as f32, elem_geo.size.h as f32);
++
++        let geo: Rectangle<f32, Physical> = self.geometry.to_physical_precise_round(scale);
++
++        let buf_size = self.inner.buffer_size();
++        let (buf_w, buf_h) = (buf_size.w as f32, buf_size.h as f32);
++
++        let src = self.inner.view().src;
++        let (src_x, src_y) = (src.loc.x as f32, src.loc.y as f32);
++        let (src_w, src_h) = (src.size.w as f32, src.size.h as f32);
++
++        // Texture coords -> element (undoing viewporter cropping) -> geometry, 0..1.
++        let input_to_geo = Mat3::scale(elem_w / geo.size.w, elem_h / geo.size.h)
++            .mul(Mat3::translate(
++                (elem_x - geo.loc.x) / elem_w,
++                (elem_y - geo.loc.y) / elem_h,
++            ))
++            .mul(Mat3::scale(buf_w / src_w, buf_h / src_h))
++            .mul(Mat3::translate(-src_x / buf_w, -src_y / buf_h));
++
++        vec![
++            Uniform::new("pin_scale", self.scale),
++            Uniform::new(
++                "geo_size",
++                (self.geometry.size.w as f32, self.geometry.size.h as f32),
++            ),
++            Uniform::new("corner_radius", self.corner_radius),
++            Uniform::new(
++                "input_to_geo",
++                UniformValue::Matrix3x3 {
++                    matrices: vec![input_to_geo.0],
++                    transpose: false,
++                },
++            ),
++        ]
++    }
++
++    fn geometry_relative(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
++        let mut geo = self.geometry.to_physical_precise_round(scale);
++        geo.loc -= self.inner.geometry(scale).loc;
++        geo
++    }
++}
++
++fn rounded_corners(
++    geo: Rectangle<f64, Logical>,
++    [top_left, top_right, bottom_right, bottom_left]: CornerRadius,
++) -> [Rectangle<f64, Logical>; 4] {
++    let (tl, tr, br, bl) = (
++        f64::from(top_left),
++        f64::from(top_right),
++        f64::from(bottom_right),
++        f64::from(bottom_left),
++    );
++    let (x, y, w, h) = (geo.loc.x, geo.loc.y, geo.size.w, geo.size.h);
++
++    [
++        Rectangle::new(Point::from((x, y)), Size::from((tl, tl))),
++        Rectangle::new(Point::from((x + w - tr, y)), Size::from((tr, tr))),
++        Rectangle::new(Point::from((x + w - br, y + h - br)), Size::from((br, br))),
++        Rectangle::new(Point::from((x, y + h - bl)), Size::from((bl, bl))),
++    ]
++}
++
++impl<R: Renderer + ImportAll + ImportMem> Element for ClippedSurfaceRenderElement<R> {
++    fn id(&self) -> &Id {
++        self.inner.id()
++    }
++
++    fn current_commit(&self) -> CommitCounter {
++        self.inner.current_commit()
++    }
++
++    fn geometry(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
++        self.inner.geometry(scale)
++    }
++
++    fn src(&self) -> Rectangle<f64, Buffer> {
++        self.inner.src()
++    }
++
++    fn transform(&self) -> Transform {
++        self.inner.transform()
++    }
++
++    fn damage_since(
++        &self,
++        scale: Scale<f64>,
++        commit: Option<CommitCounter>,
++    ) -> DamageSet<i32, Physical> {
++        let geo = self.geometry_relative(scale);
++        self.inner
++            .damage_since(scale, commit)
++            .into_iter()
++            .filter_map(|rect| rect.intersection(geo))
++            .collect()
++    }
++
++    fn opaque_regions(&self, scale: Scale<f64>) -> OpaqueRegions<i32, Physical> {
++        let geo = self.geometry_relative(scale);
++        let regions = self
++            .inner
++            .opaque_regions(scale)
++            .into_iter()
++            .filter_map(|rect| rect.intersection(geo));
++
++        let elem_loc = self.inner.geometry(scale).loc;
++        let corners = rounded_corners(self.geometry, self.corner_radius)
++            .into_iter()
++            .map(|rect| {
++                let mut rect = rect.to_physical_precise_up(scale);
++                rect.loc -= elem_loc;
++                rect
++            });
++
++        OpaqueRegions::from_slice(&Rectangle::subtract_rects_many(regions, corners))
++    }
++
++    fn alpha(&self) -> f32 {
++        self.inner.alpha()
++    }
++
++    fn kind(&self) -> Kind {
++        self.inner.kind()
++    }
++}
++
++impl RenderElement<GlesRenderer> for ClippedSurfaceRenderElement<GlesRenderer> {
++    fn draw(
++        &self,
++        frame: &mut GlesFrame<'_, '_>,
++        src: Rectangle<f64, Buffer>,
++        dst: Rectangle<i32, Physical>,
++        damage: &[Rectangle<i32, Physical>],
++        opaque_regions: &[Rectangle<i32, Physical>],
++    ) -> Result<(), <GlesRenderer as RendererSuper>::Error> {
++        frame.override_default_tex_program(self.program.clone(), self.compute_uniforms());
++        let res = RenderElement::<GlesRenderer>::draw(
++            &self.inner,
++            frame,
++            src,
++            dst,
++            damage,
++            opaque_regions,
++        );
++        frame.clear_tex_program_override();
++        res
++    }
++
++    fn underlying_storage(&self, _renderer: &mut GlesRenderer) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
++
++impl<'a> RenderElement<UdevRenderer<'a>> for ClippedSurfaceRenderElement<UdevRenderer<'a>> {
++    fn draw(
++        &self,
++        frame: &mut <UdevRenderer<'a> as RendererSuper>::Frame<'_, '_>,
++        src: Rectangle<f64, Buffer>,
++        dst: Rectangle<i32, Physical>,
++        damage: &[Rectangle<i32, Physical>],
++        opaque_regions: &[Rectangle<i32, Physical>],
++    ) -> Result<(), <UdevRenderer<'a> as RendererSuper>::Error> {
++        frame
++            .as_mut()
++            .override_default_tex_program(self.program.clone(), self.compute_uniforms());
++        let res = RenderElement::<UdevRenderer<'a>>::draw(
++            &self.inner,
++            frame,
++            src,
++            dst,
++            damage,
++            opaque_regions,
++        );
++        frame.as_mut().clear_tex_program_override();
++        res
++    }
++
++    fn underlying_storage(
++        &self,
++        _renderer: &mut UdevRenderer<'a>,
++    ) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
++
++#[cfg(feature = "testing")]
++impl RenderElement<DummyRenderer> for ClippedSurfaceRenderElement<DummyRenderer> {
++    fn draw(
++        &self,
++        _frame: &mut <DummyRenderer as RendererSuper>::Frame<'static, 'static>,
++        _src: Rectangle<f64, Buffer>,
++        _dst: Rectangle<i32, Physical>,
++        _damage: &[Rectangle<i32, Physical>],
++        _opaque_regions: &[Rectangle<i32, Physical>],
++    ) -> Result<(), <DummyRenderer as RendererSuper>::Error> {
++        Ok(())
++    }
++
++    fn underlying_storage(&self, _renderer: &mut DummyRenderer) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
+diff --git a/src/window/window_state.rs b/src/window/window_state.rs
+index d9f041c5..0d4f1a0b 100644
+--- a/src/window/window_state.rs
++++ b/src/window/window_state.rs
+@@ -399,6 +399,8 @@ pub struct WindowElementState {
+     pub mapped_hook_id: Option<HookId>,
+     pub foreign_toplevel_list_handle: Option<ForeignToplevelHandle>,
+     pub decoration_surfaces: Vec<DecorationSurface>,
++    /// Per-corner rounding in logical pixels: top left, top right, bottom right, bottom left.
++    pub corner_radius: [f32; 4],
+ 
+     pub vrr_demand: Option<VrrDemand>,
+ }
+@@ -670,6 +672,7 @@ impl WindowElementState {
+             layout_node: None,
+             foreign_toplevel_list_handle: None,
+             decoration_surfaces: Vec::new(),
++            corner_radius: [0.0; 4],
+             vrr_demand: None,
+         }
+     }

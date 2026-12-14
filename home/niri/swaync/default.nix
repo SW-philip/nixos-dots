@@ -2,7 +2,7 @@
 let
   only       = config.myConfig.themes;
   restricted = only != [ ];
-  s = import ../scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };
+  s = import ../../session/scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };
 
   # Power profile has no boolean on/off, so it's a picker rather than a
   # "toggle" — same shape as vpn-toggle.sh: list the profiles

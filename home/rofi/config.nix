@@ -1,5 +1,5 @@
 # Rofi static theme — palette-independent, home-manager-managed symlink
-# (xdg.configFile."rofi/config.rasi" in home/niri/default.nix). Colors come from
+# (xdg.configFile."rofi/config.rasi" in home/session/default.nix). Colors come from
 # colors.rasi, regenerated per-theme by drmis. Josefin leaf, same as lix-logout:
 # big round corners on one diagonal, small sharp ones on the other
 # (window 24/6, rows 16/4). Wrapper: home/rofi/menu.nix.

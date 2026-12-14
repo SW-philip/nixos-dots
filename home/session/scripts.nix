@@ -1,5 +1,5 @@
 # Niri session utility scripts — shell derivations for Wayland tools, screen capture,
-# MPRIS, and waybar mode. Extracted from home/niri/default.nix for modularity.
+# MPRIS, and waybar mode. Extracted from home/theme/default.nix for modularity.
 { pkgs, lib, animatePit ? false }:
 rec {
   pitLauncher = pkgs.writeShellScript "pit-launcher" ''
@@ -154,7 +154,7 @@ rec {
   '';
 
   # Swaps waybar for the eww tablet strip while the Type Cover is detached
-  # (see home/niri/tablet-shell.sh). Called by surface-kbd-monitor and eww.service.
+  # (see ./tablet-shell.sh). Called by surface-kbd-monitor and eww.service.
   tabletShell = pkgs.writeShellScriptBin "tablet-shell" ''
     export TABLET_EWW=${pkgs.eww}/bin/eww
     export TABLET_SYSTEMCTL=${pkgs.systemd}/bin/systemctl

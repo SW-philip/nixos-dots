@@ -11,12 +11,16 @@ let
     ++ lib.optional (!config.myConfig.isDesktop) "idleoff"
     ++ lib.optional (only == [ ]) "fullthemes"
   );
-  # The settings window and the welcome tour read the same rows, so they get the same environment.
+  # The welcome card offers the same themes as the window.
   windowEnv = {
     SETTINGS_CAPS = caps;
     SETTINGS_THEMES = lib.concatStringsSep " " (if only == [ ] then lib.attrNames allThemes else only);
     SETTINGS_LOCK = "${config.myConfig.lockScreenScript}";
   };
+  # Snowcap draws raster images only, and takes Pinnacle down on one it can't load.
+  logoPng = variant: pkgs.runCommand "hrzn-mark-${variant}.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+    rsvg-convert -w 192 -h 192 ${../assets/hrzn}/hrzn-mark-${variant}.svg -o $out
+  '';
   mk = name: file: inputs: pkgs.writeShellApplication {
     inherit name;
     runtimeInputs = inputs;
@@ -38,14 +42,31 @@ in
       runtimeEnv = windowEnv;
       text = ''exec ${pkgs.settings-window}/bin/settings-window "$@"'';
     })
+    # Default apps, storage and equalizer for the Pinnacle control panel (Mod+S there).
+    (pkgs.writeShellApplication {
+      name = "settings-data";
+      runtimeInputs = [ pkgs.xdg-utils ];
+      text = ''exec env PYTHONPATH=${../pkgs/settings-window} ${pkgs.python3}/bin/python3 -m settings_window.cli "$@"'';
+    })
+    # The welcome card (config/welcome/init.lua in home/pinnacle), a client of the running Pinnacle.
     (pkgs.writeShellApplication {
       name = "hrzn-welcome";
-      runtimeInputs = [ pkgs.theme-fade ];
-      runtimeEnv = windowEnv // {
-        HRZN_LOGO_LIGHT = "${../assets/hrzn/hrzn-mark-light.svg}";
-        HRZN_LOGO_DARK  = "${../assets/hrzn/hrzn-mark-dark.svg}";
+      runtimeInputs = [ pkgs.theme-fade pkgs.getent pkgs.coreutils ];
+      runtimeEnv = {
+        inherit (windowEnv) SETTINGS_THEMES;
+        HRZN_LOGO_LIGHT = "${logoPng "light"}";
+        HRZN_LOGO_DARK  = "${logoPng "dark"}";
       };
-      text = ''exec ${pkgs.settings-window}/bin/hrzn-welcome "$@"'';
+      text = ''
+        if [ "''${XDG_CURRENT_DESKTOP:-}" != pinnacle ]; then
+          echo "hrzn-welcome needs a Pinnacle session" >&2
+          exit 1
+        fi
+        HRZN_NAME=$(getent passwd "$(id -un)" | cut -d: -f5)
+        export HRZN_NAME
+        if [ "''${1:-}" = resume ]; then export HRZN_RESUME=1; fi
+        exec pinnacle client -e 'dofile((os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/pinnacle/welcome/init.lua")'
+      '';
     })
     (mk "settings-quick"     "settings-quick.sh" [ pkgs.jq pkgs.procps ])
     (mk "settings-network"   "network.sh"   [ ])
@@ -54,4 +75,14 @@ in
     (mk "settings-display"   "display.sh"   [ pkgs.jq pkgs.kanshi pkgs.brightnessctl ])
     (mk "settings-interface" "interface.sh" [ ])
   ];
+
+  # The card's last page says to find it in the launcher.
+  xdg.desktopEntries.hrzn-welcome = {
+    name = "Welcome";
+    genericName = "Meet this computer and choose how it looks";
+    exec = "hrzn-welcome";
+    icon = "${../assets/hrzn/hrzn-mark-light.svg}";
+    categories = [ "Utility" ];
+    settings.Keywords = "welcome;tour;tutorial;help;learn;";
+  };
 }

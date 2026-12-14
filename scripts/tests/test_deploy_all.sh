@@ -38,6 +38,7 @@ new=/nix/store/fake-\$host
 case \$cmd in
   true) exit 0 ;;
   *"nix build"*)
+    echo "\$cmd" >> \$T/build.log
     [[ -e \$T/buildfail ]] && exit 1
     for h in \$(grep -o 'nixosConfigurations\.[a-z]*' <<<"\$cmd" | cut -d. -f2); do echo /nix/store/fake-\$h; done; exit 0 ;;
   *systemd-run*) echo "\$host \$cmd" >> \$T/switch.log; exit 0 ;;
@@ -63,7 +64,7 @@ git -C "$T/repo" config user.email t@t; git -C "$T/repo" config user.name t
 git -C "$T/repo" add -A; git -C "$T/repo" commit -qm init
 
 run() { # args... — runs deploy-all in the fixture repo, sets $out and $rc
-  rm -f "$T/switch.log" "$T/nix.log"
+  rm -f "$T/switch.log" "$T/nix.log" "$T/build.log"
   out=$(cd "$T/repo" && PATH="$T/bin:$PATH" FLEET_JSON="$T/fleet.json" FORCE=1 bash scripts/deploy-all.sh "$@" 2>&1)
   rc=$?
 }
@@ -124,5 +125,12 @@ assert_has "profile mismatch reported" "$out" "WRONG GENERATION"
 reset; echo foo.service > "$T/failed/pi"; run pi retro
 assert_eq "post-switch failed unit does not abort" 0 "$rc"
 assert_has "post-switch failed unit shown" "$out" "failed units: foo.service"
+
+# 10. started from outside the repo (goodnight's service does this): still builds its own checkout
+reset; rm -f "$T/switch.log" "$T/build.log"
+out=$(cd "$T" && PATH="$T/bin:$PATH" FLEET_JSON="$T/fleet.json" FORCE=1 bash "$T/repo/scripts/deploy-all.sh" pi retro 2>&1); rc=$?
+assert_eq "run from outside the repo exits 0" 0 "$rc"
+assert_eq "run from outside the repo switches pi then retro" "pi retro" "$(switched)"
+assert_has "run from outside the repo builds the script's checkout" "$(cat "$T/build.log" 2>/dev/null)" "cd '$T/repo' &&"
 
 exit "$fail"

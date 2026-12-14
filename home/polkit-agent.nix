@@ -4,7 +4,7 @@
   # (pkexec in home/tunnel.nix's port list needs one). Ours (pkgs/auth-agent) labels each dialog
   # with who asked; its journal is the prompt history.
   systemd.user.services.polkit-agent = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Polkit authentication agent";
     };
     Service = {
@@ -18,7 +18,7 @@
   # first replaces the D-Bus-activated gcr-prompter. If a gcr-prompter got the name first, this
   # exits and retries; gcr-prompter quits after 10 s idle.
   systemd.user.services.keyring-prompter = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Keyring password prompter that names the process asking";
     };
     Service = {

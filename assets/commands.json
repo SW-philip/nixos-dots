@@ -25,7 +25,6 @@
 
   {"group": "Desktop", "name": "settings", "desc": "Settings window with an explanation beside every control (Mod+S); settings <page> opens one page"},
   {"group": "Desktop", "name": "settings-quick", "desc": "The same controls as a keyboard menu: network, bluetooth, audio, display, interface"},
-  {"group": "Desktop", "name": "demo-mode", "desc": "Hide personal details while others can see the screen (Mod+Shift+S): demo-mode [status|on|off|toggle]"},
   {"group": "Desktop", "name": "snark", "desc": "Turn the commentary in tooltips, the ledger and the lock screen off or on: snark [status|on|off|toggle]"},
   {"group": "Desktop", "name": "launcher", "desc": "App launcher (rofi list, or the tile grid in tablet mode)"},
   {"group": "Desktop", "name": "drmis", "desc": "Switch the live theme: next, prev, mode toggle"},

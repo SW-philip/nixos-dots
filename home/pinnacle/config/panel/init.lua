@@ -17,6 +17,7 @@ local theme = require("rail.theme")
 local keys = require("panel.keys")
 local read = require("panel.read")
 local sections = require("panel.sections")
+local more = require("panel.more")
 local view = require("panel.view")
 local net = require("panel.net")
 
@@ -36,6 +37,18 @@ local function unit_on(unit)
     return capture("systemctl --user is-active " .. unit .. " 2>/dev/null") == "active\n"
 end
 
+-- tab-separated lines from settings-data (pkgs/settings-window, cli.py)
+local function data(what)
+    local out = capture("settings-data " .. what .. " 2>/dev/null")
+    if not out then return nil end
+    local rows = {}
+    for _, line in ipairs(read.lines(out)) do
+        local cells = {}
+        for cell in line:gmatch("[^\t]+") do cells[#cells + 1] = cell end
+        rows[#rows + 1] = cells
+    end
+    return rows
+end
 local gather = {}
 function gather.sound(st)
     local status = capture("wpctl status 2>/dev/null")
@@ -44,6 +57,9 @@ function gather.sound(st)
     st.sources = read.sources(status)
     st.volume, st.muted = read.volume(capture("wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null"))
     -- the desktop's set-default-sink (home/niri/scripts.nix) checks this file
+    st.mic_volume, st.mic_muted = read.volume(capture("wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null"))
+    st.eq = {}
+    for _, r in ipairs(data("eq") or {}) do st.eq[#st.eq + 1] = { name = r[1], on = r[2] == "1" } end
     if monitors.is_desktop() then
         st.pin_file = RUNTIME .. "/audio-output-pinned"
         st.pinned = exists(st.pin_file)
@@ -88,12 +104,12 @@ function gather.display(st)
     end)
     st.missing_randr = capture("command -v wlr-randr") == nil
     st.brightness = read.brightness(capture("brightnessctl -m -c backlight 2>/dev/null"))
-    st.warmth = unit_on("reader-warmth.service")
+    st.warmth = require("warmth").enabled()
     st.rot_lock = require("iio").locked()
 end
-function gather.look(st)
+function gather.theme(st)
     local list = capture("drmis list 2>/dev/null")
-    if not list then st.errors.look = "Couldn't reach drmis"; return end
+    if not list then st.errors.theme = "Couldn't reach drmis"; return end
     local f = io.open(os.getenv("HOME") .. "/.local/state/theme")
     local current = f and f:read("a") or ""
     if f then f:close() end
@@ -104,25 +120,66 @@ function gather.look(st)
         st.schedule, st.set = wall.schedule()
     end
     local lk = require("look")
+    st.transition, st.accent, st.automode = lk.get("transition"), lk.get("accent"), lk.get("automode")
+    st.swatches = read.swatches(capture("drmis list --swatch 2>/dev/null"))
+    local snark = capture("command -v snark >/dev/null && snark status 2>/dev/null")
+    if snark then st.snark = snark:find("on", 1, true) ~= nil end
+end
+function gather.windows(st) st.look = require("look").all() end
+local function file_word(path)
+    local f = io.open(path)
+    if not f then return "" end
+    local s = (f:read("a") or ""):match("%S+") or ""
+    f:close()
+    return s
+end
+function gather.bar(st)
+    local lk = require("look")
     st.look = lk.all()
+    local face = file_word(more.CLOCK .. "/face")
+    st.clock = { face = face ~= "" and face or "glance", h24 = file_word(more.CLOCK .. "/24h") == "1" }
     -- the icons this host's rail can carry, lit unless hidden
     local modules, defs, hidden = require("rail.modules"), require("rail.feed").defs, lk.hidden()
     st.icons = {}
     for _, name in ipairs(lk.ICONS) do
         if modules.wanted(name, defs) then st.icons[#st.icons + 1] = { name = name, on = not hidden[name] } end
     end
-    st.transition, st.accent, st.automode = lk.get("transition"), lk.get("accent"), lk.get("automode")
-    st.swatches = read.swatches(capture("drmis list --swatch 2>/dev/null"))
-    local snark = capture("command -v snark >/dev/null && snark status 2>/dev/null")
-    if snark then st.snark = snark:find("on", 1, true) ~= nil end
+end
+function gather.apps(st)
+    local rows = data("apps")
+    if not rows then st.errors.apps = "Couldn't read default apps (needs a rebuild?)"; return end
+    st.defaults = {}
+    for _, r in ipairs(rows) do
+        local kind, id, name, on = table.unpack(r)
+        st.defaults[kind] = st.defaults[kind] or {}
+        table.insert(st.defaults[kind], { id = id, name = name, on = on == "1" })
+    end
+end
+function gather.health(st)
+    st.health = data("info")
+    if not st.health then st.errors.health = "Couldn't read this (needs a rebuild?)" end
 end
 function gather.notify(st)
     local frame = feed.latest.notification or {}
     st.notify = { dnd = frame.dnd == true, quiet = frame.quiet == true }
     st.cairn = (feed.defs.notification or {}).cli
     if not st.cairn then st.errors.notify = "cairn isn't running" end
+    st.muted_apps = read.lines(capture("desktop-prefs muted 2>/dev/null") or "")
+    local seen, apps = {}, {}
+    for _, item in ipairs(type(frame.items) == "table" and frame.items or {}) do
+        if type(item.app) == "string" and item.app ~= "" and not seen[item.app] then
+            seen[item.app] = true
+            apps[#apps + 1] = item.app
+        end
+    end
+    table.sort(apps)
+    st.seen_apps = apps
 end
 function gather.swipes(st) st.swipes = require("swipes").all() end
+function gather.input(st)
+    local dv = require("devices")
+    st.input, st.has = dv.all(), dv.present()
+end
 function gather.power(st)
     st.power = read.profile(capture("powerprofilesctl get 2>/dev/null"))
     st.batteries = read.batteries(capture(
@@ -130,6 +187,10 @@ function gather.power(st)
     local awake = capture("command -v desktop-prefs >/dev/null && desktop-prefs awake status 2>/dev/null")
     if awake then st.awake = awake:match("^on") ~= nil end
     st.idle = unit_on("hypridle.service")
+    st.times = {}
+    for _, t in ipairs(more.IDLE) do
+        st.times[t[1]] = tonumber((capture("desktop-prefs effective " .. t[1] .. " 2>/dev/null") or ""):match("%d+"))
+    end
 end
 function gather.keys(st)
     st.keys = keys.groups(Input.bind_infos())
@@ -237,6 +298,10 @@ local function program()
                     require("wallpaper").sync(true)
                 end
                 M.refresh()
+            elseif act.device then
+                local dv = require("devices")
+                if dv.set(act.device.key, act.device.value) then dv.apply() end
+                M.refresh()
             elseif act.swipe then
                 require("swipes").set(act.swipe.gesture, act.swipe.action)
                 M.refresh()
@@ -248,6 +313,8 @@ local function program()
                 if act.close then M.close() end
                 run(act.sh, M.section, act.after)
                 if act.after then redraw() end
+            elseif act.warmth ~= nil then
+                require("warmth").set_enabled(act.warmth)
             elseif act.rot_lock ~= nil then
                 require("iio").set_lock(act.rot_lock)
                 M.refresh()

@@ -138,8 +138,4 @@ if (( RAIL )); then
     + (if $stale != "" then [{type:"note", text:$stale}] else [] end)
     + (if $snark != "" then [{type:"rule"}, {type:"note", text:$snark}] else [] end)')
 fi
-if [[ -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/demo-mode" ]]; then
-  tip="hidden in demo mode"
-  if (( RAIL )); then POP=$(note_pop "Hidden in demo mode"); fi
-fi
 emit "$text" "$class" "$tip"

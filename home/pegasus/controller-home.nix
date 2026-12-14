@@ -9,6 +9,7 @@ let
     flakeIgnore = [ "E501" ];
   } ''
     import json
+    import os
     import selectors
     import subprocess
 
@@ -29,7 +30,16 @@ let
         return subprocess.run([NIRI, "msg", *args], capture_output=True, text=True)
 
 
+    def pinnacle_home():
+        env = dict(os.environ, PATH="${pkgs.protobuf}/bin:" + os.environ.get("PATH", ""))
+        lua = "dofile('${./pegasus-home.lua}').run('${pkgs.pegasus-frontend}/bin/pegasus-fe')"
+        subprocess.run(["/run/current-system/sw/bin/pinnacle", "client", "-e", lua], env=env, timeout=10)
+
+
     def home():
+        if os.environ.get("XDG_CURRENT_DESKTOP") == "pinnacle":
+            pinnacle_home()
+            return
         try:
             windows = json.loads(niri("--json", "windows").stdout)
         except json.JSONDecodeError:
@@ -83,7 +93,7 @@ let
 in
 {
   systemd.user.services.pegasus-controller-home = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "PS button opens or focuses Pegasus";
     };
     Install.WantedBy = [ "graphical-session.target" ];

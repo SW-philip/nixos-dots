@@ -10,7 +10,7 @@ in
   home.packages = [ lockSync ];
 
   systemd.user.services.lock-sync = lib.mkIf (config.myConfig.self == "surface") {
-    Unit = config.lib.niri.unit { pinnacle = true; } { Description = "Mirror surface's hyprlock lock/unlock to desktop on the same LAN"; };
+    Unit = config.lib.session.unit { pinnacle = true; } { Description = "Mirror surface's hyprlock lock/unlock to desktop on the same LAN"; };
     Service = {
       ExecStart = "${lockSync}/bin/lock-sync watch";
       Environment = [ "LOCK_SYNC_PEER=${inventory.desktop.ip}" ];

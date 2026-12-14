@@ -96,7 +96,7 @@ in
 {
   home.packages = with pkgs; [
     isync rclone
-    icloud-pull drive-pull drive-prune photo-merge takeout-photos digikam czkawka exiftool
+    icloud-pull drive-pull drive-prune photo-merge takeout-photos digikam darktable czkawka exiftool
   ];
 
   systemd.user = lib.mkMerge [

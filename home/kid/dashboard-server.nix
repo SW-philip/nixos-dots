@@ -183,7 +183,7 @@ let
 in
 {
   systemd.user.services.kid-dashboard-server = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Kid's kiosk backend (dashboard page, app launcher, eggclock)";
     };
     Install.WantedBy = [ "graphical-session.target" ];
@@ -200,7 +200,7 @@ in
   # stranded until logout/login. Restart=always respawns it immediately no
   # matter what closes it.
   systemd.user.services.kid-dashboard = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Kid's dashboard home screen (epiphany kiosk)";
       After = [ "kid-dashboard-server.service" ];
       Requires = [ "kid-dashboard-server.service" ];

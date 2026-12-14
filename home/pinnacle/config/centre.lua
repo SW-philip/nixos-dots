@@ -88,7 +88,6 @@ M.TIPS = {
     { "Apps", "Notifications slide out of the rail and wait there.", bind = "Notifications" },
     { "Capture", "Snip a region and mark it up before it saves.", bind = "Screenshot + annotate" },
     { "Capture", "Record the screen; the same keys stop it.", bind = "Toggle screen recording" },
-    { "Capture", "Hide names and addresses before you share your screen.", bind = "Demo mode (hide personal details)" },
     { "Theme", "Step through the themes without opening a menu.", bind = "Next theme" },
     { "Session", "Turn the monitors off without locking.", bind = "Monitors off / on" },
     { "Session", "Every bind, grouped, on one sheet.", bind = "Show keybinds" },

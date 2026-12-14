@@ -92,8 +92,9 @@ START = Page("start", "Start here", "󰋗",
     "launcher, and windows line up side by side in a strip that scrolls left and right. The Mod key "
     "is the Windows or Command key, beside Alt.", [
     Group("New here?", [
-        Row("Take the tour", "Walks you through the five things to know by having you do each one.",
-            "action", set=lambda: b.start("hrzn-welcome"), button="Start", words="welcome tutorial learn help"),
+        Row("Welcome", "Meet this computer, choose how it looks and, if you like, try the basics.",
+            "action", set=lambda: b.start("hrzn-welcome"), button="Open", words="tour tutorial learn help",
+            when=lambda: os.environ.get("XDG_CURRENT_DESKTOP") == "pinnacle"),
     ]),
     Group("The five things to know", [
         keys("Open an app", "Mod + Space", "Opens the launcher. Type part of a name and press Enter.", "launcher start program"),
@@ -296,18 +297,7 @@ NOTIFY = Page("notify", "Notifications", "󰂚",
 ])
 
 PRIVACY = Page("privacy", "Privacy", "󰌾",
-    "For when other people can see this screen, or are about to use it.", [
-    Group("Showing your screen", [
-        Row("Demo mode", "Turn this on before presenting or sharing your screen. Nothing is deleted, and turning "
-            "it off puts everything back. Mod + Shift + S does the same.", "toggle",
-            b.demo_on, b.set_demo, lasts=LOGOUT, words="present share screen hide history hostname ip"),
-        Row("What it quiets", "Pop-ups wait until you turn it off, and copied text isn't recorded.", "info", lambda: ""),
-        Row("What it hides", "Terminal history, the computer's name in the prompt, and addresses in tooltips. Video calls "
-            "and recordings also get a black box over notifications, side panels, mail and password windows.",
-            "info", lambda: ""),
-        Row("What it can't hide", "Other windows you have open, text already in a terminal, file names, "
-            "and anything a Moonlight stream shows.", "info", lambda: ""),
-    ]),
+    "For when other people are about to use this computer.", [
     Group("Clean up", [
         Row("Forget copied items", "Empties the Mod + V list and the clipboard. This can't be undone.", "action",
             set=b.clear_clipboard, button="Forget", confirm="Really forget?", words="clipboard clear history"),
@@ -373,9 +363,9 @@ CLOCK = Page("clock", "Date and region", "󰥔",
         Row("24-hour clock", "Shows 18:30 instead of 6:30 PM on the bar, lock and sign-in screens, side panel and "
             "notifications. Weather times don't change.", "toggle", b.clock_24h, b.set_clock_24h, lasts=KEPT,
             words="time format military am pm"),
-        Row("Clock face", "The picture beside the date when you rest the pointer on the clock in the bar.",
+        Row("Clock face", "How the clock on the bar looks.",
             "choice", b.clock_face, b.set_clock_face,
-            lambda: [("rings", "Rings"), ("hands", "Hands"), ("binary", "Binary"), ("glance", "Always-on")],
+            lambda: [("glance", "Digits"), ("hands", "Hands"), ("rings", "Rings"), ("binary", "Binary")],
             lasts=KEPT, words="analog tooltip binary rings hands always on display glance aod"),
         Row("Clock accuracy", "The time is corrected over the internet by itself.", "info", b.clock_synced),
     ]),
@@ -441,16 +431,6 @@ def visible_pages(caps: set[str]) -> list[Page]:
         if groups:
             out.append(Page(p.id, p.title, p.glyph, p.intro, groups))
     return out
-
-
-# The welcome tour's setup panel shows these rows, found by page and title.
-SETUP = [("look", "Theme"), ("clock", "Clock face"), ("clock", "24-hour clock"),
-         ("network", "Status"), ("network", "Choose a network")]
-
-
-def setup_rows(caps: set[str]) -> list[Row]:
-    rows = {(p.id, r.title): r for p in visible_pages(caps) for g in p.groups for r in g.rows}
-    return [rows[k] for k in SETUP if k in rows]
 
 
 def matches(page: Page, row: Row, query: str) -> bool:

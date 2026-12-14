@@ -109,6 +109,15 @@ Pinnacle.setup(function()
     -- after the rail, whose feed setup kills the previous config's children
     ok, err = pcall(function() require("iio").setup() end)
     if not ok then print("iio: " .. tostring(err)) end
+    -- a reload takes the welcome card's layer with it (welcome/init.lua)
+    local welcome = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hrzn-welcome")
+    if welcome then
+        welcome:close()
+        require("pinnacle.process").spawn({ "hrzn-welcome", "resume" })
+    end
+
+    ok, err = pcall(function() require("devices").setup() end)
+    if not ok then print("devices: " .. tostring(err)) end
     ok, err = pcall(function() require("warmth").setup() end)
     if not ok then print("warmth: " .. tostring(err)) end
     if rail then require("tablet").on_change(function() rail.refresh() end) end

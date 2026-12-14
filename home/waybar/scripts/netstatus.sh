@@ -94,7 +94,6 @@ else
   iface_ip=$(ip addr show "$active_iface" 2>/dev/null \
     | awk '/inet /{print $2; exit}')
   iface_speed=$(get_speed "$active_iface")
-  if demo_mode; then iface_ip=hidden; fi
 fi
 
 case "$mode" in
@@ -111,7 +110,6 @@ case "$mode" in
 
     signal="${signal:-0}"
     ssid="${ssid:-unknown}"
-    if demo_mode; then ssid=hidden; fi
 
     if   (( signal < 25 )); then text="▂";    class="wifi low";  bucket="low"
     elif (( signal < 50 )); then text="▂▄";   class="wifi mid";  bucket="mid"

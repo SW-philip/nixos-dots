@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: bash home/niri/test_tablet_shell.sh <path-to-tablet-shell.sh>
+# Usage: bash home/session/test_tablet_shell.sh <path-to-tablet-shell.sh>
 set -euo pipefail
 SCRIPT="${1:?usage: test_tablet_shell.sh <path-to-tablet-shell.sh>}"
 fails=0

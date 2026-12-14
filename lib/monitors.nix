@@ -19,6 +19,16 @@ in
 {
   inherit left right;
 
+  # The living-room TV, matched by EDID identity: matching its connector would
+  # fire for anything in that port.
+  tv.id = "Samsung Electric Company SAMSUNG 0x01000E00";
+
+  # PipeWire node names: the TV's own audio, and the desk speakers' S/PDIF.
+  sinks = {
+    tv = "alsa_output.pci-0000_01_00.1.hdmi-stereo";
+    desk = "alsa_output.pci-0000_00_1f.3.iec958-stereo";
+  };
+
   # Prints the connector the monitor is plugged into now; exits 1 if it isn't
   # connected. wlr-output-management, so it works under niri and Pinnacle.
   port = pkgs.writeShellApplication {

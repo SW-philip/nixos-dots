@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Standalone tests for drmis mode (light/dark pairing) and mode-scoped cycling.
-Run: python3 home/niri/test_drmis_mode.py"""
+Run: python3 home/theme/test_drmis_mode.py"""
 import importlib.util
 import unittest
 from pathlib import Path

@@ -57,7 +57,7 @@ let
 in
 {
   systemd.user.services.kid-controller-home = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Watch PS4 controller Home button, return to dashboard";
     };
     Install.WantedBy = [ "graphical-session.target" ];

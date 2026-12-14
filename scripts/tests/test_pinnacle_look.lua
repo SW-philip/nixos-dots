@@ -129,7 +129,7 @@ test("look rows: wallpaper card, schedule grouped by picture, current lit", func
     local st = { theme = { slug = "t", mode = "dark" }, transition = "fade", set = set,
         wall = { wanted = "sun", mode = "sun", place = "Home", shown = { ["DP-1"] = "wallpaper-t-pos1.png" } },
         schedule = { { index = 1, from = 0, to = 3600 }, { index = 2, from = 3600, to = 7200 }, { index = 1, from = 7200, to = 86400 } } }
-    local rows = sections.rows("look", st, {})
+    local rows = sections.rows("theme", st, {})
     local found = {}
     for _, r in ipairs(rows) do
         if r.kind == "keys" then found[#found + 1] = r end
@@ -144,7 +144,7 @@ end)
 test("look rows: a missing set offers to build it", function()
     local st = { theme = { slug = "t" }, wall = { wanted = "sun", mode = "theme", reason = "No wallpaper set yet: switch theme once to build it" } }
     local build = false
-    for _, r in ipairs(sections.rows("look", st, {})) do
+    for _, r in ipairs(sections.rows("theme", st, {})) do
         if r.kind == "actions" and r.label == "Build the set" then build = true end
     end
     eq(build, true)
@@ -195,7 +195,7 @@ test("look rows: swatches for the current mode, press sets the theme; accent rel
         swatches = read.swatches("a Dark #000000 #111111 #222222 #333333 #444444 #555555 ●\n"
             .. "b Dark #000000 #111111 #222222 #333333 #444444 #555555\n"
             .. "c Light #000000 #111111 #222222 #333333 #444444 #555555\n") }
-    local rows = sections.rows("look", st, {})
+    local rows = sections.rows("theme", st, {})
     local grid
     for _, r in ipairs(rows) do if r.kind == "swatches" then grid = r end end
     eq(#grid.cards, 2); eq(grid.cards[1].msg, nil); eq(grid.cards[2].msg.slug, "b")
@@ -230,7 +230,7 @@ end)
 test("look rows: windows card; steps and choices reload", function()
     local st = { theme = { slug = "a", mode = "dark" }, wall = {}, look = look.clean({ corners = "round", gaps = "16" }) }
     local seen = {}
-    for _, r in ipairs(sections.rows("look", st, {})) do seen[r.label or r.text or ""] = r end
+    for _, r in ipairs(sections.rows("windows", st, {})) do seen[r.label or r.text or ""] = r end
     eq(seen["Gaps"].value, "16 px"); eq(seen["Corners"].options[3].on, true)
     eq(sections.press({ act = "look", key = "corners", value = "square" }, st, {}).reload, true)
     eq(sections.press({ act = "look_step", key = "gaps", dir = 5 }, st, {}), nil)
@@ -257,8 +257,8 @@ test("look rows: rail card with icon toggles; a toggle reloads", function()
     local st = { theme = { slug = "a", mode = "dark" }, wall = {}, look = look.clean({ clock = "both" }),
         icons = { { name = "weather", on = false }, { name = "power", on = true } } }
     local seen = {}
-    for _, r in ipairs(sections.rows("look", st, {})) do seen[r.label or r.text or ""] = r end
-    eq(seen["Clock"].options[2].on, true)
+    for _, r in ipairs(sections.rows("bar", st, {})) do seen[r.label or r.text or ""] = r end
+    eq(seen["Show on"].options[2].on, true)
     eq(seen["Icons"].items[1].label, "Weather"); eq(seen["Icons"].items[1].on, false)
     local a = sections.press({ act = "icon", name = "weather" }, st, {})
     eq(a.look.key, "hidden"); eq(a.reload, true)

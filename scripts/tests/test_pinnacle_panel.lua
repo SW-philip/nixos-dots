@@ -248,7 +248,7 @@ test("view: headings become card titles, the meter splits by level", function()
     local rows = sections.rows("sound", { sinks = { { id = 1, name = "S/PDIF", default = true } }, volume = 0.3, muted = false }, {})
     local tree = view.panel(W, C, S, sections.LIST, "sound", rows)
     local s = texts(tree)
-    for _, want in ipairs({ "OUTPUT DEVICE", "PLAYBACK", "S/PDIF", "30%", "Sound", "SETTINGS" }) do
+    for _, want in ipairs({ "OUTPUT DEVICE", "PLAYBACK", "S/PDIF", "30%", "Sound", "SYSTEM" }) do
         if not s:find(want, 1, true) then error("missing " .. want) end
     end
     local portions = {}
@@ -361,13 +361,20 @@ test("view: new sections draw (level, stacked lists, tunnel form)", function()
     end
 end)
 
-test("view: look page draws swatches, windows and rail cards", function()
+test("view: theme, windows and bar pages draw their cards", function()
     local st = { theme = { slug = "a", mode = "dark" }, wall = { wanted = "sun", mode = "theme", reason = "No weather location chosen" },
         look = require("look").clean(nil), icons = { { name = "weather", on = false }, { name = "power", on = true } },
         swatches = read2.swatches("a Dark #000000 #111111 #222222 #333333 #444444 #555555 ●\n") }
-    local s = texts(view.panel(W, C, S, sec2.list({}), "look", sec2.rows("look", st, {})))
-    for _, needle in ipairs({ "Weather", "Power", "Compact", "Flipped", "Gaps", "a", "No weather location chosen" }) do
-        if not s:find(needle, 1, true) then error("missing " .. needle) end
+    local pages = {
+        theme = { "a", "No weather location chosen" },
+        windows = { "Flipped", "Gaps" },
+        bar = { "Weather", "Power", "Compact", "Clock face", "Binary", "24-hour" },
+    }
+    for id, needles in pairs(pages) do
+        local s = texts(view.panel(W, C, S, sec2.list({}), id, sec2.rows(id, st, {})))
+        for _, needle in ipairs(needles) do
+            if not s:find(needle, 1, true) then error(id .. ": missing " .. needle) end
+        end
     end
 end)
 
@@ -469,6 +476,47 @@ test("swipes press: steps the action, wrapping, and rejects junk", function()
     eq(act.swipe.gesture, "pad_up"); eq(act.swipe.action, "launcher")
     eq(sections.press({ act = "swipe", gesture = "bogus", dir = 1 }, st, {}), nil)
     eq(sections.press({ act = "swipe", gesture = "pad_up", dir = 7 }, st, {}), nil)
+end)
+
+test("clock: face and format write what the bar reads; unknown faces don't", function()
+    local press = require("panel.sections").press
+    assert(press({ act = "face", value = "rings" }, {}, {}).sh:find("echo rings > ", 1, true))
+    eq(press({ act = "face", value = "x; reboot" }, {}, {}), nil)
+    assert(press({ act = "h24", on = true }, {}, {}).sh:find("echo 1 > ", 1, true))
+end)
+
+test("idle times: the next offered one, from any current value, wrapping", function()
+    local press = require("panel.sections").press
+    local function to(now, dir)
+        return press({ act = "idle_time", key = "dim", dir = dir }, { times = { dim = now } }, {}).sh
+    end
+    eq(to(240, 1), "desktop-prefs set dim 480")
+    eq(to(200, -1), "desktop-prefs set dim 120")
+    eq(to(900, 1), "desktop-prefs set dim 60")
+    eq(to(60, -1), "desktop-prefs set dim 900")
+    eq(press({ act = "idle_time", key = "lock", dir = 1 }, { times = { dim = 60 } }, {}), nil)
+end)
+
+test("apps: default app steps through the offered ones; clipboard asks twice", function()
+    local sec = require("panel.sections")
+    local st = { defaults = { web = { { id = "a.desktop", name = "A", on = true }, { id = "b.desktop", name = "B" } } } }
+    eq(sec.press({ act = "default_app", kind = "web", dir = 1 }, st, {}).sh, "settings-data set-app 'web' 'b.desktop'")
+    eq(sec.press({ act = "default_app", kind = "pdf", dir = 1 }, st, {}), nil)
+    local ui = {}
+    eq(sec.press({ act = "forget_clip" }, st, ui).redraw, true)
+    eq(sec.press({ act = "forget_clip" }, st, ui).sh, "cliphist wipe && wl-copy --clear")
+end)
+
+test("view: the new pages draw, and every section's heading fits the sidebar", function()
+    local sec = require("panel.sections")
+    local st = { muted_apps = { "Spam" }, seen_apps = { "Mail", "Spam" }, health = { { "On for", "2 days" } },
+        times = { dim = 240 }, defaults = {}, notify = {} }
+    for id, needle in pairs({ notify = "Mail", power = "4 minutes", health = "2 days", apps = "DEFAULT APPS", keys = "Welcome" }) do
+        local s = texts(view.panel(W, C, S, sec.LIST, id, sec.rows(id, st, {})))
+        for _, want in ipairs({ needle, "CONNECT", "APPEARANCE", "SYSTEM" }) do
+            if not s:find(want, 1, true) then error(id .. ": missing " .. want) end
+        end
+    end
 end)
 
 os.exit(failures == 0 and 0 or 1)

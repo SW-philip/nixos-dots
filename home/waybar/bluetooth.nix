@@ -28,16 +28,22 @@ let
     exec ${config.home.homeDirectory}/.config/waybar/scripts/bt-classify.sh "$@"
   '';
 
+  feed = {
+    exec  = "${bluetoothScript}/bin/quantum-bluetooth stream";
+    click = "${btmenuScript}/bin/quantum-btmenu";
+    right = "${bttoggleScript}/bin/quantum-bt-toggle";
+  };
+
   # One streaming process per bar, driven by BlueZ D-Bus signals; it emits the
   # bare glyph as `text` so the top-bar cluster doesn't jump when a device
   # (with a name + battery %) connects.
   topMod = {
-    "exec" = "${bluetoothScript}/bin/quantum-bluetooth stream";
+    inherit (feed) exec;
     "exec-on-event" = false;
     "restart-interval" = 3;
     "return-type" = "json";
-    "on-click" = "${btmenuScript}/bin/quantum-btmenu";
-    "on-click-right" = "${bttoggleScript}/bin/quantum-bt-toggle";
+    "on-click" = feed.click;
+    "on-click-right" = feed.right;
     "tooltip" = true;
   };
 in {
@@ -46,6 +52,7 @@ in {
   config = lib.mkIf config.waybar.bluetooth.enable {
     home.packages = [ bluetoothScript btmenuScript bttoggleScript btClassifyScript ];
 
+    statusFeeds.bluetooth = feed;
     programs.waybar.settings = lib.genAttrs config.waybar.allBars (_: { "custom/bluetooth" = topMod; });
   };
 }

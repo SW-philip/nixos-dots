@@ -60,7 +60,9 @@ in
       Type = "oneshot";
       ExecStart = lib.getExe (pkgs.writeShellApplication {
         name = "desktop-mounts";
-        runtimeInputs = [ pkgs.coreutils pkgs.util-linux pkgs.systemd ];
+        # bash for the /dev/tcp probe: a system unit's PATH has none, and without it the probe
+        # always failed, so nothing was ever mounted
+        runtimeInputs = [ pkgs.bash pkgs.coreutils pkgs.util-linux pkgs.systemd ];
         text = ''
           paths=(${lib.escapeShellArgs nfsPaths})
           up=false

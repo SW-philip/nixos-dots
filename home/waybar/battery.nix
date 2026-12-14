@@ -10,6 +10,12 @@ let
     export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.jq pkgs.gnused ]}:$PATH
     exec ${pkgs.bash}/bin/bash ${config.home.homeDirectory}/.config/waybar/scripts/battery.sh "$@"
   '';
+
+  feed = {
+    exec     = "${batteryScript}/bin/battery";
+    interval = 30;
+    click    = "";
+  };
 in
 {
   options.waybar.battery.enable = lib.mkEnableOption "battery module";
@@ -17,12 +23,13 @@ in
   config = lib.mkIf (config.waybar.battery.enable && config.myConfig.onBattery) {
     home.packages = [ batteryScript ];
 
+    statusFeeds.battery = feed;
+
     programs.waybar.settings.surfaceTopBar."custom/battery" = {
-      exec = "${batteryScript}/bin/battery";
+      inherit (feed) exec interval;
       return-type = "json";
-      interval = 30;
       tooltip = true;
-      on-click = "";
+      on-click = feed.click;
       format = "{}";
     };
   };

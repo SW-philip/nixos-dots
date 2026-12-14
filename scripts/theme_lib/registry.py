@@ -1,6 +1,6 @@
 """Theme registration and existence checks.
 
-The live desktop is themed by the Nix pipeline (home/niri/default.nix + drmis),
+The live desktop is themed by the Nix pipeline (home/theme/default.nix + drmis),
 which re-derives every app config from the palette. So registering a theme means
 writing only its source-of-truth palette files (.nix/.sh) plus the wallpaper;
 `drmis set <slug>` (after `nrs`) applies it.

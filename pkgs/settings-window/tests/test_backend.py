@@ -42,7 +42,7 @@ def test_touchpad_connected(tmp_path):
 
 def test_clock_face_round_trip(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "CLOCK_FACE", tmp_path / "quantum_clock" / "face")
-    assert b.clock_face() == "rings"
+    assert b.clock_face() == "glance"
     b.set_clock_face("glance")
     assert b.clock_face() == "glance" and b.CLOCK_FACE.read_text() == "glance\n"
 

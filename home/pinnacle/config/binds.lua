@@ -158,10 +158,6 @@ function M.setup(opts)
     end
     bind({ mod }, "b", "Apps", "Notifications", function() if rail then rail.toggle("notification") end end)
     bind({ mod }, "s", "Apps", "Control panel", function() if panel then panel.toggle() end end)
-    if os.getenv("USER") ~= "ghost" and can("demo") then
-        bind({ mod, "shift" }, "s", "Apps", "Demo mode (hide personal details)",
-            sh('notify-send -a Settings -u critical -t 2500 "$(demo-mode toggle)"'))
-    end
 
     -- Windows
     bind({ mod }, "q", "Window", "Close", on_focused(function(w) w:close() end))

@@ -296,6 +296,47 @@ test("modules: buttons resolve commands, drop missing ones", function()
     eq(modules.direct("volume"), nil)
 end)
 
+test("modules: folders gather their members, and open above their button", function()
+    local function e(name, role) return { name = name, icon = { glyph = "x", role = role or "text" } } end
+    local function names(list)
+        local t = {}
+        for i, v in ipairs(list) do t[i] = v.name end
+        return table.concat(t, " ")
+    end
+    local bar = { e("fleet"), e("sqlch", "live"), e("music"), e("network", "alert"), e("volume") }
+    local shut = modules.fold(bar, {})
+    eq(names(shut), "fleet folder:media folder:connect")
+    eq(shut[2].minis[1].role, "live"); eq(shut[3].minis[1].role, "alert")
+    local open = modules.fold(bar, { connect = true })
+    eq(names(open), "fleet folder:media network volume folder:connect")
+    eq(open[5].open, true); eq(open[3].tray, "connect")
+end)
+
+test("modules: a folder of one stays loose", function()
+    local bar = { { name = "music", icon = { glyph = "x", role = "text" } } }
+    eq(modules.fold(bar, {})[1].name, "music")
+end)
+
+test("folder button: same height open or shut, toggles its folder", function()
+    local minis = { { glyph = "a", role = "live" }, { glyph = "b", role = "text" } }
+    local shut = view.folder_button(W, C, S, { folder = "media", minis = minis }).button
+    local open = view.folder_button(W, C, S, { folder = "media", minis = minis, open = true }).button
+    eq(shut.on_press.folder, "media"); eq(open.on_press.folder, "media")
+    eq(shut.height.fixed, S.folder); eq(open.height.fixed, S.folder)
+    eq(shut.child.column.children[1].row.children[1].text.text, "a")
+    eq(open.style.active.background_color, C.accent)
+end)
+
+test("rail: an open folder's icons share a tray with its button, button last", function()
+    local bar = { { name = "network", icon = { glyph = "n", role = "text" } },
+        { name = "volume", icon = { glyph = "v", role = "text" } } }
+    local r = view.rail(W, C, S, { side = "left", tags = tags,
+        status = modules.fold(bar, { connect = true }) }).row
+    local kids = r.children[1].container.child.column.children
+    local held = kids[#kids].container.child.column.children
+    eq(#held, 3); eq(held[1].button.on_press.module, "network"); eq(held[3].button.on_press.folder, "connect")
+end)
+
 local pips = require("rail.pips")
 
 test("pips: match entry, app, then entry's last segment", function()

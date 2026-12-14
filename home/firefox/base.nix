@@ -11,6 +11,9 @@
     "privacy.clearOnShutdown.cookies"    = false;
     "privacy.clearOnShutdown.cache"      = false;
     "webgl.disabled"                     = false;
+    # Built-in Mozilla VPN: while enabled, its toolbar button comes back every
+    # launch however often it's removed. Proton VPN is the extension.
+    "browser.ipProtection.enabled"       = false;
     "media.eme.enabled"                  = true;
     # Intel IPU6 (surface's built-in cams) floods raw V4L2 with junk nodes;
     # PipeWire is the only backend that enumerates USB webcams cleanly here.

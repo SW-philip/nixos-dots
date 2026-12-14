@@ -129,6 +129,20 @@ in
         ];
         hosts = [ "desktop" "surface" ];
       };
+      # Same swallowing as Firefox, same fix. Both chrome/ and user.js link to the default profile's,
+      # so drmis themes and the Hub prefs from home/floorp follow without a copy going stale.
+      "floorp" = {
+        name = "Floorp";
+        icon = "floorp";
+        exec = [ "floorp" "--name" "floorp" ];
+        keywords = [ "browser" "web" "internet" ];
+        mimeTypes = [ "text/html" "application/xhtml+xml" "x-scheme-handler/http" "x-scheme-handler/https" "application/pdf" ];
+        remoteExec = [
+          "sh" "-c"
+          ''p="$HOME/.config/floorp/ue8pvhjr.default"; d="$HOME/.local/share/floorp-remote"; mkdir -p "$d"; [ -L "$d/chrome" ] || rm -rf "$d/chrome"; ln -sfn "$p/chrome" "$d/chrome"; ln -sfn "$p/user.js" "$d/user.js"; exec floorp --no-remote --profile "$d"''
+        ];
+        hosts = [ "desktop" "surface" ];
+      };
       "vlc" = {
         name = "VLC media player";
         icon = "vlc";

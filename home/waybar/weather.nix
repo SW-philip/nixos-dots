@@ -17,6 +17,16 @@ let
     exec ${python}/bin/python3 ${scriptsDir}/weather.py "$@"
   '';
 
+  location = "env BUTTON=3 ${weatherScript}/bin/waybar-weather";
+  # Surface's 3-finger tap = middle-click compositor-wide (see
+  # home/niri/config.kdl.nix), so location-choice moves to double-click in waybar.
+  feed = {
+    exec     = "${weatherScript}/bin/waybar-weather";
+    interval = 300;
+    click    = "bash ${scriptsDir}/weather_toggle.sh";
+    right    = "${radarScript}/bin/waybar-weather-radar";
+  } // lib.optionalAttrs (!config.myConfig.hasTouch) { middle = location; };
+
   radarScript = pkgs.writeShellScriptBin "waybar-weather-radar" ''
     export PATH="${lib.makeBinPath [ pkgs.mpv pkgs.ffmpeg pkgs.procps pkgs.coreutils ]}:$PATH"
     exec ${pkgs.python3}/bin/python3 ${scriptsDir}/weather_radar_mpv.py
@@ -33,23 +43,23 @@ in
   config = lib.mkIf config.waybar.weather.enable {
     home.packages = [ weatherScript radarScript radarCacheScript ];
 
+    statusFeeds.weather = feed;
+
     programs.waybar.settings.${bar}."custom/weather" = {
-      exec = "${pkgs.python3}/bin/python3 ${config.home.homeDirectory}/.config/waybar/scripts/waybar-sparkle ${weatherScript}/bin/waybar-weather";
-      on-click = "bash ${scriptsDir}/weather_toggle.sh";
-      on-click-right = "${radarScript}/bin/waybar-weather-radar";
+      exec = "${pkgs.python3}/bin/python3 ${config.home.homeDirectory}/.config/waybar/scripts/waybar-sparkle ${feed.exec}";
+      on-click = feed.click;
+      on-click-right = feed.right;
       return-type = "json";
-      interval = 300;
+      inherit (feed) interval;
       signal = 8;
       markup = true;
     }
-    # Surface's 3-finger tap = middle-click compositor-wide (see
-    # home/niri/config.kdl.nix), so location-choice moves to double-click there.
     // (if config.myConfig.hasTouch
-        then { on-double-click-middle = "env BUTTON=3 ${weatherScript}/bin/waybar-weather"; }
-        else { on-click-middle = "env BUTTON=3 ${weatherScript}/bin/waybar-weather"; });
+        then { on-double-click-middle = location; }
+        else { on-click-middle = location; });
 
     systemd.user.services.radar-cache = {
-      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+      Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
         Description = "Pre-cache weather radar frames";
         After = [ "network-online.target" ];
       };

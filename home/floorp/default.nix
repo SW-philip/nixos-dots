@@ -233,12 +233,13 @@ in
     configPath = ".config/floorp";
     policies = base.policies;
     # Adopts the profile Floorp created on first run, so logins, history and
-    # extensions carry over. drmis themes its chrome/ (see home/niri/drmis.py).
+    # extensions carry over. drmis themes its chrome/ (see home/theme/drmis.py).
     profiles.default = {
       id = 0;
       path = "ue8pvhjr.default";
       isDefault = true;
-      settings = base.settings // lib.mapAttrs (_: toPref) hub;
+      # Opens on the startpage instead of restoring the last session.
+      settings = base.settings // { "browser.startup.page" = 1; } // lib.mapAttrs (_: toPref) hub;
     };
   };
 

@@ -40,7 +40,6 @@ in
     terminal  = false;
     files     = false;
     clipboard = false;
-    demo      = false;
     reload    = false;
     # Horizon's centre: silly show quotes and tips, no Stoics or headlines
     stoic     = false;

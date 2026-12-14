@@ -7,9 +7,6 @@ SNARK_FILE="${SNARK_FILE:-$HOME/.config/waybar/snark.json}"
 # `snark off` creates this file; every snark consumer checks it per pick.
 snark_quiet() { [[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/snark-off" ]]; }
 
-# `demo-mode on` creates this file; tooltips then leave out names and addresses.
-demo_mode() { [[ -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/demo-mode" ]]; }
-
 # waybar_unsnark <tooltip> — in quiet mode, drop the trailing rule + snark line.
 waybar_unsnark() {
   local t="$1"

@@ -24,7 +24,7 @@ in
   home.packages = [ syncScript ];
 
   systemd.user.services.sqlch-sync = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Union-merge sqlch station library with ${remoteHost}";
     };
     Service = {

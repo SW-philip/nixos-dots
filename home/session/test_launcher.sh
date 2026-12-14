@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: bash home/niri/test_launcher.sh <path-to-launcher-script>
+# Usage: bash home/session/test_launcher.sh <path-to-launcher-script>
 set -euo pipefail
 LAUNCHER="${1:?usage: test_launcher.sh <path-to-launcher>}"
 fails=0

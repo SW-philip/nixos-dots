@@ -4,7 +4,7 @@ local M = {}
 local ui = require("ui")
 
 local MONO, SANS = ui.MONO, ui.SANS
-M.WIDTH, M.HEIGHT, M.NAV = 720, 540, 172
+M.WIDTH, M.HEIGHT, M.NAV = 720, 600, 172
 local READOUT, CYCLE = 58, 180 -- stepper and theme-name readout widths
 
 local function txt(W, s, color, px, family, weight, width, halign)
@@ -201,7 +201,7 @@ end
 
 local function nav_button(W, C, S, s, on)
     local st = { background_color = on and C.chip or C.none, text_color = on and C.light or C.text, border = { radius = S.radius } }
-    return W.button({ width = W.length.Fill, padding = { top = 7, right = 10, bottom = 7, left = 10 },
+    return W.button({ width = W.length.Fill, padding = { top = 4, right = 10, bottom = 4, left = 10 },
         on_press = { section = s.id }, style = hovering(C, st),
         child = W.row({ spacing = 10, item_alignment = W.alignment.CENTER, children = {
             txt(W, s.glyph, on and C.accent or C.dim, 15, MONO, nil, W.length.Fixed(18)),
@@ -209,11 +209,14 @@ local function nav_button(W, C, S, s, on)
 end
 
 function M.panel(W, C, S, list, current, rows)
-    local nav, here = {
-        W.container({ padding = { top = 2, right = 10, bottom = 8, left = 10 }, style = { background_color = C.none },
-            child = txt(W, "SETTINGS", C.dim, 10, SANS, W.font.weight.SEMIBOLD) }),
-    }, nil
+    local nav, here, group_name = {}, nil, nil
     for _, s in ipairs(list) do
+        if s.group ~= group_name then
+            group_name = s.group
+            nav[#nav + 1] = W.container({ padding = { top = #nav == 0 and 2 or 8, right = 10, bottom = 2, left = 10 },
+                style = { background_color = C.none },
+                child = txt(W, group_name:upper(), C.dim, 10, SANS, W.font.weight.SEMIBOLD) })
+        end
         nav[#nav + 1] = nav_button(W, C, S, s, s.id == current)
         if s.id == current then here = s end
     end

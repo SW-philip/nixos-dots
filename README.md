@@ -125,7 +125,7 @@ Waybar tooltips, dialogs, the lock screen and failed password attempts get short
 
 Good places to start:
 
-- `scripts/auto-theme.py` and `home/niri/`: palette generation and live theming
+- `scripts/auto-theme.py` and `home/theme/`: palette generation and live theming
 - `scripts/tree-sync.sh` and `scripts/fleet-status.sh`: cross-machine sync and drift reporting
 - `home/emulation/`: shared emulator setup
 - `hosts/retro/kiosk.nix`: the Moonlight kiosk

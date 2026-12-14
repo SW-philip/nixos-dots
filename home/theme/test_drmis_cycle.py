@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone tests for drmis's ordered theme-cycling logic. Run: python3 home/niri/test_drmis_cycle.py"""
+"""Standalone tests for drmis's ordered theme-cycling logic. Run: python3 home/theme/test_drmis_cycle.py"""
 import importlib.util
 import tempfile
 import unittest

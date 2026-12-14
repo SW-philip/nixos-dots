@@ -117,8 +117,8 @@ let
     exec ${pkgs.bash}/bin/bash ${./scripts/notif-center-toggle.sh} "$@"
   '';
 
-  nirScripts = import ../niri/scripts.nix { inherit pkgs lib; };
-  sessionActionsForEww = import ../niri/session-actions.nix { inherit pkgs lib config inventory; };
+  nirScripts = import ../session/scripts.nix { inherit pkgs lib; };
+  sessionActionsForEww = import ../session/session-actions.nix { inherit pkgs lib config inventory; };
 
   # The yuck ships several literal placeholder tokens (SCRIPTS, :monitor N,
   # EWW, plus a handful of eww-daemon-specific command tokens below) —
@@ -242,7 +242,7 @@ in
   };
 
   systemd.user.services.notif-history = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.session.unit { wayland = true; } {
       Description = "Notification history for the eww notif-center";
     };
     Service = {
@@ -254,7 +254,7 @@ in
   };
 
   systemd.user.services.eww = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.session.unit { wayland = true; } {
       Description = "eww status window daemon";
       # nrs that only edits the yuck/scss must actually restart the daemon —
       # the stats sidebar is gone (Phase C), so there is no fallback panel.
@@ -305,7 +305,7 @@ in
         ${lib.optionalString hasTouch "${nirScripts.tabletShell}/bin/tablet-shell || true"}
       '';
       ExecReload = "${pkgs.eww}/bin/eww reload";
-      ExecStopPost = "${config.lib.niri.crashToast "eww"}";
+      ExecStopPost = "${config.lib.session.crashToast "eww"}";
       # "Eww server already running" exits 0, which on-failure never retries.
       Restart = "always";
       RestartSec = "2s";

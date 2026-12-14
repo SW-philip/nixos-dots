@@ -30,7 +30,7 @@ M.ACTIONS = {
     { id = "none", label = "Nothing" },
 }
 M.DEFAULTS = {
-    pad_up = "prev_tag", pad_down = "next_tag", pad_left = "notifications", pad_right = "launcher",
+    pad_up = "next_tag", pad_down = "prev_tag", pad_left = "notifications", pad_right = "launcher",
     pinch_out = "launcher", pinch_in = "panel", hold = "lock",
     edge_top = "panel", edge_bottom = "launcher", edge_left = "recall", edge_right = "notifications",
 }

@@ -1,9 +1,9 @@
 { config, pkgs, lib, ... }:
 let
-  s = import ../home/niri/scripts.nix { inherit pkgs lib; };
+  s = import ../home/session/scripts.nix { inherit pkgs lib; };
 in
 {
-  imports = [ ../home/niri-service.nix ];
+  imports = [ ../home/session-unit.nix ];
 
   ########################################
   # Surface tablet user services — shared by Phil's and Kid's profiles.
@@ -14,7 +14,7 @@ in
   # Screen auto-rotation
   ########################################
   systemd.user.services.niri-rotation = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Auto-rotate niri output via iio-niri";
     };
     Service = {
@@ -32,7 +32,7 @@ in
   # instead of opening as tall thin columns. Idle in landscape.
   ########################################
   systemd.user.services.niri-portrait-stack = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Stack new windows two per column in portrait";
     };
     Service = {
@@ -50,7 +50,7 @@ in
   # Squeekboard shows itself on text-field focus (input-method-v2) while running.
   ########################################
   systemd.user.services.squeekboard = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "On-screen keyboard (squeekboard)";
     };
     Service = {
@@ -120,7 +120,7 @@ in
   # Type Cover keyboard monitor
   ########################################
   systemd.user.services.surface-kbd-monitor = {
-    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "Run squeekboard only while the Surface Type Cover is detached";
     };
     Service = {

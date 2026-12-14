@@ -53,7 +53,7 @@ in
   };
 
   systemd.user.services.reader-warmth = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Warm the screen while KOReader is focused";
     };
     Service = {

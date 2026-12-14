@@ -48,7 +48,7 @@ in
   # Auto-login into pinnacle so sunshine.service (graphical-session.target,
   # modules/sunshine.nix) is up for remote streaming after a cold boot. The
   # session starts locked: the flag file makes the autologin-lock
-  # user unit (home/niri/default.nix) run the lock screen, so unlocking needs the password, locally or over Moonlight. greetd falls back to the greeter
+  # user unit (home/session/default.nix) run the lock screen, so unlocking needs the password, locally or over Moonlight. greetd falls back to the greeter
   # (default_session) if the session exits. Surface keeps this off (Kid).
   services.greetd.settings.initial_session = {
     command = "${pkgs.writeShellScript "autologin" ''

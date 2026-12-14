@@ -89,17 +89,61 @@ function M.status_icon(W, C, S, name, icon, open)
     })
 end
 
+-- Shut: the icons inside, in miniature, two to a row, so it says what it holds.
+-- Open: a lit close button. Both are S.folder tall, so it never moves.
+function M.folder_button(W, C, S, entry)
+    local style, hover, child
+    if entry.open then
+        style = { background_color = C.accent, border = { radius = S.radius } }
+        hover = style
+        child = text(W, utf8.char(0xF0140), C.on_accent, S.glyph, MONO, W.font.weight.NORMAL, -- nf-md-chevron_down
+            W.length.Fixed(S.folder))
+    else
+        style = { background_color = C.none, border = { radius = S.radius } }
+        hover = { background_color = C.hover, border = { radius = S.radius } }
+        local line, rows = S.folder // 2 - 2, {}
+        for i, icon in ipairs(entry.minis) do
+            if i % 2 == 1 then rows[#rows + 1] = {} end
+            table.insert(rows[#rows], text(W, icon.glyph, C[icon.role] or C.text, S.folder // 3, MONO,
+                W.font.weight.NORMAL, W.length.Fixed(line)))
+        end
+        for i, row in ipairs(rows) do rows[i] = W.row({ width = W.length.Fill, children = row }) end
+        child = W.column({ width = W.length.Fill,
+            padding = { top = (S.folder - #rows * line) // 2, right = 3, bottom = 0, left = 3 }, children = rows })
+    end
+    return W.button({
+        width = W.length.Fixed(S.icon),
+        height = W.length.Fixed(S.folder),
+        padding = { top = 0, right = 0, bottom = 0, left = 0 },
+        on_press = { folder = entry.folder },
+        style = { active = style, hovered = hover, pressed = hover },
+        child = child,
+    })
+end
+
+-- the outline that says "these belong together": a folder button and, open, its icons
+local function tray(W, C, S, children)
+    return W.container({
+        width = W.length.Fixed(S.icon),
+        style = { background_color = C.well, border = { color = C.edge, width = 1, radius = S.radius } },
+        child = W.column({ item_alignment = W.alignment.CENTER, width = W.length.Fill, spacing = 4, children = children }),
+    })
+end
+
 local function clock(W, C, clk)
+    local time = clk.face and {
+        W.Image({ handle = { path = clk.face }, width = W.length.Fixed(34), height = W.length.Fixed(34) }),
+    } or {
+        text(W, clk.hh, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
+        text(W, clk.mm, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
+    }
+    time[#time + 1] = text(W, clk.dow, C.text, 11, SANS, W.font.weight.NORMAL)
+    time[#time + 1] = text(W, clk.day, C.text, 11, SANS, W.font.weight.NORMAL)
     return W.column({
         item_alignment = W.alignment.CENTER,
         width = W.length.Fill,
         spacing = 2,
-        children = {
-            text(W, clk.hh, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
-            text(W, clk.mm, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
-            text(W, clk.dow, C.text, 11, SANS, W.font.weight.NORMAL),
-            text(W, clk.day, C.text, 11, SANS, W.font.weight.NORMAL),
-        },
+        children = time,
     })
 end
 
@@ -134,8 +178,17 @@ function M.rail(W, C, S, model)
     end
     if model.status and #model.status > 0 then
         children[#children + 1] = gap(W.length.Fill)
+        local held = {}
         for _, entry in ipairs(model.status) do
-            children[#children + 1] = M.status_icon(W, C, S, entry.name, entry.icon, entry.open)
+            if entry.folder then
+                held[#held + 1] = M.folder_button(W, C, S, entry)
+                children[#children + 1] = tray(W, C, S, held)
+                held = {}
+            elseif entry.tray then
+                held[#held + 1] = M.status_icon(W, C, S, entry.name, entry.icon, entry.open)
+            else
+                children[#children + 1] = M.status_icon(W, C, S, entry.name, entry.icon, entry.open)
+            end
         end
     end
 

@@ -42,15 +42,21 @@ let
   cacheName = "network";
   fallbackJson = builtins.toJSON { text = "󰖪"; tooltip = "loading…"; class = "unknown"; };
 
+  feed = {
+    exec  = "${cacheReadScript}/bin/waybar-cache-read --stream --compact ${cacheName} 90 '${fallbackJson}'";
+    click = "${wifimenuScript}/bin/quantum-wifimenu";
+    right = "bash ${config.home.homeDirectory}/.config/waybar/scripts/vpn-toggle.sh";
+  };
+
   # See bluetooth.nix: shared cache, jq swaps in the bare glyph for the top bar.
   topMod = {
-    exec = "${cacheReadScript}/bin/waybar-cache-read --stream --compact ${cacheName} 90 '${fallbackJson}'";
+    inherit (feed) exec;
     return-type = "json";
     exec-on-event = false;
     restart-interval = 3;
     tooltip = true;
-    on-click = "${wifimenuScript}/bin/quantum-wifimenu";
-    on-click-right = "bash ${config.home.homeDirectory}/.config/waybar/scripts/vpn-toggle.sh";
+    on-click = feed.click;
+    on-click-right = feed.right;
   };
 in {
   options.waybar.netstatus.enable = lib.mkEnableOption "netstatus module";
@@ -58,7 +64,7 @@ in {
     home.packages = [ netstatusScript wifimenuScript wifiRescanScript cachePollScript cacheReadScript ];
 
     systemd.user.services.quantum-wifi-rescan = {
-      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+      Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
         Description = "Refresh NetworkManager WiFi scan cache";
       };
       Service = {
@@ -79,7 +85,7 @@ in {
     };
 
     systemd.user.services."waybar-${cacheName}-poll" = {
-      Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+      Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
         Description = "Poll network status into cache for waybar";
       };
       Service = {
@@ -89,7 +95,7 @@ in {
     };
 
     systemd.user.services."waybar-${cacheName}-watch" = {
-      Unit = config.lib.niri.unit { pinnacle = true; } {
+      Unit = config.lib.session.unit { pinnacle = true; } {
         Description = "Re-poll network status on NetworkManager events";
       };
       Service = {
@@ -111,6 +117,7 @@ in {
       Install.WantedBy = [ "timers.target" ];
     };
 
+    statusFeeds.network = feed;
     programs.waybar.settings = lib.genAttrs config.waybar.allBars (_: { "custom/network" = topMod; });
   };
 }

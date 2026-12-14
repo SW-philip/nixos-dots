@@ -13,7 +13,6 @@ in
     ../home/goodnight-jobs.nix
     ../home/hrzn-welcome.nix
     ../home/commands.nix
-    ../home/demo-mode.nix
     ../home/shared-apps
   ];
 

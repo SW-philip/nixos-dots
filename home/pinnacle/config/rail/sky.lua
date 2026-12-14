@@ -126,6 +126,7 @@ function M.centres(S, status)
         local e = status[i]
         local h = 12 + math.ceil(S.glyph * 1.25)
         if type(e.icon) == "table" and e.icon.value then h = h + 1 + math.ceil(S.value * 1.25) end
+        if e.folder then h = S.folder end
         out[e.name] = math.floor((up + h / 2) / 8 + 0.5) * 8
         up = up + h + 4
     end

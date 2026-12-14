@@ -1,6 +1,6 @@
 """Palette serializers — the only theme files the live (Nix/drmis) pipeline consumes.
 
-`palette-<slug>.nix` is imported by home/niri/default.nix to build every live app
+`palette-<slug>.nix` is imported by home/theme/default.nix to build every live app
 config; `palette-<slug>.sh` feeds waybar and the wallpaper scripts.
 """
 from pathlib import Path

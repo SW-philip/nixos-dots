@@ -1,18 +1,25 @@
 -- What each section shows (rows) and what each click runs (press). Pure.
 local read = require("panel.read")
+local more = require("panel.more")
 local M = {}
 
+-- in sidebar order; a group's heading is drawn above its first section
 M.LIST = {
-    { id = "network", name = "Network", glyph = "󰖩" },
-    { id = "bluetooth", name = "Bluetooth", glyph = "󰂯" },
-    { id = "sound", name = "Sound", glyph = "󰕾" },
-    { id = "display", name = "Display", glyph = "󰍹" },
-    { id = "look", name = "Look", glyph = "󰏘" },
-    { id = "notify", name = "Notifications", glyph = "󰂚" },
-    { id = "tunnels", name = "Tunnels", glyph = "󰛳", needs = "tunnels" },
-    { id = "power", name = "Power", glyph = "󰐥" },
-    { id = "keys", name = "Keys", glyph = "󰌌" },
-    { id = "swipes", name = "Swipes", glyph = "󰟸" },
+    { id = "network", name = "Network", glyph = "󰖩", group = "Connect" },
+    { id = "bluetooth", name = "Bluetooth", glyph = "󰂯", group = "Connect" },
+    { id = "tunnels", name = "Tunnels", glyph = "󰛳", group = "Connect", needs = "tunnels" },
+    { id = "theme", name = "Theme", glyph = "󰏘", group = "Appearance" },
+    { id = "windows", name = "Windows", glyph = "󰖲", group = "Appearance" },
+    { id = "bar", name = "Bar & clock", glyph = "󰥔", group = "Appearance" },
+    { id = "sound", name = "Sound", glyph = "󰕾", group = "System" },
+    { id = "display", name = "Display", glyph = "󰍹", group = "System" },
+    { id = "input", name = "Input", glyph = "󰍽", group = "System" },
+    { id = "notify", name = "Notifications", glyph = "󰂚", group = "System" },
+    { id = "power", name = "Power", glyph = "󰐥", group = "System" },
+    { id = "apps", name = "Apps & privacy", glyph = "󰀻", group = "System" },
+    { id = "health", name = "Health", glyph = "󰋊", group = "System" },
+    { id = "keys", name = "Keys", glyph = "󰌌", group = "System" },
+    { id = "swipes", name = "Swipes", glyph = "󰟸", group = "System" },
 }
 M.SCALE = { min = 0.5, max = 3, step = 0.25 }
 M.SCAN_SECONDS = 20
@@ -89,6 +96,8 @@ function build.sound(st)
         rows[#rows + 1] = { kind = "heading", text = "Input device" }
         rows[#rows + 1] = { kind = "choice", label = "Input", options = ins, stack = true }
     end
+    more.mic_rows(rows, st)
+    more.eq_rows(rows, st)
     return rows
 end
 
@@ -299,20 +308,19 @@ M.ICON_NAMES = { fleet = "Fleet", sqlch = "sqlch", music = "Music", network = "N
 
 -- icons: { {name, on}, ... } for the icons this host's rail can show
 function M.rail_rows(rows, look, icons)
-    rows[#rows + 1] = { kind = "heading", text = "Rail" }
+    rows[#rows + 1] = { kind = "heading", text = "Bar" }
     rows[#rows + 1] = { kind = "choice", label = "Size", options = pick(M.DENSITY, look.density, "density") }
     rows[#rows + 1] = { kind = "choice", label = "Tags", options = pick(M.TAGS, look.tags, "tags") }
-    rows[#rows + 1] = { kind = "choice", label = "Clock", options = pick(M.CLOCK, look.clock, "clock") }
     if #icons > 0 then
         local items = {}
         for i, ic in ipairs(icons) do
             items[i] = { label = M.ICON_NAMES[ic.name] or ic.name, on = ic.on, msg = { act = "icon", name = ic.name } }
         end
-        rows[#rows + 1] = { kind = "toggles", label = "Icons", hint = "Lit ones show on the rail", items = items }
+        rows[#rows + 1] = { kind = "toggles", label = "Icons", hint = "Lit ones show on the bar", items = items }
     end
 end
 
-function build.look(st)
+function build.theme(st)
     local t = st.theme or {}
     local cards = {}
     for _, sw in ipairs(st.swatches or {}) do
@@ -338,11 +346,6 @@ function build.look(st)
         rows[#rows + 1] = { kind = "heading", text = "Palettes · recolours every app" }
         rows[#rows + 1] = { kind = "swatches", cards = cards }
     end
-    M.window_rows(rows, st.look or {})
-    M.rail_rows(rows, st.look or {}, st.icons or {})
-    rows[#rows + 1] = { kind = "heading", text = "Launcher" }
-    rows[#rows + 1] = { kind = "choice", label = "Inside the sun", hint = "Tap it there for the next one",
-        options = pick(M.allowed_centres(), (st.look or {}).centre, "centre") }
     M.wallpaper_rows(rows, st)
     if st.snark ~= nil then
         rows[#rows + 1] = { kind = "heading", text = "Extras" }
@@ -351,9 +354,29 @@ function build.look(st)
     return rows
 end
 
+function build.windows(st)
+    local rows = {}
+    M.window_rows(rows, st.look or {})
+    return rows
+end
+
+function build.bar(st)
+    local look = st.look or {}
+    local rows = { { kind = "heading", text = "Clock" } }
+    rows[#rows + 1] = { kind = "choice", label = "Show on", options = pick(M.CLOCK, look.clock, "clock") }
+    more.clock_rows(rows, st)
+    M.rail_rows(rows, look, st.icons or {})
+    rows[#rows + 1] = { kind = "heading", text = "Launcher" }
+    rows[#rows + 1] = { kind = "choice", label = "Inside the sun", hint = "Tap it there for the next one",
+        options = pick(M.allowed_centres(), look.centre, "centre") }
+    return rows
+end
+
+build.apps, build.health = more.apps, more.health
+
 function build.notify(st)
     local n = st.notify or {}
-    return {
+    local rows = {
         { kind = "heading", text = "Alerts" },
         onoff("Do not disturb", n.dnd == true, { act = "dnd", on = n.dnd ~= true }, "Only critical notifications pop up"),
         onoff("Quiet", n.quiet == true, { act = "quiet", on = n.quiet ~= true }, "No notification sounds"),
@@ -361,6 +384,8 @@ function build.notify(st)
         { kind = "actions", label = "Notification center", hint = "Remove everything listed",
             items = { { label = "Clear all", msg = { act = "clear" } } } },
     }
+    more.mute_rows(rows, st)
+    return rows
 end
 
 -- ui.tunnel: { host, svc, port } for the New tunnel card (kept across refreshes)
@@ -450,11 +475,67 @@ function build.power(st, ui)
     if st.idle ~= nil then
         rows[#rows + 1] = onoff("Automatic locking", st.idle, { act = "idle", on = not st.idle }, "Lock after a while idle")
     end
+    more.idle_rows(rows, st)
+    return rows
+end
+
+-- st.input: devices.all(); st.has: devices.present()
+function build.input(st)
+    local dv = require("devices")
+    local t, has = st.input or dv.clean(nil), st.has or {}
+    local function pick(key, choices)
+        local opts = {}
+        for i, c in ipairs(choices) do
+            local on = t[key] == c[1]
+            opts[i] = { label = c[2], on = on, msg = (not on) and { act = "dev", key = key, value = c[1] } or nil }
+        end
+        return opts
+    end
+    local function toggle(key, label, hint)
+        local on = t[key] == "on"
+        return onoff(label, on, { act = "dev", key = key, value = on and "off" or "on" }, hint)
+    end
+    local function stepper(key, label, hint, value)
+        return { kind = "stepper", label = label, hint = hint, value = value,
+            dec = { act = "dev_step", key = key, dir = -1 }, inc = { act = "dev_step", key = key, dir = 1 } }
+    end
+    local function speed(key)
+        return { kind = "cycle", label = "Pointer speed", value = dv.SPEED_LABELS[t[key]],
+            prev = { act = "dev_step", key = key, dir = -1 }, next = { act = "dev_step", key = key, dir = 1 } }
+    end
+    local rows = {
+        { kind = "heading", text = "Keyboard" },
+        stepper("delay", "Repeat delay", "How long a key is held before it repeats", t.delay .. " ms"),
+        stepper("rate", "Repeat speed", "Repeats a second once it starts", t.rate),
+        { kind = "choice", label = "Caps Lock key", options = pick("caps", {
+            { "caps", "Caps Lock" }, { "ctrl", "Ctrl" }, { "escape", "Escape" } }) },
+    }
+    if has.touchpad then
+        rows[#rows + 1] = { kind = "heading", text = "Touchpad" }
+        rows[#rows + 1] = toggle("tap", "Tap to click", "Two fingers right-click, three middle-click")
+        rows[#rows + 1] = toggle("natural", "Natural scrolling", "Content follows your fingers")
+        rows[#rows + 1] = speed("pad_speed")
+        rows[#rows + 1] = toggle("dwt", "Ignore while typing", "Stops a palm moving the pointer")
+        rows[#rows + 1] = { kind = "choice", label = "Right-click", options = pick("click", {
+            { "areas", "Bottom-right corner" }, { "fingers", "Two-finger click" } }) }
+    end
+    if has.mouse then
+        rows[#rows + 1] = { kind = "heading", text = "Mouse" }
+        rows[#rows + 1] = speed("mouse_speed")
+        rows[#rows + 1] = { kind = "choice", label = "Acceleration", hint = "Flat: moving the same distance always goes as far",
+            options = pick("accel", { { "adaptive", "Adaptive" }, { "flat", "Flat" } }) }
+        rows[#rows + 1] = toggle("mouse_natural", "Natural scrolling", "The wheel moves the content, not the view")
+        rows[#rows + 1] = toggle("left_handed", "Left-handed", "Swaps the left and right buttons")
+    end
     return rows
 end
 
 function build.keys(st)
-    local rows = {}
+    local rows = {
+        { kind = "heading", text = "New here?" },
+        { kind = "actions", label = "Welcome", hint = "A tour of the basics",
+            items = { { label = "Open", msg = { act = "welcome" } } } },
+    }
     for _, g in ipairs(st.keys or {}) do
         rows[#rows + 1] = { kind = "heading", text = g.name }
         for _, e in ipairs(g.entries) do rows[#rows + 1] = { kind = "keys", desc = e.desc, chips = e.chips } end
@@ -520,6 +601,8 @@ function M.press(msg, st, ui)
         ui.confirm = nil
         return { sh = "bluetoothctl remove " .. m }
     end
+    -- asks twice, so it has to see ui.confirm
+    if a == "forget_clip" then return more.press(msg, st, ui) end
     ui.confirm = nil
     -- network
     if a == "radio" then
@@ -580,7 +663,7 @@ function M.press(msg, st, ui)
         return { sh = string.format("brightnessctl -e4 -n2%% set %d%%%s >/dev/null", math.abs(by), by < 0 and "-" or "+") }
     elseif a == "warmth" then
         if type(msg.on) ~= "boolean" then return nil end
-        return { sh = "systemctl --user " .. (msg.on and "start" or "stop") .. " reader-warmth.service" }
+        return { warmth = msg.on }
     elseif a == "rotlock" then
         if type(msg.on) ~= "boolean" then return nil end
         return { rot_lock = msg.on }
@@ -605,6 +688,14 @@ function M.press(msg, st, ui)
             f.port = math.max(1, math.min(65535, f.port + (int(msg.by) or 0)))
         end
         return { redraw = true }
+    elseif a == "dev" then
+        local dv = require("devices")
+        return dv.valid(msg.key, msg.value) and { device = { key = msg.key, value = msg.value } } or nil
+    elseif a == "dev_step" then
+        local dv = require("devices")
+        if msg.dir ~= 1 and msg.dir ~= -1 then return nil end
+        local v = dv.step(msg.key, (st.input or {})[msg.key], msg.dir)
+        return v and { device = { key = msg.key, value = v } } or nil
     elseif a == "swipe" then
         local sw = require("swipes")
         local dir = int(msg.dir)
@@ -677,7 +768,7 @@ function M.press(msg, st, ui)
     elseif a == "lock" or a == "logout" then
         return { sh = M.SESSION[a] }
     end
-    return nil
+    return more.press(msg, st, ui)
 end
 
 return M

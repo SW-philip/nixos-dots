@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fail=0
 assert_eq() { if [[ "$2" != "$3" ]]; then echo "FAIL: $1 — expected '$2', got '$3'"; fail=1; else echo "PASS: $1"; fi; }
 
-# t is built like home/niri/default.nix's loadTheme, for one theme directory
+# t is built like home/theme/default.nix's loadTheme, for one theme directory
 render() {
   nix eval --impure --raw --expr "
     let

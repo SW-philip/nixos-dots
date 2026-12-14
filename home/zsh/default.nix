@@ -139,7 +139,6 @@ in
       [ -f "$HOME/.config/sqlch/env" ] && source "$HOME/.config/sqlch/env"
 
       source ${nixYourShellInit}
-      source ${./demo.zsh}
 
       zstyle ':completion:*' menu select
       zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'

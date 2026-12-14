@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone tests for drmis pick pure helpers. Run: python3 home/niri/test_drmis_pick.py"""
+"""Standalone tests for drmis pick pure helpers. Run: python3 home/theme/test_drmis_pick.py"""
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).parent))

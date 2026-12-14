@@ -75,8 +75,6 @@ def network_summary() -> str:
     names = [line.split(":", 1)[0] for line in
              run("nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active").splitlines()
              if line.rsplit(":", 1)[-1] in ("802-11-wireless", "802-3-ethernet")]
-    if demo_on():
-        return "Connected" if names else "Not connected"
     return "Connected to " + ", ".join(names) if names else "Not connected"
 
 
@@ -263,9 +261,9 @@ CLOCK_FACE = CLOCK_24H.with_name("face")
 
 def clock_face() -> str:
     try:
-        return CLOCK_FACE.read_text().strip() or "rings"
+        return CLOCK_FACE.read_text().strip() or "glance"
     except OSError:
-        return "rings"
+        return "glance"
 
 
 def set_clock_face(face: str) -> None:
@@ -410,14 +408,6 @@ def redraw_bar() -> None:
             subprocess.run([fade, "in"], check=False, stderr=subprocess.DEVNULL)
 
 
-def demo_on() -> bool:
-    return (RUNTIME / "demo-mode").exists()
-
-
-def set_demo(on: bool) -> None:
-    run("demo-mode", "on" if on else "off")
-
-
 def clear_clipboard() -> None:
     run("cliphist", "wipe")
     run("wl-copy", "--clear")
@@ -453,7 +443,7 @@ def about() -> list[tuple[str, str]]:
     cpu = re.search(r"model name\s*:\s*(.+)", read("/proc/cpuinfo"))
     disk = shutil.disk_usage(Path.home())
     rows = [
-        ("Computer", "hidden" if demo_on() else platform.node()),
+        ("Computer", platform.node()),
         ("System", osr.get("PRETTY_NAME", "NixOS")),
         ("Kernel", platform.release()),
         ("Desktop", "niri, a scrolling window manager"),

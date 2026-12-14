@@ -6,7 +6,7 @@ in
 {
   home.packages = [ cairn ];
   systemd.user.services.cairn = {
-    Unit = config.lib.niri.unit { pinnacleOnly = true; } { Description = "cairn notification daemon"; };
+    Unit = config.lib.session.unit { pinnacleOnly = true; } { Description = "cairn notification daemon"; };
     Service = {
       # not Type=dbus: swaync.service already claims BusName=org.freedesktop.Notifications,
       # and systemd refuses to load a second unit for the same name

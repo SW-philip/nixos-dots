@@ -10,7 +10,7 @@
   # identity, persistence" section.
   systemd.user.services.niri-bridge = {
     # The patched bridge falls back to plain Wayland when NIRI_SOCKET is unset.
-    Unit = config.lib.niri.unit { pinnacle = true; } {
+    Unit = config.lib.session.unit { pinnacle = true; } {
       Description = "NiriBridge keyboard and pointer sharing";
       StartLimitIntervalSec = 60;
       StartLimitBurst = 3;

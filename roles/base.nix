@@ -5,6 +5,7 @@
     ./cachix.nix
     ../modules/host-options.nix
     ./secure-boot.nix
+    ./desktop-session.nix
     ./niri.nix
     ./pinnacle.nix
     ./sops-shared.nix

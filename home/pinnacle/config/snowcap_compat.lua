@@ -34,3 +34,21 @@ for _, name in ipairs({ "snowcap.layer", "snowcap.decoration", "snowcap.popup" }
         end
     end
 end
+
+-- A Snowcap button starts from iced's default style, a solid blue, and a state
+-- the style leaves out (disabled, often) shows that blue. Every button gets all
+-- four: a missing one takes the nearest given, and no style at all is clear.
+local okw, widget = pcall(require, "snowcap.widget")
+if okw and type(widget.button) == "function" then
+    local clear = { background_color = { red = 0, green = 0, blue = 0, alpha = 0 }, border = { width = 0 } }
+    local button = widget.button
+    widget.button = function(b)
+        if b then
+            local s = b.style or {}
+            local active = s.active or s.hovered or s.pressed or clear
+            b.style = { active = active, hovered = s.hovered or active, pressed = s.pressed or s.hovered or active,
+                disabled = s.disabled or active }
+        end
+        return button(b)
+    end
+end

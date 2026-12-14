@@ -62,7 +62,7 @@ in
     partOf = [ "graphical-session.target" ];
     wantedBy = [ "graphical-session.target" ];
     unitConfig = {
-      ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
+      ConditionEnvironment = [ "|XDG_CURRENT_DESKTOP=niri" "|XDG_CURRENT_DESKTOP=pinnacle" ];
       StartLimitIntervalSec = 60;
       StartLimitBurst = 30;
     };
@@ -75,13 +75,13 @@ in
   };
 
   # Default deps put a path unit Before=paths.target, which with After=graphical-session.target
-  # is an ordering cycle; the After= is still needed so the niri condition sees the env.
+  # is an ordering cycle; the After= is still needed so the desktop condition sees the env.
   config.systemd.user.paths.retro-tile-art = {
     wantedBy = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
     unitConfig = {
-      ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
+      ConditionEnvironment = [ "|XDG_CURRENT_DESKTOP=niri" "|XDG_CURRENT_DESKTOP=pinnacle" ];
       DefaultDependencies = false;
     };
     pathConfig = {

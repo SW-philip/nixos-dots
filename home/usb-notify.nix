@@ -50,7 +50,7 @@ let
 in
 {
   systemd.user.services.usb-notify = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Notify on USB device plug/unplug";
     };
     Service = {

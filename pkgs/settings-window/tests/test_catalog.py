@@ -39,7 +39,6 @@ def test_search_uses_plain_words():
         return {r.title for p, r in rows(ALL) if c.matches(p, r, q)}
     assert "Open an app" in hits("program")
     assert "Forget copied items" in hits("clipboard clear")
-    assert "Demo mode" in hits("hide history")
     assert not hits("zzzz")
 
 
@@ -57,13 +56,5 @@ def test_idle_rows_follow_the_account():
 
 def test_start_page_offers_the_tour():
     start = next(p for p in c.visible_pages(ALL) if p.id == "start")
-    tour = [r for g in start.groups for r in g.rows if r.title == "Take the tour"]
-    assert len(tour) == 1 and tour[0].kind == "action" and tour[0].set
-
-
-def test_setup_rows_resolve_in_order():
-    assert [r.title for r in c.setup_rows(ALL)] == [t for _, t in c.SETUP]
-
-
-def test_setup_rows_skip_what_caps_hide():
-    assert len(c.setup_rows(set())) <= len(c.SETUP)
+    welcome = [r for g in start.groups for r in g.rows if r.title == "Welcome"]
+    assert len(welcome) == 1 and welcome[0].kind == "action" and welcome[0].set

@@ -40,7 +40,7 @@ def label(text: str, *classes: str, wrap: bool = True) -> Gtk.Label:
 
 class RowView:
     def __init__(self, host, row: catalog.Row):
-        """host: anything with noted(row, before, value) and refresh(), e.g. the settings window or the welcome card."""
+        """host: anything with noted(row, before, value) and refresh(), e.g. the settings window."""
         self.host, self.row = host, row
         self.loading = True
         self.choices: list[str] = []

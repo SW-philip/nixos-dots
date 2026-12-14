@@ -21,7 +21,7 @@ set -g status-left "#[fg=${p.NIGHT},bg=${pill},bold] #S #[fg=${pill},bg=${p.DUSK
 # live-switch with the palette), then date / time / host. Commas inside the
 # conditional style blocks are escaped as #, per tmux format syntax.
 set -g status-right-length 80
-set -g status-right "#{?client_prefix,#[fg=${p.NIGHT}#,bg=${p.FLARE}#,bold] PREFIX #[default],}#{?pane_in_mode,#[fg=${p.NIGHT}#,bg=${p.SPOT}#,bold] COPY #[default],}#[fg=${p.HAZE}] %Y-%m-%d #[fg=${p.MOON}]%H:%M #[fg=${p.NIGHT},bg=${pill},bold] #(demo-mode host) "
+set -g status-right "#{?client_prefix,#[fg=${p.NIGHT}#,bg=${p.FLARE}#,bold] PREFIX #[default],}#{?pane_in_mode,#[fg=${p.NIGHT}#,bg=${p.SPOT}#,bold] COPY #[default],}#[fg=${p.HAZE}] %Y-%m-%d #[fg=${p.MOON}]%H:%M #[fg=${p.NIGHT},bg=${pill},bold] #H "
 
 setw -g window-status-separator ""
 setw -g window-status-format "#[fg=${p.HORIZON},bg=${p.DUSK}] #I:#W "

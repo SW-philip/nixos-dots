@@ -16,7 +16,8 @@
 # Never `nixos-rebuild test` here: reverting it orphans ROOT_ITEM refs on the
 # impermanence roots. The safety net is the build-everything-first phase.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+# The repo this script sits in, not the caller's cwd: goodnight starts it from outside any repo.
+cd "$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)"
 root="$PWD"
 
 die() { echo "deploy-all: $*" >&2; exit 1; }
@@ -40,7 +41,7 @@ done
 ni=${NONINTERACTIVE:-0}
 here="$(hostname)"
 FLEET_JSON=${FLEET_JSON:-/etc/fleet.json}
-[[ -r $FLEET_JSON ]] || FLEET_JSON=$(dirname "$0")/../hosts/inventory.json
+[[ -r $FLEET_JSON ]] || FLEET_JSON=$root/hosts/inventory.json
 # short flake name for a nickname (SWphil) or Tailscale label (swphil); empty if unknown
 fleet_self() { jq -r --arg n "${1,,}" 'to_entries[] | select(.key == $n or (.value.nick | ascii_downcase) == $n) | .key' "$FLEET_JSON" | head -n1; }
 me=$(fleet_self "$here")

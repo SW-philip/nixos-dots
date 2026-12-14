@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: bash home/niri/test_surface_scale.sh <path-to-surface-scale>
+# Usage: bash home/session/test_surface_scale.sh <path-to-surface-scale>
 set -euo pipefail
 SCRIPT="${1:?usage: test_surface_scale.sh <path-to-surface-scale>}"
 fails=0

@@ -17,6 +17,7 @@
     ../../home/pegasus
     ../../home/bluetooth-idle-notify.nix
     ../../home/archive.nix
+    ../../home/krita-ai.nix
     ../../home/torrent.nix
     ../../home/pinnacle
     inputs.parsly.homeManagerModules.default
@@ -81,7 +82,7 @@
   # Keyring auto-unlock
   ########################################
   # greetd's initial_session (hosts/desktop/config.nix) auto-logs prepko into
-  # niri without ever going through PAM's password step, so there's no
+  # the session without ever going through PAM's password step, so there's no
   # password left for pam_gnome_keyring to hand gnome-keyring-daemon at
   # session-open — the login keyring just sits locked until something
   # prompts for it. Requires the login keyring's password to be blank (set
@@ -104,7 +105,7 @@
   };
 
   systemd.user.services.gnome-keyring-unlock = {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "Unlock the (blank-password) login keyring for greetd's autologin session";
     };
     Service = {

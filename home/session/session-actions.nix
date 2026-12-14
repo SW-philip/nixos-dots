@@ -1,5 +1,5 @@
 # Moonlight connect/disconnect toggle for the swaync menubar#session row
-# (home/niri/default.nix). Extracted from the former home/waybar/{wayvnc,
+# (home/theme/default.nix). Extracted from the former home/waybar/{wayvnc,
 # moonlight}.nix waybar modules — only the toggle action survives; the
 # JSON status path was for the waybar module and has no consumer now.
 { pkgs, lib, config, inventory }:

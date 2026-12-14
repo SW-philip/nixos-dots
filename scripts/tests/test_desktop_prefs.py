@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 TMP = Path(tempfile.mkdtemp(prefix="desktop-prefs-"))
+os.environ["XDG_CURRENT_DESKTOP"] = "niri"  # the swaync paths; Pinnacle has its own test
 for var in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR"):
     os.environ[var] = str(TMP / var)
 spec = importlib.util.spec_from_file_location(
@@ -122,6 +123,12 @@ class Prefs(unittest.TestCase):
         with mock.patch.object(dp, "uses_overlay", side_effect=overlay):
             dp.main(["set", "popup", "8"])
         return [c.args[0] for c in self.run.call_args_list]
+
+    def test_pinnacle_leaves_swaync_alone(self):
+        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "pinnacle"}), \
+                mock.patch.object(dp.subprocess, "run") as run:
+            dp.reload_swaync()
+        run.assert_not_called()
 
     def test_swaync_on_the_overlay_only_reloads(self):
         self.assertEqual(self.swaync_run(True), [["swaync-client", "-R"]])

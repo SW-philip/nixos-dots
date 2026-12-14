@@ -66,7 +66,7 @@
     type = lib.types.attrsOf lib.types.bool;
     default = { };
     example = { terminal = false; files = false; };
-    description = "Capabilities this account loses in Pinnacle (config/account.lua): terminal, files, clipboard, demo, reload, and Horizon's centres (stoic, silly, news, tips). Unnamed ones stay on.";
+    description = "Capabilities this account loses in Pinnacle (config/account.lua): terminal, files, clipboard, reload, and Horizon's centres (stoic, silly, news, tips). Unnamed ones stay on.";
   };
 
   options.pinnacle.apps = lib.mkOption {
@@ -88,6 +88,13 @@
     description = "Extra rail feeds (name -> { exec; interval; … }) beside the waybar-derived ones, or null to drop one. A name the rail has no module for draws nothing; config listens to it with rail.feed.on_change.";
   };
 
+  options.statusFeeds = lib.mkOption {
+    type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+    default = { };
+    internal = true;
+    description = "Status sources (name -> { exec; interval; click; right; middle; … }), defined once by the module that owns the script. Waybar builds its custom modules from them and the Pinnacle rail reads them as feeds.";
+  };
+
   options.waybar.allBars = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = if config.myConfig.isDesktop then [ "leftBar" "rightBar" "tvTopBar" ] else [ "surfaceTopBar" ];
@@ -107,7 +114,7 @@
 
   options.myConfig.sidebarToggleScript = lib.mkOption {
     type = lib.types.package;
-    description = "Script that toggles the swaync control center (defined in home/niri/default.nix as `sidebarToggleBin`); shared so other modules (e.g. the TV-bar hamburger) invoke the same toggle as the Mod+B keybind.";
+    description = "Script that toggles the swaync control center (defined in home/theme/default.nix as `sidebarToggleBin`); shared so other modules (e.g. the TV-bar hamburger) invoke the same toggle as the Mod+B keybind.";
   };
 
   options.myConfig.idleLock = lib.mkOption {

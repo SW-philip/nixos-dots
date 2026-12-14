@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared helpers for the settings hub. Sourced by settings-quick.sh and every handler.
 
-# Same path home/niri/scripts.nix's set-default-sink checks; keep in sync.
+# Same path home/session/scripts.nix's set-default-sink checks; keep in sync.
 # shellcheck disable=SC2034 # read by the handlers that source this file
 PIN_FILE="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/audio-output-pinned"
 

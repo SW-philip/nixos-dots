@@ -22,6 +22,7 @@ local skyjob = require("rail.skyjob")
 
 local M = {}
 local rails -- per_output registry, set in M.setup
+local unfolded = {} -- folder id → true while its icons show; all closed after a reload
 M.strengths = {} -- output name → { [module] = 0..1 }: how much of the rail's sky each popover shows
 
 -- Percent (a multiple of 5) of the rail's sky a module's popover shows on this
@@ -63,11 +64,53 @@ local function tag_model(output)
     return view.tag_list(TAGS, util.batch(requests), occupied)
 end
 
+local HOME = os.getenv("HOME") or ""
+local CACHE = os.getenv("XDG_CACHE_HOME") or HOME .. "/.cache"
+local rendering = {} -- face pictures being drawn, by path
+
+-- the clock settings (welcome card, settings window, quantum_clock)
+local function setting(name)
+    local f = io.open(CACHE .. "/quantum_clock/" .. name)
+    if not f then return nil end
+    local s = f:read("a") or ""
+    f:close()
+    return (s:gsub("%s+$", ""))
+end
+
+-- The picture for a drawn face, or nil (digits) until ImageMagick has made it.
+local function face_picture(t)
+    local face = require("rail.face")
+    local kind = face.kind(setting("face"))
+    if kind == "glance" then return nil end
+    local palette = {}
+    for k, v in pairs(theme.fallback) do palette[k] = v end
+    for k, v in pairs(theme.load_palette() or {}) do palette[k] = v end
+    local dir = CACHE .. "/pinnacle-rail"
+    local path = face.path(dir, kind, t.hour, t.min, palette)
+    if require("ui").image_ok(path) then return path end
+    if not rendering[path] then
+        rendering[path] = true
+        loop:wrap(function()
+            local ok, err = pcall(function()
+                require("panel.net").capture(string.format(
+                    "mkdir -p '%s' && magick -size %dx%d xc:none %s -depth 8 png:'%s.tmp' && mv '%s.tmp' '%s' && echo ok",
+                    dir, face.SIZE, face.SIZE, face.draw(kind, t.hour, t.min, palette), path, path, path))
+                if require("ui").image_ok(path) then M.refresh() end
+            end)
+            rendering[path] = nil
+            if not ok then print("rail face: " .. tostring(err)) end
+        end)
+    end
+end
+
 local function clock_model()
     local now = os.time()
     local t = os.date("*t", now)
+    local ok, picture = pcall(face_picture, t)
+    if not ok then print("rail face: " .. tostring(picture)) end
     return {
-        hh = string.format("%02d", t.hour),
+        face = ok and picture or nil,
+        hh = require("rail.face").hour(t.hour, setting("24h") == "1"),
         mm = string.format("%02d", t.min),
         dow = os.date("%a", now),
         day = tostring(t.day),
@@ -97,7 +140,7 @@ local function status_model(side, alone)
             }
         end
     end
-    return status
+    return modules.fold(status, unfolded)
 end
 
 -- The weather's sky on this rail (rail/sky.lua): the picture's path once made.
@@ -151,6 +194,9 @@ local function make(output)
             for _, t in ipairs(self.model.tags) do
                 if t.name == msg.tag then t.handle:switch_to() end
             end
+        elseif msg.folder then
+            unfolded[msg.folder] = not unfolded[msg.folder] or nil
+            M.refresh()
         elseif msg.module then
             local key, section = modules.direct(msg.module), modules.panel(msg.module)
             if modules.session(msg.module) then
@@ -295,10 +341,16 @@ function M.setup(palette)
     Tag.connect_signal({ active = function() M.refresh() end })
 
     loop:wrap(function()
+        local shown
         while true do
             local ok, err = pcall(function()
-                cqueues.sleep(60 - os.time() % 60 + 0.2)
-                M.refresh()
+                cqueues.sleep(2)
+                -- on the minute, or when a clock setting changes
+                local now = os.date("%H%M") .. tostring(setting("face")) .. tostring(setting("24h"))
+                if now ~= shown then
+                    shown = now
+                    M.refresh()
+                end
             end)
             if not ok then
                 print("rail clock: " .. tostring(err))

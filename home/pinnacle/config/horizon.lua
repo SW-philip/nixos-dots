@@ -208,7 +208,7 @@ local function is_day()
 end
 
 local NIGHTS = 30 -- pictures per lunar month, one a night
-local RECIPE = "16" -- bump when the drawing changes, or cached pictures stay
+local RECIPE = "21" -- bump when the drawing changes, or cached pictures stay
 local CONFIG = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") or "") .. "/.config") .. "/pinnacle"
 -- NASA SVS CGI Moon Kit (LRO, public domain), projected to the near side
 local SURFACE = CONFIG .. "/moon.jpg"
@@ -225,49 +225,10 @@ function M.night(t)
     return math.floor(require("sun").moon(t) * NIGHTS + 0.5) % NIGHTS
 end
 
--- Horizon wears the theme quietly: it's the biggest thing on screen, so every
--- palette colour keeps its hue and lightness but only MUTE of its saturation.
--- A theme's cyan or salmon turns to a dusty one that still matches, not grey.
-M.MUTE = 0.35
-
--- Pure: "#rrggbb" with its HSL saturation scaled by k.
-function M.mute(hex, k)
-    local r, g, b = tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255
-    local hi, lo = math.max(r, g, b), math.min(r, g, b)
-    local l = (hi + lo) / 2
-    if hi == lo then return hex:lower() end
-    local d = hi - lo
-    local sat = l > 0.5 and d / (2 - hi - lo) or d / (hi + lo)
-    local h
-    if hi == r then h = (g - b) / d % 6 elseif hi == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end
-    h = h / 6
-    sat = sat * k
-    local q = l < 0.5 and l * (1 + sat) or l + sat - l * sat
-    local p = 2 * l - q
-    local function ch(t)
-        t = t % 1
-        if t < 1 / 6 then return p + (q - p) * 6 * t end
-        if t < 1 / 2 then return q end
-        if t < 2 / 3 then return p + (q - p) * (2 / 3 - t) * 6 end
-        return p
-    end
-    local function byte(v) return math.floor(v * 255 + 0.5) end
-    return string.format("#%02x%02x%02x", byte(ch(h + 1 / 3)), byte(ch(h)), byte(ch(h - 1 / 3)))
-end
-
--- Pure: a copy of the palette with every colour muted.
-function M.muted(palette)
-    local out = {}
-    for key, v in pairs(palette or {}) do
-        out[key] = (type(v) == "string" and v:match("^#%x%x%x%x%x%x$")) and M.mute(v, M.MUTE) or v
-    end
-    return out
-end
-
--- (the palette given is already muted; a fallback colour is muted here)
+-- the same colours the rail wears, falling back where it does
 local function colour(palette, key)
     local v = palette and palette[key]
-    if type(v) ~= "string" or not v:match("^#%x%x%x%x%x%x$") then v = M.mute(require("rail.theme").fallback[key], M.MUTE) end
+    if type(v) ~= "string" or not v:match("^#%x%x%x%x%x%x$") then v = require("rail.theme").fallback[key] end
     return v
 end
 
@@ -308,6 +269,24 @@ end
 -- The moon on a dark plate of radius rp, as a layer for a d×d picture: the
 -- surface from a small copy, cut to flat tones, lit to tonight's phase.
 local MOON_RES = 72
+-- How strongly the sun and moon are printed: plain enough to see at a glance,
+-- faint enough that the words over them still read.
+M.PRINT = 0.4
+
+-- The sun on the plate, as moon_print: today's picture (its spots and darker limb),
+-- or before it's here a plain disc lit from the middle.
+function M.sun_print(spots, rp, d, ink)
+    local w = 2 * rp
+    local face = spots and string.format("'%s' -colorspace gray -gravity center -crop 94%%x94%%+0+0 +repage"
+        .. " -resize %dx%d! -blur 0x%d -level 8%%,80%%", spots, w, w, math.max(1, rp // 60))
+        or string.format("-size %dx%d -define gradient:radii=%d,%d radial-gradient:white-'gray(35%%)'", w, w, rp, rp)
+    return string.format(" \\( %s \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,0' \\)"
+        .. " -compose multiply -composite -evaluate multiply %s -compose over -background black -gravity center"
+        .. " -extent %dx%d -gravity northwest"
+        .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
+        face, w, w, rp, rp, rp, M.PRINT, d, d, d, d, ink)
+end
+
 function M.moon_print(night, rp, d, light)
     local w, m = 2 * rp, M.mask(night / NIGHTS, rp)
     return string.format(" \\( '%s' -colorspace gray -resize %dx%d! -blur 0x0.6 -level 10%%,95%% +dither -posterize 6"
@@ -315,7 +294,7 @@ function M.moon_print(night, rp, d, light)
         .. " \\( -size %dx%d xc:black -fill white -draw 'rectangle %d,0 %d,%d' -fill %s -draw 'ellipse %d,%d %d,%d 0,360'"
         .. " -blur 0x%d +level 16%%,100%% \\) -compose multiply -composite"
         .. " \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,0' \\) -compose multiply -composite"
-        .. " -evaluate multiply 0.4 -compose over -background black -gravity center -extent %dx%d -gravity northwest"
+        .. " -evaluate multiply " .. M.PRINT .. " -compose over -background black -gravity center -extent %dx%d -gravity northwest"
         .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
         SURFACE, MOON_RES, MOON_RES, w, w, math.max(1, rp // 60),
         w, w, m.side == "right" and rp or 0, m.side == "right" and w or rp, w, m.ellipse, rp, rp, m.rx, rp,
@@ -325,24 +304,24 @@ end
 local disc
 function disc(palette, radius, full, day, night, slices, plain, k)
     k = k or 1
-    local function hex(key) return colour(palette, key) end
-    -- the sun is warm glass, MOON at its heart to METEOR at the rim, over the
-    -- wallpaper; the moon is its own surface, shaded from NIGHT to LIGHT
-    local inner, outer = hex(day and "MOON" or "LIGHT"), hex(day and "METEOR" or "NIGHT")
+    -- worn like the rail: the disc is the rail's colour, its lines and ticks the
+    -- alert colour the rail's warnings use; by day today's sunspots are printed
+    -- faintly on the plate, by night tonight's moon
+    local bar, ink = colour(palette, "PIT"), colour(palette, "FLARE")
     local cache = cache_dir()
     local spots, stamp
     if day and not plain then spots, stamp = M.spots() end
     local function name(shape)
         return string.format("%s/%s-%s-%d-%s-%s-%s-" .. RECIPE .. ".png", cache,
-            day and (stamp and "sun-" .. stamp or "sun") or "moon-" .. night, scale_tag(k), radius, inner:sub(2),
-            outer:sub(2), shape)
+            day and (stamp and "sun-" .. stamp or "sun") or "moon-" .. night, scale_tag(k), radius, bar:sub(2),
+            ink:sub(2), shape)
     end
     local path = name(full and (slices and "full" .. slices or "full") or "half")
     local f = io.open(path)
     if f then f:close(); return path end
 
     local r, c = math.floor(radius * k), math.floor((radius + glow_for(radius)) * k)
-    local d, blur = 2 * r, math.floor(glow_for(radius) * k / 2)
+    local d = 2 * r
     -- a temp file per shell: a tap can start the render setup is already doing
     local function into(file) return string.format("-depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", file, file, file) end
     -- the half is cut from the full disc
@@ -351,21 +330,10 @@ function disc(palette, radius, full, day, night, slices, plain, k)
         local crop = string.format("magick '%s' -crop %dx%d+0+0 +repage %s", whole, c, 2 * c, into(path))
         return path, render and render .. " && " .. crop or crop
     end
-    local out = string.format("-background none -gravity center -extent %dx%d", 2 * c, 2 * c)
-    -- the track: by day its band is a deeper tint of the glass, by night the
-    -- inside is a darker well so light words read on any phase; a lit edge between
     local ri = math.floor(M.track(radius) * k)
-    local edge = string.format(" -fill none -stroke '%s%s' -strokewidth %d -draw 'circle %d,%d %d,%d'"
-        .. " -stroke '%s30' -draw 'circle %d,%d %d,%d' +stroke", hex("LIGHT"), day and "a0" or "70",
-        math.floor(1.5 * k), r, r, r, r - ri, hex("NIGHT"), r, r + 2, r, r - ri + 2)
-    local track = day
-        and string.format(" \\( -size %dx%d xc:none -fill '%s30' -draw 'circle %d,%d %d,0' -fill black"
-            .. " -draw 'circle %d,%d %d,%d' -transparent black \\) -composite", d, d, hex("MOON"), r, r, r, r, r, r, r - ri)
-        or string.format(" -fill '%s99' -draw 'circle %d,%d %d,%d'", hex("NIGHT"), r, r, r, r - ri)
-    -- a raised plate for the words: a soft shadow under it, frosted by day and
-    -- deeper by night, a sheen on its top, a hairline rim and a sundial's ticks
     local rp = math.floor(ri * M.PLATE)
-    local drop, soft = math.max(2, ri // 24), math.max(2, ri // 32)
+    local line = math.max(1, math.floor(2 * k + 0.5))
+    local fade = math.floor(glow_for(radius) * k / 2)
     local ticks = {}
     for i = 0, 59 do
         local a, long = math.rad(i * 6), i % 5 == 0
@@ -373,89 +341,45 @@ function disc(palette, radius, full, day, night, slices, plain, k)
         ticks[#ticks + 1] = string.format("line %d,%d %d,%d", math.floor(r + f1 * ri * math.cos(a)),
             math.floor(r - f1 * ri * math.sin(a)), math.floor(r + f2 * ri * math.cos(a)), math.floor(r - f2 * ri * math.sin(a)))
     end
-    local plate = table.concat({
-        string.format(" \\( -size %dx%d xc:none -fill '%s%s' -draw 'circle %d,%d %d,%d' -channel RGBA -blur 0x%d"
-            .. " +channel \\( -size %dx%d xc:none -fill white -draw 'circle %d,%d %d,%d' \\) -compose dst-out -composite"
-            .. " \\) -compose over -composite", d, d, hex("NIGHT"), day and "50" or "90", r, r + drop, r, r + drop - rp, soft,
-            d, d, r, r, r, r - rp),
-        -- near solid, so a busy window behind doesn't read through the words: by day
-        -- a pale printed face, LIGHT with a breath of MOON, for dark type; by night
-        -- the well, darker, for light type
-        day and string.format(" \\( -size %dx%d xc:'%s' -fill '%s' -colorize 12%%"
-            .. " \\( -size %dx%d xc:black -fill 'gray(96%%)' -draw 'circle %d,%d %d,%d' \\) -alpha off"
-            .. " -compose copy_opacity -composite \\) -compose over -composite",
-            d, d, hex("LIGHT"), inner, d, d, r, r, r, r - rp)
-        or string.format(" -fill '%se0' -draw 'circle %d,%d %d,%d'", hex("NIGHT"), r, r, r, r - rp),
-        -- today's sunspots printed faintly on the plate: the whole sun, as a map
-        spots and string.format(" \\( '%s' -colorspace gray -gravity center -crop 94%%x94%%+0+0 +repage -resize %dx%d!"
-            .. " -level 30%%,60%% -negate -background black -extent %dx%d -gravity northwest -blur 0x1"
-            .. " -evaluate multiply 0.5"
-            .. " \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,%d' \\) -compose multiply -composite"
-            .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
-            spots, 2 * rp, 2 * rp, d, d, d, d, r, r, r, r - rp, d, d, hex("NIGHT")) or "",
-        -- by night tonight's moon is printed on the plate the same way, kept coarse
-        -- (painted from a small copy) and in LIGHT, its dark side a faint earthshine
-        not day and M.moon_print(night, rp, d, hex("LIGHT")) or "",
-        string.format(" \\( -size %dx%d xc:none -fill '%s%s' -draw 'ellipse %d,%d %d,%d 0,360' -channel RGBA"
-            .. " -blur 0x%d +channel \\) -composite", d, d, hex("LIGHT"), day and "26" or "14", r,
-            r - math.floor(rp * 0.45), math.floor(rp * 0.62), math.floor(rp * 0.38), soft * 2),
-        string.format(" -fill none -stroke '%s%s' -strokewidth %d -draw 'circle %d,%d %d,%d'", hex("LIGHT"),
-            day and "88" or "50", math.max(1, math.floor(k)), r, r, r, r - rp),
-        string.format(" -strokewidth %d -stroke '%s%s' -draw '%s' +stroke", math.max(1, math.floor(k)), hex("LIGHT"),
-            day and "60" or "40", table.concat(ticks, " ")),
-    })
-    track = track .. plate .. edge
-    local spokes = ""
-    if slices then
-        local lines = {}
-        for i = 0, slices - 1 do
-            local a = math.rad(90 + 180 / slices + i * 360 / slices)
-            local function at(f) return math.floor(r + f * r * math.cos(a)), math.floor(r - f * r * math.sin(a)) end
-            local x1, y1 = at(ri / r)
-            local x2, y2 = at(0.97)
-            lines[#lines + 1] = string.format("line %d,%d %d,%d", x1, y1, x2, y2)
-        end
-        spokes = string.format(" -fill none -stroke '%s%s' -strokewidth %d -draw '%s' +stroke",
-            hex("LIGHT"), day and "90" or "66", math.floor(2 * k), table.concat(lines, " "))
+    local spokes = {}
+    for i = 0, (slices or 0) - 1 do
+        local a = math.rad(90 + 180 / slices + i * 360 / slices)
+        local function at(t) return math.floor(r + t * r * math.cos(a)), math.floor(r - t * r * math.sin(a)) end
+        local x1, y1 = at(ri / r)
+        local x2, y2 = at(0.97)
+        spokes[#spokes + 1] = string.format("line %d,%d %d,%d", x1, y1, x2, y2)
     end
-
-    -- clearer at the rim than the heart, as glass over the wallpaper; the sun's
-    -- face is today's sunspots (or a gradient), the moon's a plain gradient: its
-    -- picture is printed on the plate, where the rim buttons can't cover the phase
-    local glass = string.format("\\( -size %dx%d -define gradient:radii=%d,%d radial-gradient:'gray(%d%%)'-'gray(%d%%)'"
-        .. " \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,0' \\) -compose multiply -composite \\)"
-        .. " -alpha off -compose copy_opacity -composite -compose over", d, d, r, r, spots and 62 or 38,
-        spots and 48 or 22, d, d, r, r, r)
-    local cmd
-    if day then
-        -- with today's sun: painted like the moon, blurred and cut to five flat tones,
-        -- its spots in NIGHT, the limb in METEOR and the bright face in MOON
-        local face = spots and string.format("magick \\( '%s' -colorspace gray -gravity center -crop 94%%x94%%+0+0"
-            .. " +repage -resize %dx%d! -blur 0x6 -level 15%%,85%% +dither -posterize 5 -blur 0x1.5 -colorspace sRGB"
-            .. " \\( xc:'%s' xc:'%s' xc:'%s' -append -resize 1x256! \\) -clut \\) -gravity northwest",
-            spots, d, d, hex("NIGHT"), outer, inner)
-            or string.format("magick -size %dx%d -define gradient:radii=%d,%d radial-gradient:'%s'-'%s'",
-                d, d, r, r, inner, outer)
-        cmd = { face, glass .. track .. spokes, out,
-            string.format("\\( -size %dx%d xc:none -fill none -stroke '%scc' -strokewidth %d -draw 'circle %d,%d %d,%d' \\)"
-                .. " -composite", 2 * c, 2 * c, inner, math.floor(2 * k), c, c, c, c - r),
-            string.format("\\( -size %dx%d xc:none -fill '%s45' -draw 'circle %d,%d %d,%d' -channel RGBA -blur 0x%d"
-                .. " +channel \\) +swap -composite", 2 * c, 2 * c, inner, c, c, c, c - r - blur, blur) }
-    else
-        local lit = (1 - math.cos(2 * math.pi * night / NIGHTS)) / 2
-        cmd = {
-            string.format("magick -size %dx%d -define gradient:radii=%d,%d radial-gradient:'%s'-'%s'",
-                d, d, r, r, hex("METEOR"), outer),
-            glass .. track .. spokes, out,
-            string.format("\\( -size %dx%d xc:none -fill none -stroke '%s88' -strokewidth %d -draw 'circle %d,%d %d,%d' \\)"
-                .. " -composite", 2 * c, 2 * c, inner, math.floor(2 * k), c, c, c, c - r),
-            -- a halo as bright as the moon is full
-            string.format("\\( -size %dx%d xc:none -fill '%s%02x' -draw 'circle %d,%d %d,%d' -channel RGBA"
-                .. " -blur 0x%d +channel \\) +swap -composite", 2 * c, 2 * c, inner,
-                math.floor(40 + 50 * lit), c, c, c, c - r - blur, blur),
-        }
-    end
-    cmd[#cmd + 1] = into(path)
+    local cmd = {
+        string.format("magick -size %dx%d xc:none -fill '%s' -draw 'circle %d,%d %d,0'", d, d, bar, r, r, r),
+        day and M.sun_print(spots, rp, d, ink) or "",
+        not day and M.moon_print(night, rp, d, ink) or "",
+        -- the ring the buttons sit in is a groove: shade inside its walls and along
+        -- the spokes, so the buttons read as tiles sliding round in it; the plate
+        -- casts a little shade onto the tick ring
+        string.format(" \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,0' -fill black"
+            .. " -draw 'circle %d,%d %d,%d' %s -write mpr:band -negate -blur 0x%d mpr:band -compose multiply -composite"
+            .. " -evaluate multiply 0.75 \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\)"
+            .. " -compose over -composite", d, d, r, r, r, r, r, r, r - ri,
+            #spokes > 0 and string.format("-stroke black -strokewidth %d -draw '%s' +stroke", line,
+                table.concat(spokes, " ")) or "",
+            math.max(2, math.floor(7 * k)), d, d, colour(palette, "NIGHT")),
+        string.format(" \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,%d' -fill black"
+            .. " -draw 'circle %d,%d %d,%d' -write mpr:ticks -negate -blur 0x%d mpr:ticks -compose multiply -composite"
+            .. " -evaluate multiply 0.6 \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\)"
+            .. " -compose over -composite", d, d, r, r, r, r - ri, r, r, r, r - rp, math.max(2, math.floor(4 * k)), d, d,
+            colour(palette, "NIGHT")),
+        string.format("-fill none -stroke '%s' -strokewidth %d -draw 'circle %d,%d %d,%d' -draw 'circle %d,%d %d,%d'"
+            .. " -draw '%s'", ink, line, r, r, r, r - rp, r, r, r, r - ri, table.concat(ticks, " ")),
+        #spokes > 0 and string.format("-strokewidth %d -draw '%s'", line, table.concat(spokes, " ")) or "",
+        "+stroke " .. string.format("-background none -gravity center -extent %dx%d", 2 * c, 2 * c),
+        -- the rim: the same line as the rings inside, and the disc's colour
+        -- running a little past it, quickly gone into whatever is behind
+        string.format("\\( -size %dx%d xc:none -fill '%s99' -draw 'circle %d,%d %d,%d' -channel RGBA -blur 0x%d +channel \\)"
+            .. " +swap -composite -fill none -stroke '%s' -strokewidth %d -draw 'circle %d,%d %d,%d' +stroke",
+            2 * c, 2 * c, bar, c, c, c, c - r - fade, math.max(1, fade // 2), ink, line, c, c, c,
+            c - r + (line + 1) // 2),
+        into(path),
+    }
     return path, "mkdir -p '" .. cache .. "' && " .. table.concat(cmd, " ")
 end
 
@@ -471,40 +395,27 @@ local function fit(label, size, px)
     return short:sub(1, utf8.offset(short, most) - 1):gsub("%s+$", "") .. "…"
 end
 
--- An app's pill: a lens, a thicker drop of the sun's warm glass. MOON tint, a
--- sheen where the light falls on its top, a bright rim and a shade along its
--- underside. Same contract as disc().
+-- An app's pill: a round button, filled like a rail tag chip. Same contract as disc().
 function M.pill(palette, size, k)
     k = k or 1
-    local tint, shade, light = colour(palette, require("rail.theme").accent_key()), colour(palette, "NIGHT"), colour(palette, "LIGHT")
-    local path = string.format("%s/lens2-%s-%d-%s-%s-%s.png", cache_dir(), scale_tag(k), size, tint:sub(2), shade:sub(2),
-        light:sub(2))
+    local fill = M.button_colours(palette)
+    local path = string.format("%s/pill2-%s-%d-%s.png", cache_dir(), scale_tag(k), size, fill:sub(2))
     local f = io.open(path)
     if f then f:close(); return path end
-
     local r, c = math.floor(size * k / 2), math.floor((size / 2 + PAD) * k)
-    local function layer(draw)
-        return string.format("\\( -size %dx%d xc:none %s \\) -composite", 2 * c, 2 * c, draw)
-    end
-    local inset = math.floor(2 * k)
-    return path, table.concat({
-        string.format("mkdir -p '%s' && magick -size %dx%d xc:none", cache_dir(), 2 * c, 2 * c),
-        layer(string.format("-fill '%se6' -draw 'circle %d,%d %d,%d'", tint, c, c, c, c - r)),
-        layer(string.format("-fill '%s55' -draw 'ellipse %d,%d %d,%d 0,360' -channel RGBA -blur 0x%d +channel",
-            light, c, c - r // 2, math.floor(r * 0.7), math.floor(r * 0.4), math.floor(4 * k))),
-        layer(string.format("-fill none -stroke '%s40' -strokewidth %d -draw 'arc %d,%d %d,%d 20,160'",
-            shade, inset, c - r + inset, c - r + inset, c + r - inset, c + r - inset)),
-        string.format("-fill none -stroke '%sc0' -strokewidth %d -draw 'circle %d,%d %d,%d'",
-            light, math.floor(1.5 * k), c, c, c, c - r),
-        string.format("-depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", path, path, path),
-    }, " ")
+    local edge = math.max(1, math.floor(1.5 * k + 0.5))
+    return path, string.format("mkdir -p '%s' && magick -size %dx%d xc:none -fill '%s' -stroke '%s38' -strokewidth %d"
+        .. " -draw 'circle %d,%d %d,%d' -depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", cache_dir(), 2 * c, 2 * c, fill,
+        colour(palette, "LIGHT"), edge, c, c, c, c - r + edge // 2, path, path, path)
 end
 
 -- A rim segment: the track's band between its two angles, cut back by GAP all
 -- round so neighbours stand apart, its corners rounded by CORNER (both scale with
 -- the disc). Angles are degrees from east, counter-clockwise, as in geometry.
-local SEGMENT = "1" -- bump when the drawing changes
+local SEGMENT = "4" -- bump when the drawing changes
 local function seg_metrics(radius) return scaled(3, radius), scaled(10, radius) end
+-- room round a button's picture for the shadow it casts on the disc
+local function shadow_room(radius) return scaled(6, radius) end
 
 -- Pure: a segment's box (logical, from the disc's centre) and, at k pixels a unit,
 -- the paths that draw it: `shape` is its outline inset by the corner radius, to be
@@ -522,8 +433,9 @@ function M.segment_shape(band, seg, radius, k)
             x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
         end
     end
-    local box = { x = math.floor(x0) - 1, y = math.floor(y0) - 1 }
-    box.w, box.h = math.ceil(x1) + 1 - box.x, math.ceil(y1) + 1 - box.y
+    local m = shadow_room(radius) + 1
+    local box = { x = math.floor(x0) - m, y = math.floor(y0) - m }
+    box.w, box.h = math.ceil(x1) + m - box.x, math.ceil(y1) + m - box.y
     local function p(R, a)
         return string.format("%.1f,%.1f", (R * math.cos(a) - box.x) * k, (-R * math.sin(a) - box.y) * k)
     end
@@ -540,26 +452,91 @@ function M.segment_shape(band, seg, radius, k)
         shape = string.format("%s L %s A %.1f,%.1f 0 %d,1 %s Z", outer, p(Ri, i1), Ri * k, Ri * k, large, p(Ri, i0)) }
 end
 
--- Pure: squares along a segment's middle that together are its button (Snowcap's
--- buttons are boxes): as many as its length needs, each inside the segment.
+-- Hit boxes (Snowcap's buttons are boxes) are strips HIT px tall, one under the
+-- next with no seam, each as wide as the shape is along it: every pixel of a
+-- button presses it, short of a sliver at a slanted edge. A strip within SLACK px
+-- of the first row of the one above it at both ends is merged into it (narrowed to fit), so a
+-- ring takes tens of boxes, not hundreds. (Strips run whichever way needs fewer.)
+M.HIT = 6
+M.SLACK = 2
+
+-- Pure: boxes { x, y, w, h } tiling where inside(x, y) holds, within x0..x1, y0..y1.
+-- A column of a strip counts only if all four of its corners are inside.
+local function raster(inside, x0, y0, x1, y1)
+    local out, above = {}, {}
+    for y = y0, y1 - 1, M.HIT do
+        local h = math.min(M.HIT, y1 - y)
+        local here, start = {}, nil
+        local function ok(x) return inside(x, y) and inside(x, y + h) end
+        local prev = ok(x0)
+        for x = x0, x1 do
+            local next_ = x < x1 and ok(x + 1)
+            local fits = x < x1 and prev and next_
+            if fits and not start then start = x end
+            if not fits and start then
+                local box
+                for _, b in ipairs(above) do
+                    if b.y + b.h == y and math.abs(b.x0 - start) <= M.SLACK and math.abs(b.x1 - x) <= M.SLACK then
+                        box = b
+                        break
+                    end
+                end
+                if box then
+                    local r = math.min(box.x + box.w, x)
+                    box.x = math.max(box.x, start)
+                    box.w, box.h = r - box.x, box.h + h
+                else
+                    box = { x = start, y = y, w = x - start, h = h, x0 = start, x1 = x }
+                    out[#out + 1] = box
+                end
+                here[#here + 1] = box
+                start = nil
+            end
+            prev = next_
+        end
+        above = here
+    end
+    for _, b in ipairs(out) do b.x0, b.x1 = nil, nil end
+    return out
+end
+
+local hit_cache = {}
+
+-- Pure: the boxes that together are a segment's button, inside its tile (the band
+-- between its angles, GAP in from every side).
 function M.segment_hits(band, seg, radius)
+    local key = table.concat({ "seg", band.ri, band.ro, seg.a0, seg.a1, radius }, ",")
+    if hit_cache[key] then return hit_cache[key] end
     local gap = seg_metrics(radius)
     local ri, ro = band.ri + gap, band.ro - gap
-    local mid, bw = (ri + ro) / 2, ro - ri
-    local span = math.rad(seg.a1 - seg.a0) - 2 * gap / mid
-    -- the squares stay upright as the arc turns, so a corner can point anywhere: one
-    -- reaches half its diagonal from its centre, and that stays inside the band
-    local most = bw / math.sqrt(2)
-    local n = math.max(1, math.ceil(mid * span / most))
-    local side = math.floor(math.min(most, mid * span / n))
-    local hd = side / math.sqrt(2)
-    local edge = math.asin(hd / mid) + gap / (mid - hd)
-    local first, last = math.rad(seg.a0) + edge, math.rad(seg.a1) - edge
-    local out = {}
-    for i = 1, n do
-        local a = n == 1 and (first + last) / 2 or first + (last - first) * (i - 1) / (n - 1)
-        out[i] = { x = math.floor(mid * math.cos(a) - side / 2), y = math.floor(-mid * math.sin(a) - side / 2), size = side }
+    local a0, a1 = math.rad(seg.a0), math.rad(seg.a1)
+    local function inside(x, y)
+        local px, py = x, -y
+        local R = math.sqrt(px * px + py * py)
+        if R < ri or R > ro then return false end
+        local a = a0 + (math.atan(py, px) - a0) % (2 * math.pi)
+        if a > a1 then return false end
+        return R * math.sin(math.min(a - a0, math.pi / 2)) >= gap and R * math.sin(math.min(a1 - a, math.pi / 2)) >= gap
     end
+    local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+    local n = math.max(2, math.ceil((seg.a1 - seg.a0) / 3))
+    for i = 0, n do
+        local a = a0 + (a1 - a0) * i / n
+        for _, R in ipairs({ ri, ro }) do
+            local x, y = R * math.cos(a), -R * math.sin(a)
+            x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
+        end
+    end
+    x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)
+    -- strips across, or (for a segment whose edges run across) strips down: fewer wins
+    local across = raster(inside, x0, y0, x1, y1)
+    local down = raster(function(u, v) return inside(v, u) end, y0, x0, y1, x1)
+    local out = across
+    if #down < #across then
+        out = {}
+        for i, b in ipairs(down) do out[i] = { x = b.y, y = b.x, w = b.h, h = b.w } end
+    end
+    hit_cache[key] = out
     return out
 end
 
@@ -578,37 +555,70 @@ end
 M.STATES = { hover = true, down = true }
 local function state_tag(state) return M.STATES[state] and "-" .. state or "" end
 
--- The lens every button is drawn as, in the shape `d` gives (see segment_shape):
--- accent tint, a sheen along d.sheen, a shade along d.shade and a bright rim,
--- thicker when it's what Enter launches. `state`: nil, "hover" or "down".
--- Returns path, render (nil once it exists).
+-- Every button is filled like a rail tag chip: an idle one is a workspace with
+-- windows (chip), one under the pointer or pressed the selected workspace (accent);
+-- what Enter launches is ringed in the accent. Pure: its colours.
+function M.button_colours(palette, state)
+    local chip, accent = colour(palette, "FADE"), colour(palette, require("rail.theme").accent_key())
+    return M.STATES[state] and accent or chip, accent
+end
+
+-- Pure: of `choices` ({red, green, blue} colours), the one that reads best on
+-- `bg`, by WCAG contrast ratio.
+function M.readable(bg, choices)
+    local function lum(c)
+        local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+        return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+    end
+    local lb, best, most = lum(bg), nil, -1
+    for _, c in ipairs(choices) do
+        local l = lum(c)
+        local ratio = (math.max(l, lb) + 0.05) / (math.min(l, lb) + 0.05)
+        if ratio > most then best, most = c, ratio end
+    end
+    return best
+end
+
+-- The button in the shape `d` gives (see segment_shape), in `state`: nil, "hover"
+-- or "down". A tile sitting in the ring: a soft shadow on the disc under it, a
+-- faint light along its outer edge and shade along its inner one, and the rail's
+-- popup edge round it. Pressed, it sits down: less shadow, the light and shade
+-- swapped. Returns path, render (nil once it exists).
 local function lens(palette, path, W, H, d, selected, state)
     local f = io.open(path)
     if f then f:close(); return path end
-    local tint, shade, light = colour(palette, require("rail.theme").accent_key()), colour(palette, "NIGHT"), colour(palette, "LIGHT")
-    local sheen, dark, rim = d.sheen, d.shade, selected and 3.5 or 1.5
-    local sheen_a, shade_a, rim_a = "50", "38", selected and "1" or "0.75"
-    if state == "hover" then
-        tint, sheen_a, rim_a, rim = M.mix(tint, light, 0.22), "78", "1", selected and 3.5 or 2.5
-    elseif state == "down" then
-        tint, sheen_a, shade_a = M.mix(tint, shade, 0.28), "28", "60"
-        sheen, dark = d.shade, d.sheen
+    local fill, accent = M.button_colours(palette, state)
+    local light, night = colour(palette, "LIGHT"), colour(palette, "NIGHT")
+    local k = d.k or 1
+    local edge = math.max(1, math.floor(1.5 * k + 0.5))
+    local down = state == "down"
+    local room = (d.room or 4) * k
+    local blur, drop = math.max(1, math.floor(room / 2)), math.floor(room / (down and 4 or 2.5))
+    local sheen, shade = d.sheen, d.shade
+    if down then sheen, shade = shade, sheen end
+    local function mask(alpha, colour_, ...)
+        return string.format("\\( mpr:lens -alpha extract %s -evaluate multiply %s"
+            .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
+            table.concat({ ... }, " "), alpha, W, H, colour_)
     end
-    local function along(colour_, width, blur, which)
+    local function along(colour_, alpha, width, which)
+        if not which then return "" end
         return string.format("\\( -size %dx%d xc:none -fill none -stroke '%s' -strokewidth %d -draw \"path '%s'\""
-            .. " -channel RGBA -blur 0x%d +channel mpr:lens -compose dst-in -composite \\) -compose over -composite",
-            W, H, colour_, math.max(1, width), which, math.max(1, blur))
+            .. " -channel A -evaluate multiply %s -blur 0x%d +channel mpr:lens -compose dst-in -composite \\)"
+            .. " -compose over -composite", W, H, colour_, math.max(1, width), which, alpha, math.max(1, width // 2))
     end
+    local w = d.width or 10 * k
     return path, table.concat({
         string.format("mkdir -p '%s' && magick", cache_dir()),
         string.format("\\( -size %dx%d xc:none -fill white -stroke white -strokewidth %.1f"
             .. " -draw \"stroke-linejoin round path '%s'\" -write mpr:lens +delete \\)", W, H, d.stroke, d.shape),
-        string.format("mpr:lens -fill '%s' -colorize 100 -channel A -evaluate multiply 0.9 +channel", tint),
-        along(light .. sheen_a, math.floor(d.width * 0.3), math.floor(d.width * 0.18), sheen),
-        along(shade .. shade_a, math.floor(d.width * 0.18), math.floor(d.width * 0.12), dark),
-        string.format("\\( mpr:lens -alpha extract -morphology EdgeIn Disk:%s -evaluate multiply %s"
-            .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
-            rim, rim_a, W, H, light),
+        string.format("-size %dx%d xc:none", W, H),
+        mask(down and "0.35" or "0.6", night, string.format("-blur 0x%d -roll +0+%d", blur, drop)),
+        string.format("\\( mpr:lens -fill '%s' -colorize 100 \\) -compose over -composite", fill),
+        along(light, down and "0.10" or "0.18", math.floor(w * 0.22), sheen),
+        along(night, down and "0.45" or "0.30", math.floor(w * 0.16), shade),
+        mask("0.32", light, string.format("-morphology EdgeIn Disk:%d", edge)),
+        selected and mask("1", accent, "-morphology EdgeIn Disk:3.5") or "",
         string.format("-depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", path, path, path),
     }, " ")
 end
@@ -619,11 +629,12 @@ function M.segment(palette, band, seg, radius, selected, k, state)
     k = k or 1
     local box, d = M.segment_shape(band, seg, radius, k)
     if not d then return nil, nil, box end
+    d.k, d.room = k, shadow_room(radius)
     d.sheen, d.shade = d.outer, d.inner
-    local tint, shade, light = colour(palette, require("rail.theme").accent_key()), colour(palette, "NIGHT"), colour(palette, "LIGHT")
-    local path = string.format("%s/seg%s-%s-%d-%d-%d-%d-%d-%s-%s-%s%s.png", cache_dir(), SEGMENT, scale_tag(k), radius,
-        band.ri, band.ro, math.floor(seg.a0 * 10 + 0.5), math.floor(seg.a1 * 10 + 0.5), tint:sub(2), shade:sub(2),
-        light:sub(2), (selected and "-on" or "") .. state_tag(state))
+    local fill, accent = M.button_colours(palette, state)
+    local path = string.format("%s/seg%s-%s-%d-%d-%d-%d-%d-%s-%s%s.png", cache_dir(), SEGMENT, scale_tag(k), radius,
+        band.ri, band.ro, math.floor(seg.a0 * 10 + 0.5), math.floor(seg.a1 * 10 + 0.5), fill:sub(2), accent:sub(2),
+        selected and "-on" or "")
     local _, render = lens(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, selected, state)
     return path, render, box
 end
@@ -638,9 +649,10 @@ function M.cap_shape(c, radius, k)
     local R = c.rp - gap
     if c.chord >= R - 2 * corner then return nil end
     local hw = math.sqrt(R * R - c.chord * c.chord)
-    local box = { x = math.floor(-hw) - 1, y = math.floor(c.chord) - 1 }
-    box.w = (c.half and 0 or math.ceil(hw) + 1) - box.x
-    box.h = math.ceil(R) + 1 - box.y
+    local m = shadow_room(radius) + 1
+    local box = { x = math.floor(-hw) - m, y = math.floor(c.chord) - m }
+    box.w = (c.half and 0 or math.ceil(hw) + m) - box.x
+    box.h = math.ceil(R) + m - box.y
     local function p(x, y) return string.format("%.1f,%.1f", (x - box.x) * k, (y - box.y) * k) end
     -- inset by the corner radius, then stroked that wide with round joins; the
     -- half's flat side runs past the screen edge so the crop leaves it square
@@ -663,28 +675,24 @@ function M.cap(palette, c, radius, k, state)
     k = k or 1
     local box, d = M.cap_shape(c, radius, k)
     if not d then return nil end
-    local tint, light = colour(palette, require("rail.theme").accent_key()), colour(palette, "LIGHT")
-    local path = string.format("%s/cap%s-%s-%d-%d-%d-%s-%s-%s%s.png", cache_dir(), SEGMENT, scale_tag(k), radius, c.rp,
-        c.chord, c.half and "half" or "full", tint:sub(2), light:sub(2), state_tag(state))
+    d.k, d.room = k, shadow_room(radius)
+    local fill = M.button_colours(palette, state)
+    local path = string.format("%s/cap%s-%s-%d-%d-%d-%s-%s.png", cache_dir(), SEGMENT, scale_tag(k), radius, c.rp,
+        c.chord, c.half and "half" or "full", fill:sub(2))
     local _, render = lens(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, nil, state)
     return path, render, box
 end
 
--- Pure: boxes that together are the foot's button, each inside it: rows down
--- from the cut, each as wide as the plate is at its lower edge.
+-- Pure: the boxes that together are the foot's button: the plate below the cut,
+-- a hair in from its rim (and in the half, left of the screen edge).
 function M.cap_hits(c, radius)
-    local gap, corner = seg_metrics(radius)
+    local key = table.concat({ "cap", c.rp, c.chord, tostring(c.half), radius }, ",")
+    if hit_cache[key] then return hit_cache[key] end
+    local gap = seg_metrics(radius)
     local R = c.rp - math.max(1, gap // 2)
-    local top, bottom = c.chord + 1, c.chord + (R - c.chord) * 0.85
-    local out, n = {}, 3
-    for i = 1, n do
-        local y0, y1 = top + (bottom - top) * (i - 1) / n, top + (bottom - top) * i / n
-        local hw = math.sqrt(math.max(0, R * R - y1 * y1)) - (i == 1 and corner / 2 or 0)
-        if hw > 4 then
-            out[#out + 1] = { x = math.floor(-hw), y = math.floor(y0), w = math.floor(c.half and hw or 2 * hw),
-                h = math.floor(y1 - y0) }
-        end
-    end
+    local function inside(x, y) return y >= c.chord and x * x + y * y <= R * R and not (c.half and x > 0) end
+    local out = raster(inside, math.floor(-R), math.ceil(c.chord), c.half and 0 or math.ceil(R), math.ceil(R))
+    hit_cache[key] = out
     return out
 end
 
@@ -767,9 +775,6 @@ function M.everything(token)
     return all
 end
 
-local function theme_rgba(token, key, alpha)
-    return require("rail.theme").rgba(token.palette and token.palette[key] or require("rail.theme").fallback[key], alpha)
-end
 
 -- Faces for the centre: what they set and how wide a glyph runs on average. No
 -- weights on Josefin: it's installed only as a variable font, and Snowcap swaps
@@ -795,7 +800,7 @@ M.SLOT = 0.62 -- the source and link rows, as a share of the plate's radius from
 local function foot_row(g, ly, lh)
     local fy = -ly - lh // 2
     local b = g.tile - scaled(14, g.radius)
-    return fy, b, math.floor(fy - b / 2 - scaled(4, g.radius))
+    return fy, b, math.floor(fy - scaled(4, g.radius))
 end
 
 -- Pure: the plate of a full disc showing a section, a search or a menu: its name
@@ -899,7 +904,7 @@ local function centre_layers(W, ui, token, g, item, at, push)
     local C = token.colors
     local face = M.FACES[item.kind] or M.FACES.tips
     local plan = M.centre_plan(g, item, face)
-    local soft = token.day and theme_rgba(token, "NIGHT", 0.72) or C.dim
+    local soft = C.dim
     local none = { red = 0, green = 0, blue = 0, alpha = 0 }
     local clear = { background_color = none, border = { width = 0 } }
     local ri = g.inner
@@ -928,10 +933,9 @@ local function centre_layers(W, ui, token, g, item, at, push)
             style = italic and W.font.style.ITALIC or nil }
     end
 
-    -- printed: dark type on the pale plate by day, light in the moon's well by night
-    local ink = token.day and theme_rgba(token, "NIGHT", 0.92) or C.light
-    local dim = token.day and theme_rgba(token, "NIGHT", 0.6) or C.dim
-    local mark = token.day and theme_rgba(token, "NIGHT", 0.78) or C.accent
+    -- the rail's words: the headline in its light, the source in its text colour,
+    -- the rest dimmed; the lines and ticks keep the alert colour
+    local ink, dim, mark = C.light, C.dim, C.text
     local flush = not g.full
 
     -- the source: the outlet's own icon (else the kind's glyph) and its name in caps
@@ -1008,6 +1012,10 @@ local function view(token)
         else push(at(0, 0, empty())) end
     end
     local function fade(c, a) return { red = c.red, green = c.green, blue = c.blue, alpha = (c.alpha or 1) * a } end
+    -- a button's words: the lines' colour at rest; lit, grey or black, whichever
+    -- reads better on the accent
+    local lit_ink = M.readable(C.accent, { C.text, { red = 0, green = 0, blue = 0, alpha = 1 } })
+    local function words(st, picture) return (st and picture) and lit_ink or C.alert end
 
     -- the spin: how far the rings still have to turn, and how much of them shows
     local turn = token.spin and M.SPIN.sweep * (1 - M.ease(token.spin)) or 0
@@ -1071,7 +1079,7 @@ local function view(token)
         else
             slot(-1, -1, 0, 0)
         end
-        local ink = fade(picture and C.on_accent or C.light, opacity)
+        local ink = fade(words(st, picture), opacity)
         local function line(text, px, family)
             return W.text({ text = text, width = W.length.Fill, halign = W.alignment.CENTER,
                 style = { color = ink, pixels = px, font = { family = W.font.family.Name(family) } } })
@@ -1093,14 +1101,13 @@ local function view(token)
             W.container({ width = W.length.Fixed(t.size), height = W.length.Fixed(t.size),
                 padding = { top = top, left = 0, right = 0, bottom = 0 },
                 child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 2, children = rows }) }))
-        for _, sq in ipairs(M.segment_hits(band, t.seg, radius)) do
-            press(g.cx + sq.x, g.cy + sq.y, sq.size, sq.size, key, msg)
-        end
+        for _, b in ipairs(M.segment_hits(band, t.seg, radius)) do press(g.cx + b.x, g.cy + b.y, b.w, b.h, key, msg) end
     end
     -- a round button, while there's no segment to draw (tests, or no theme yet)
     local function tile(t, glyph, label, msg, selected, id)
-        local styles = ui.button_styles(C, S, C.light, C.rail)
-        styles.hovered.background_color, styles.pressed.background_color = C.chip, C.chip
+        local styles = ui.button_styles(C, S, C.light, C.chip)
+        styles.hovered.background_color, styles.pressed.background_color = C.accent, C.accent
+        styles.hovered.text_color, styles.pressed.text_color = C.on_accent, C.on_accent
         local half = t.size / 2
         local round = { top_left = half, top_right = half, bottom_right = half, bottom_left = half }
         for _, st in pairs(styles) do
@@ -1133,7 +1140,7 @@ local function view(token)
         else
             slot(-1, -1, 0, 0)
         end
-        local ink = picture and C.on_accent or C.light
+        local ink = words(st, picture)
         local hw = math.floor(math.sqrt(math.max(0, c.rp * c.rp - c.chord * c.chord)))
         local depth = c.rp - c.chord
         local px = scaled(13, g.radius)
@@ -1165,7 +1172,7 @@ local function view(token)
     -- a section, a search or a menu: its name printed on the plate, Back its foot
     local back = g.full and hub and hub.msg.back and M.back_plan(g)
     if back then
-        local mark_ink = token.day and theme_rgba(token, "NIGHT", 0.78) or C.accent
+        local mark_ink = C.text
         local glyph, name = "\u{F0349}", "Search"
         local s = token.section and token.sections[token.section]
         if token.group then glyph, name = token.group.app.icon or "", token.group.app.label
@@ -1182,7 +1189,7 @@ local function view(token)
         -- on the plate under the search's name; over open windows the words get a base
         local box = back and back.middle or g.centre
         local words = W.text({ text = token.missing, halign = W.alignment.CENTER, width = W.length.Fill,
-            style = { color = token.day and theme_rgba(token, "NIGHT", 0.72) or C.dim, pixels = scaled(14, g.radius),
+            style = { color = C.dim, pixels = scaled(14, g.radius),
                 font = { family = W.font.family.Name(ui.SANS) } } })
         push(at(box.x, box.y, W.container({ width = W.length.Fixed(box.w), height = W.length.Fixed(math.max(24, box.h)),
             halign = W.alignment.CENTER, valign = W.alignment.CENTER, child = words })))
@@ -1414,7 +1421,6 @@ local function open(output)
     pcall(require("panel").close)
 
     local palette = theme.load_palette()
-    palette = palette and M.muted(palette)
     local zoom_ok, zoom = pcall(function() return require("tablet").zoom(output) end)
     local token = { output = output.name, k = output:scale() or 1, zoom = zoom_ok and zoom or 1, w = size.width - theme.sizes.width, h = size.height,
         palette = palette, colors = theme.colors(palette), day = is_day(), night = M.night(os.time()),
@@ -1578,7 +1584,6 @@ end
 
 -- render the sun, tonight's moon, tomorrow's and the pills ahead of the first tap
 function M.setup(palette)
-    palette = palette and M.muted(palette)
     local all, night = {}, M.night(os.time())
     local function add(_, render) all[#all + 1] = render end
     -- the radius each output draws at: the pills first (quick, wanted whatever the disc

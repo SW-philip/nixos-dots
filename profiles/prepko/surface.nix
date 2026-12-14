@@ -6,7 +6,7 @@ let
     runtimeInputs = [ pkgs.nix pkgs.nix-output-monitor ];
     text = builtins.readFile ../../scripts/surface-prebuild.sh;
   };
-  mugConsumer = import ../../home/niri/theme-consumer.nix { inherit lib; } {
+  mugConsumer = import ../../home/theme/theme-consumer.nix { inherit lib; } {
     name = "ember-mug";
     description = "Sync the Ember mug LED to the drmis theme SUN color";
     exec = "${config.myConfig.drmisBin} mug-sync";
@@ -68,7 +68,7 @@ in
   # becomes a D-Bus request to this process instead of a cold GTK start. The
   # package ships the unit but nothing enables it, and its [Install] has no niri
   # guard — hence the wants symlink plus the guard drop-in (unit owned by the
-  # ghostty package, so a drop-in rather than config.lib.niri.unit).
+  # ghostty package, so a drop-in rather than config.lib.session.unit).
   # Type=notify: systemd ≥262 refuses a notify-reload service whose process has no
   # SIGUSR2 handler at READY=1, and ghostty 1.3.1 installs it later (result 'protocol').
   xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source =

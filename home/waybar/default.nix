@@ -253,19 +253,19 @@ in
         "DCONF_PROFILE=/dev/null"
       ];
       ExecStart = lib.mkForce "${waybarLauncher}";
-      ExecStopPost = "${config.lib.niri.crashToast "waybar"}";
+      ExecStopPost = "${config.lib.session.crashToast "waybar"}";
       Restart = "on-failure";
       RestartSec = 2;
     };
   };
 
   systemd.user.services.waybar-orient = lib.mkIf (!isDesktop) {
-    Unit = config.lib.niri.unit { wayland = false; } {
+    Unit = config.lib.session.unit { wayland = false; } {
       Description = "Switch waybar layout on screen rotation";
     };
     Service = {
       Type = "simple";
-      Environment = [ "PATH=${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.jq pkgs.systemd pkgs.eww (import ../niri/scripts.nix { inherit pkgs lib; }).tabletShell ]}:/run/current-system/sw/bin" ];
+      Environment = [ "PATH=${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.jq pkgs.systemd pkgs.eww (import ../session/scripts.nix { inherit pkgs lib; }).tabletShell ]}:/run/current-system/sw/bin" ];
       ExecStart = "${pkgs.bash}/bin/bash ${./scripts/waybar-orient.sh}";
       Restart = "on-failure";
       RestartSec = "3s";

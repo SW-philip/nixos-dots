@@ -20,6 +20,7 @@ M.sizes = {
     icon = 40,          -- status button width
     glyph = 18,         -- status glyph px
     value = 10,         -- number under a glyph
+    folder = 36,        -- folder button height, the same open or shut
     popover_width = 320,
     leaf = { top_left = 13, top_right = 3, bottom_right = 13, bottom_left = 3 }, -- house leaf
     pill = { top_left = 14, top_right = 14, bottom_right = 14, bottom_left = 14 },
@@ -28,7 +29,7 @@ M.sizes = {
 }
 
 -- Look → Rail density; init.lua calls this before any rail is placed.
-M.COMPACT = { width = 44, chip = 26, active = 34, occupied = 24, empty = 20, icon = 34, glyph = 16, value = 9 }
+M.COMPACT = { width = 44, chip = 26, active = 34, occupied = 24, empty = 20, icon = 34, glyph = 16, value = 9, folder = 34 }
 function M.set_density(d)
     if d ~= "compact" then return end
     for k, v in pairs(M.COMPACT) do M.sizes[k] = v end

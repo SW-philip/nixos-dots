@@ -25,7 +25,7 @@ in {
 
     # The pill must not depend on a GUI having spawned tetherd; Wayland is only for clipboard sync.
     systemd.user.services.tetherd = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.session.unit { wayland = true; } {
         Description = "Tether daemon, bridging the iPhone to this computer";
         After = [ "bluetooth.target" ];
         StartLimitIntervalSec = 60;

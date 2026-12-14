@@ -16,6 +16,7 @@ let
     ./squeekboard.nix
     ./yt-dlp.nix
     ./pinnacle.nix
+    ./darktable-ai.nix
   ];
 in
 prev.lib.composeManyExtensions overlays final prev

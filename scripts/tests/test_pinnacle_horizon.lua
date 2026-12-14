@@ -82,7 +82,7 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
             if t.seg then
                 for _, sq in ipairs(horizon.segment_hits(g.band, t.seg, g.radius)) do
                     for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-                        local x, y = sq.x + c[1] * sq.size, -(sq.y + c[2] * sq.size)
+                        local x, y = sq.x + c[1] * sq.w, -(sq.y + c[2] * sq.h)
                         local d, a = math.sqrt(x * x + y * y), math.deg(math.atan(y, x))
                         a = t.seg.a0 + (a - t.seg.a0) % 360
                         if d < g.band.ri or d > g.band.ro or a < t.seg.a0 or a > t.seg.a1 then return false end
@@ -92,6 +92,30 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
         end
         return true
     end
+    -- every point well inside a segment's tile presses it: no seams between boxes
+    local function hits_cover(g)
+        local gap, room = horizon.HIT, horizon.HIT + 4
+        for _, t in ipairs(all(g)) do
+            if t.seg then
+                local boxes = horizon.segment_hits(g.band, t.seg, g.radius)
+                local mid = (g.band.ri + g.band.ro) / 2
+                for r = g.band.ri + room, g.band.ro - room, 1.5 do
+                    local pad = math.deg(room / r)
+                    for a = t.seg.a0 + pad, t.seg.a1 - pad, math.deg(1.5 / mid) do
+                        local x, y = r * math.cos(math.rad(a)), -r * math.sin(math.rad(a))
+                        local hit = false
+                        for _, b in ipairs(boxes) do
+                            if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then hit = true; break end
+                        end
+                        if not hit then return false, string.format("%.1f,%.1f in %s..%s", x, y, t.seg.a0, t.seg.a1) end
+                    end
+                end
+            end
+        end
+        return true
+    end
+    check("half: a segment presses all over" .. at, hits_cover(half))
+    check("full: a segment presses all over" .. at, hits_cover(sections))
     check("half: its rim segments are apart" .. at, segments_apart(half))
     check("full: its rim segments are apart" .. at, segments_apart(sections))
     check("half: a segment's presses land inside it" .. at, hits_inside(half))
@@ -111,6 +135,21 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
             end
         end
         check("the foot's presses land inside it" .. where, inside)
+        local covered = c ~= nil
+        if c then
+            local hits = horizon.cap_hits(c, g.radius)
+            for y = c.chord + 1, c.rp - 10, 1 do
+                local hw = math.sqrt(math.max(0, (c.rp - 10) ^ 2 - y * y))
+                for x = -hw, c.half and -1 or hw, 1 do
+                    local hit = false
+                    for _, b in ipairs(hits) do
+                        if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then hit = true; break end
+                    end
+                    if not hit then covered = false end
+                end
+            end
+        end
+        check("the foot presses all over" .. where, covered)
         check("the words end above the foot" .. where, plan and plan.lines[#plan.lines].y - g.cy + plan.lh <= c.chord)
     end
     -- a section's plate: its name up top, Back its foot, room between for a line
@@ -316,15 +355,11 @@ check("a crescent is cut back, a gibbous filled out",
     mask(0.1, 100).ellipse == "black" and mask(0.4, 100).ellipse == "white"
     and mask(0.9, 100).ellipse == "black" and mask(0.6, 100).ellipse == "white")
 check("quarters are straight down the middle", mask(0.25, 100).rx == 0)
--- Horizon's quiet palette
-check("muting keeps grey grey", horizon.mute("#808080", 0.3) == "#808080")
-check("muting keeps the hue's lead", (function()
-    local m = horizon.mute("#00e5ff", 0.3) -- bright cyan
-    local r, g, b = tonumber(m:sub(2, 3), 16), tonumber(m:sub(4, 5), 16), tonumber(m:sub(6, 7), 16)
-    return b >= g and g > r and b - r < 0.4 * 255
-end)(), horizon.mute("#00e5ff", 0.3))
-check("muting is a no-op at full strength", horizon.mute("#f08a70", 1) == "#f08a70", horizon.mute("#f08a70", 1))
-
+do
+    local grey, black = { red = 0.74, green = 0.78, blue = 0.86 }, { red = 0, green = 0, blue = 0 }
+    check("black reads on a bright accent", horizon.readable({ red = 0.95, green = 0.55, blue = 0.45 }, { grey, black }) == black)
+    check("grey reads on a dark accent", horizon.readable({ red = 0.2, green = 0.25, blue = 0.4 }, { grey, black }) == grey)
+end
 check("mixing goes the share of the way", horizon.mix("#000000", "#ffffff", 0.5) == "#808080"
     and horizon.mix("#102030", "#102030", 0.7) == "#102030")
 check("the spin eases out and lands", horizon.ease(0) == 0 and horizon.ease(1) == 1 and horizon.ease(0.5) > 0.5)

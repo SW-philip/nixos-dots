@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Standalone tests for drmis's table-driven file deploy.
-Run: python3 home/niri/test_drmis_files.py"""
+Run: python3 home/theme/test_drmis_files.py"""
 import importlib.util
 import tempfile
 import unittest

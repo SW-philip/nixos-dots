@@ -16,7 +16,7 @@ let
 in
 {
   systemd.user.services.bluetooth-device-probe = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Probe newly connected Bluetooth devices for available info";
     };
     Service = {

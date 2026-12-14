@@ -5,23 +5,13 @@ let
   # true: the config is copied into the store with the generation.
   pinned = config.pinnacle.pinned;
 
-  bars = config.programs.waybar.settings;
-  # First bar carrying the module; desktop: leftBar, then rightBar; surface: surfaceTopBar.
-  wmod = name: lib.findFirst (m: m != null) { }
-    (map (b: (bars.${b} or { })."custom/${name}" or null) [ "leftBar" "rightBar" "surfaceTopBar" ]);
-  # waybar-sparkle only recolours letters of the bar text; the rail strips markup anyway.
-  unsparkle = lib.removePrefix
-    "${pkgs.python3}/bin/python3 ${config.home.homeDirectory}/.config/waybar/scripts/waybar-sparkle ";
-  feed = name: extra: let m = wmod name; in lib.filterAttrs (_: v: v != null) ({
-    exec     = if m ? exec then unsparkle m.exec else null;
-    interval = m.interval or null;
-    click    = m."on-click" or null;
-    right    = m."on-click-right" or null;
-    middle   = m."on-click-middle" or null;
-  } // extra);
+  source = name: config.statusFeeds.${name} or { };
+  # --rail adds a structured card to the script's output
+  railSource = name: let s = source name; in
+    s // lib.optionalAttrs (s ? exec) { exec = "${s.exec} --rail"; };
   # A drmis theme change reloads the config, which re-reads palette.lua and the wallpaper.
   # Only when Pinnacle is the running session: under niri there's nothing to recolour.
-  themeReload = import ../niri/theme-consumer.nix { inherit lib; } {
+  themeReload = import ../theme/theme-consumer.nix { inherit lib; } {
     name = "pinnacle-theme";
     description = "Reload Pinnacle's config after a drmis theme change";
     exec = toString (pkgs.writeShellScript "pinnacle-theme-reload" ''
@@ -34,21 +24,19 @@ let
     export PATH="${lib.makeBinPath [ pkgs.jq pkgs.gawk pkgs.coreutils ]}:$PATH"
     exec ${pkgs.bash}/bin/bash ${../eww/scripts/mug.sh} --rail
   '';
-  sqlch = wmod "sqlch";
-  # only for an account that runs the probe (prepko): ghost gets waybar's module from
-  # base.nix but has no snapshot, and shouldn't learn the fleet exists
-  fleet = wmod "fleet";
-  feeds = lib.optionalAttrs (fleet ? exec && config.systemd.user.services ? fleet-status) {
-    fleet        = feed "fleet" { exec = unsparkle fleet.exec + " --rail"; };
+  # fleet only for an account that runs the probe (prepko): ghost has the source from
+  # base.nix but no snapshot, and shouldn't learn the fleet exists
+  feeds = lib.optionalAttrs (config.statusFeeds ? fleet && config.systemd.user.services ? fleet-status) {
+    fleet        = railSource "fleet";
   } // lib.optionalAttrs (config.systemd.user.services ? ember-mug-poll) {
-    # no waybar module behind this one; reads the poller's cache
+    # reads the poller's cache
     mug          = { exec = toString mugRail; interval = 30; };
   } // {
-    volume       = feed "volume" { };
-    network      = feed "network" { };
-    bluetooth    = feed "bluetooth" { };
-    battery      = feed "battery" { };
-    weather      = feed "weather" { exec = unsparkle (wmod "weather").exec + " --rail"; };
+    volume       = source "volume";
+    network      = source "network";
+    bluetooth    = source "bluetooth";
+    battery      = source "battery";
+    weather      = railSource "weather";
     # cairn: the bell, center and toasts. The center's clicks run as
     # `cli <args>` (rail/cairn.lua); open/closed run as the popover opens and closes.
     notification = {
@@ -57,14 +45,7 @@ let
       open   = "${cairn} center on";
       closed = "${cairn} center off";
     };
-    sqlch        = feed "sqlch" {
-      # --rail adds a structured card; the waybar tooltip's hints don't apply here
-      exec        = if sqlch ? exec then unsparkle sqlch.exec + " --rail" else null;
-      scroll_up  = sqlch."on-scroll-up" or null;
-      scroll_down = sqlch."on-scroll-down" or null;
-      art         = sqlch."menu-actions"."sqlch-art" or null;
-      stop        = sqlch."menu-actions"."sqlch-stop" or null;
-    };
+    sqlch        = railSource "sqlch";
   } // config.pinnacle.feeds;
   liveFeeds = lib.filterAttrs (_: v: v != null) feeds;
 in
@@ -94,7 +75,7 @@ in
     text = let mon = import ../../lib/monitors.nix { inherit pkgs; }; in
       "return " + lib.generators.toLua { } {
         serials = { left = mon.left.serial; right = mon.right.serial; };
-        bridge_edge = "${(import ../niri/scripts.nix { inherit pkgs lib; }).setBridgeEdge}";
+        bridge_edge = "${(import ../session/scripts.nix { inherit pkgs lib; }).setBridgeEdge}";
       } + "\n";
   };
 

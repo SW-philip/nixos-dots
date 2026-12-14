@@ -72,9 +72,10 @@ let
   '';
   idleScreenOff = pkgs.writeShellScript "idle-screen-off" ''
     ${audioPlaying} && exit 0
-    niri msg action power-off-monitors 2>/dev/null
-    true
+    ${wlopm} --off '*'
   '';
+  # wlr-output-power-management, which both compositors speak.
+  wlopm = "${pkgs.wlopm}/bin/wlopm";
   lockSync = "${config.home.profileDirectory}/bin/lock-sync";
 in
 {
@@ -114,7 +115,7 @@ in
         {
           timeout = 600;
           on-timeout = "${idleScreenOff}";
-          on-resume = "niri msg action power-on-monitors 2>/dev/null; true";
+          on-resume = "${wlopm} --on '*'";
         }
       ] ++ lib.optional (!config.myConfig.isDesktop) {
         # 10 min after the 8-min lock: end the niri session, dropping back to

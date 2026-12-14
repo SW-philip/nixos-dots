@@ -68,7 +68,7 @@ let
 in
 {
   systemd.user.services.bluetooth-battery-notify = {
-    Unit = config.lib.niri.unit { wayland = true; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "Notify when a connected Bluetooth device's battery is low";
     };
     Service = {

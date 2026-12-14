@@ -7,40 +7,10 @@
     enable = true;
   };
 
-  ############################################################
-  # XWayland
-  ############################################################
-  programs.xwayland.enable = true;
-
-  ############################################################
-  # XDG portal
-  ############################################################
-  xdg.portal = {
-    enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-  };
-
-  ############################################################
-  # GPU Screen Recorder
-  ############################################################
-  programs.gpu-screen-recorder.enable = true;
   environment.systemPackages = [ pkgs.xwayland-satellite ];
-
-  # graphical-desktop.nix mkDefaults speechd on for any graphical session;
-  # nothing here speaks, and it drags a 1.2 GB closure into the system path.
-  services.speechd.enable = false;
-
-  ############################################################
-  # Gnome Keyring
-  ############################################################
-  services.gnome.gnome-keyring.enable = true;
-  security.pam.services.greetd.enableGnomeKeyring = true;
   security.pam.services.niri.enableGnomeKeyring = true;
-  # No pam.d/hyprlock without this — hyprlock falls back to /etc/pam.d/su's
-  # stack (confirmed live: "Pam module /etc/pam.d/hyprlock does not exist!
-  # Falling back to /etc/pam.d/su" in the hypridle journal).
-  security.pam.services.hyprlock = {};
 
+  ############################################################
   # Session restore
   ############################################################
   services.nirinit = {

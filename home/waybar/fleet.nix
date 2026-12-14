@@ -24,20 +24,26 @@ let
     exec ${pkgs.ghostty}/bin/ghostty --class=dev.prepko.quivr -e quivr
   '';
 
-  mod = {
-    exec = "bash ${config.home.homeDirectory}/.config/waybar/scripts/fleet.sh";
-    return-type = "json";
+  feed = {
+    exec     = "bash ${config.home.homeDirectory}/.config/waybar/scripts/fleet.sh";
     interval = 15;
+    click    = "${toggleScript}/bin/waybar-fleet-toggle";
+    right    = "${refreshScript}/bin/waybar-fleet-refresh";
+  };
+  mod = {
+    inherit (feed) exec interval;
+    return-type = "json";
     signal = 11;
     tooltip = true;
-    on-click = "${toggleScript}/bin/waybar-fleet-toggle";
-    on-click-right = "${refreshScript}/bin/waybar-fleet-refresh";
+    on-click = feed.click;
+    on-click-right = feed.right;
   };
 in {
   options.waybar.fleet.enable = lib.mkEnableOption "fleet status module";
   config = lib.mkIf config.waybar.fleet.enable {
     home.packages = [ refreshScript toggleScript ];
 
+    statusFeeds.fleet = feed;
     programs.waybar.settings.${config.waybar.primaryBar}."custom/fleet" = mod;
   };
 }

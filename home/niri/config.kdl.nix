@@ -555,7 +555,6 @@ binds {
     Mod+V      hotkey-overlay-title="Clipboard history" { spawn "bash" "-c" "cliphist list | menu --dmenu | cliphist decode | wl-copy"; }
     Mod+B      hotkey-overlay-title="Toggle sidebar" { spawn "${sidebarToggleBin}"; }
     Mod+S hotkey-overlay-title="Settings" { spawn "settings"; }
-    Mod+Shift+S hotkey-overlay-title="Demo mode (hide personal details)" { spawn "bash" "-c" "notify-send -a Settings -u critical -t 2500 \"$(demo-mode toggle)\""; }
     ${if hasTouch then ''Mod+Shift+W hotkey-overlay-title="On-screen keyboard" { spawn "${toggleOskBin}"; }'' else ""}
     // Triple-finger tap on the touchpad = middle-click by niri's default
     // tap-button-map (left-right-middle), so this binding doubles as a
@@ -664,8 +663,6 @@ binds {
     Mod+Shift+P hotkey-overlay-title="Monitors off" { power-off-monitors; }
 }
 
-// Screen-share rules, present only while demo mode is on (scripts/demo-mode.sh).
-include optional=true "demo.kdl"
 // Keyboard and pointer choices from Settings (scripts/desktop-prefs.py, whose
 // INPUT defaults mirror the input block above; its test checks they match).
 include optional=true "input.kdl"

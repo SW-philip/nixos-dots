@@ -53,7 +53,7 @@ in
     home.packages = [ pollScript ];
 
     systemd.user.services.jbl-speaker-poll = {
-      Unit = config.lib.niri.unit { wayland = true; } {
+      Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
         Description = "Poll JBL speaker battery into cache for waybar";
         After = [ "bluetooth.service" ];
       };

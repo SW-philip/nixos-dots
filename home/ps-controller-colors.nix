@@ -106,7 +106,7 @@ let
     '';
   };
 
-  consumer = import ./niri/theme-consumer.nix { inherit lib; } {
+  consumer = import ./theme/theme-consumer.nix { inherit lib; } {
     name = "ps-controller-colors";
     description = "Recolor connected controller lightbars after a drmis theme change";
     exec = "${colorScript}/bin/ps-controller-colors";
@@ -140,7 +140,7 @@ in
   home.packages = [ colorScript ];
 
   systemd.user.services.ps-controller-colors = {
-    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "Color connected PS4/PS5 controller lightbars from the active theme palette";
     };
     Service = {

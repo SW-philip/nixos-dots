@@ -12,6 +12,12 @@ M.order = {
     right = { "eggclock", "weather", "notification", "mug", "battery", "power" },
 }
 
+-- Icons that fold away behind one button; clicking it opens them above it.
+M.folders = {
+    { id = "media", members = { "sqlch", "music" } },
+    { id = "connect", members = { "network", "bluetooth", "volume" } },
+}
+
 local BELL, BELL_OFF = "󰂚", "󰂛"
 local POWER = "󰐥"
 local SQUIRREL = utf8.char(0xF483) -- nf-oct-squirrel
@@ -165,6 +171,44 @@ local defs = {
         buttons = {}, -- the center draws its own (rail/cairn.lua)
     },
 }
+
+-- entries ({name, icon, open}, top to bottom) with each folder's members gathered
+-- behind a folder entry where the first of them stood. While unfolded[id] they
+-- come before it: the rail grows from the bottom, so the button stays put.
+-- A folder of one isn't worth a second click.
+function M.fold(entries, unfolded)
+    local of, members = {}, {}
+    for _, f in ipairs(M.folders) do
+        for _, n in ipairs(f.members) do of[n] = f end
+    end
+    for _, e in ipairs(entries) do
+        local f = of[e.name]
+        if f then
+            members[f] = members[f] or {}
+            table.insert(members[f], e)
+        end
+    end
+    local out, done = {}, {}
+    for _, e in ipairs(entries) do
+        local f = of[e.name]
+        if not f or #members[f] < 2 then
+            out[#out + 1] = e
+        elseif not done[f] then
+            done[f] = true
+            local open = unfolded[f.id] == true
+            local minis = {}
+            for i, m in ipairs(members[f]) do
+                minis[i] = m.icon
+                if open then
+                    m.tray = f.id
+                    out[#out + 1] = m
+                end
+            end
+            out[#out + 1] = { name = "folder:" .. f.id, folder = f.id, tray = f.id, minis = minis, open = open }
+        end
+    end
+    return out
+end
 
 function M.icon(name, frame)
     local def = defs[name]

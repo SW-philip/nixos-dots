@@ -2,7 +2,6 @@
 , stdenvNoCC
 , python3
 , gtk4
-, gtk4-layer-shell
 , librsvg
 , gobject-introspection
 , wrapGAppsHook4
@@ -21,8 +20,7 @@ stdenvNoCC.mkDerivation {
   src = ./.;
 
   nativeBuildInputs = [ wrapGAppsHook4 gobject-introspection makeWrapper ];
-  # gtk4-layer-shell for hrzn-welcome's typelib, librsvg so Gtk.Picture loads its SVG logo.
-  buildInputs = [ gtk4 gtk4-layer-shell librsvg pythonEnv ];
+  buildInputs = [ gtk4 librsvg pythonEnv ];
 
   doCheck = true;
   checkPhase = ''
@@ -39,12 +37,6 @@ stdenvNoCC.mkDerivation {
     makeWrapper ${pythonEnv}/bin/python3 "$out/bin/settings-window" \
       --add-flags "-m settings_window" \
       --prefix PYTHONPATH : "$out/${python3.sitePackages}"
-
-    # gtk4-layer-shell must load before libwayland-client or init_for_window silently no-ops
-    makeWrapper ${pythonEnv}/bin/python3 "$out/bin/hrzn-welcome" \
-      --add-flags "-m settings_window.welcome" \
-      --prefix PYTHONPATH : "$out/${python3.sitePackages}" \
-      --prefix LD_PRELOAD : ${gtk4-layer-shell}/lib/libgtk4-layer-shell.so
 
     runHook postInstall
   '';

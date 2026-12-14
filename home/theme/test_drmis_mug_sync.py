@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Standalone tests for drmis's ember-mug SUN-sync argv builder.
-Run: python3 home/niri/test_drmis_mug_sync.py"""
+Run: python3 home/theme/test_drmis_mug_sync.py"""
 import importlib.util
 import tempfile
 import unittest

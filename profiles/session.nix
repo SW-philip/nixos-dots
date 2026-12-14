@@ -5,13 +5,16 @@
 {
   imports = [
     ../modules/home-options.nix
-    ../home/niri-service.nix
+    ../home/session-unit.nix
     ../home/waybar
     ../home/niri/swaync
     ../home/hyprlock
     ../home/hypridle.nix
     ../home/desktop-prefs.nix
     ../home/eww
+    ../home/theme
+    ../home/session
+    ../home/session/display-audio.nix
     ../home/niri
     ../home/niri/xwayland-satellite.nix
     ../home/usb-notify.nix

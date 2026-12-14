@@ -22,7 +22,7 @@ in
   home.packages = [ shutter ];
 
   systemd.user.services.screenshot-sound = {
-    Unit = config.lib.niri.unit { wayland = true; } {
+    Unit = config.lib.session.unit { wayland = true; } {
       Description = "Play a shutter sound when niri captures a screenshot";
     };
     Service = {

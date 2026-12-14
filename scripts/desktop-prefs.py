@@ -212,6 +212,9 @@ def uses_overlay() -> bool:
 
 
 def reload_swaync() -> None:
+    # Pinnacle's cairn reads the muted list itself, and starting swaync would fight it
+    if os.environ.get("XDG_CURRENT_DESKTOP") == "pinnacle":
+        return
     render("swaync")
     if uses_overlay():
         subprocess.run(["swaync-client", "-R"], check=True, stdout=subprocess.DEVNULL)

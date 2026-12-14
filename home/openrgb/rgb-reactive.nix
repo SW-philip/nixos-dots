@@ -88,7 +88,7 @@ in
   home.packages = [ rgb-reactive ];
 
   systemd.user.services.rgb-reactive = {
-    Unit = config.lib.niri.unit { wayland = false; pinnacle = true; } {
+    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "Hardware-reactive RAM RGB";
     };
     Service = {

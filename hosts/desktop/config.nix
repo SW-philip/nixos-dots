@@ -141,6 +141,19 @@ in
     ];
   };
 
+  # A wired DualShock 4 is also a sound card (speaker, headphone jack, mic) and
+  # outranks the S/PDIF sink above. Off entirely, not deprioritised: WirePlumber
+  # keeps past defaults and returns to one whatever its priority. Input is HID,
+  # so the pad itself is unaffected.
+  services.pipewire.wireplumber.extraConfig."99-ds4-no-audio" = { # grade:host-specific
+    "monitor.alsa.rules" = [
+      {
+        matches = [{ "device.name" = "~alsa_card.usb-Sony_Interactive_Entertainment_Wireless_Controller.*"; }];
+        actions.update-props."device.disabled" = true;
+      }
+    ];
+  };
+
 
   # Torrents land on the 2.8 TB /srv disk, not the root SSD. /srv is nofail,
   # so wait for it rather than writing into the bare mountpoint.

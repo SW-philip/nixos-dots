@@ -27,11 +27,39 @@ let
     '';
   });
   keyboard = pkgs.gtklock-virtkb-module.overrideAttrs (old: {
-    # It draws itself shown even when the form starts hidden.
+    # It comes up with the form on any wake, Type Cover keys and trackpad
+    # included. Show it only once the screen itself is pressed; idle still hides it.
     postPatch = (old.postPatch or "") + ''
+      substituteInPlace source.c --replace-fail \
+        '// Handle focus change to setup the keyboard' \
+        'static void screen_pressed(GtkGesture *gesture, gint n, gdouble x, gdouble y, gpointer data) {
+           struct Window *win = data;
+           const GdkEvent *event = gtk_gesture_get_last_event(gesture,
+             gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture)));
+           GdkDevice *device = event ? gdk_event_get_source_device(event) : NULL;
+           if (!device || !MODULE_DATA(win)) return;
+           GdkInputSource source = gdk_device_get_source(device);
+           if (source == GDK_SOURCE_TOUCHSCREEN || source == GDK_SOURCE_PEN)
+             gtk_revealer_set_reveal_child(GTK_REVEALER(VIRTUAL_KEYBOARD(win)->revealer), TRUE);
+         }
+
+         // Handle focus change to setup the keyboard'
+      # Capture phase, so a press on the password field counts too.
       substituteInPlace source.c --replace-fail 'setup_virtual_keyboard(win);' \
-        'setup_virtual_keyboard(win);
-         if (gtklock->hidden) gtk_revealer_set_reveal_child(GTK_REVEALER(VIRTUAL_KEYBOARD(win)->revealer), FALSE);'
+        'gboolean shown = MODULE_DATA(win) &&
+           gtk_revealer_get_reveal_child(GTK_REVEALER(VIRTUAL_KEYBOARD(win)->revealer));
+         setup_virtual_keyboard(win);
+         gtk_revealer_set_reveal_child(GTK_REVEALER(VIRTUAL_KEYBOARD(win)->revealer), shown);
+         if (!g_object_get_data(G_OBJECT(win->window), "kb-press")) {
+           GtkGesture *press = gtk_gesture_multi_press_new(win->window);
+           gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
+           g_signal_connect(press, "pressed", G_CALLBACK(screen_pressed), win);
+           g_object_set_data_full(G_OBJECT(win->window), "kb-press", press, g_object_unref);
+         }'
+      substituteInPlace source.c --replace-fail \
+        'void on_idle_show(struct GtkLock *gtklock) {' \
+        'void on_idle_show(struct GtkLock *gtklock) {
+           return; // screen_pressed does it'
 
       # Seat the keys on one plate (#kbpanel) and slow the slide-in, so it
       # doesn't snap onto the wallpaper as loose tiles.

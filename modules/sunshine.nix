@@ -83,11 +83,11 @@ in
   systemd.user.services.sunshine-wake.unitConfig.ConditionUser = config.myConfig.user;
 
   systemd.user.services.sunshine.serviceConfig.ExecStartPre = [
-    "-${config.programs.niri.package}/bin/niri msg action power-on-monitors"
+    "-${pkgs.wlopm}/bin/wlopm --on '*'"
     "${pkgs.coreutils}/bin/sleep 3"
   ];
 
-  # The ExecStartPre above only covers (re)starts. hypridle's DPMS-off blank
+  # The ExecStartPre above only covers (re)starts. A DPMS-off blank
   # leaves KMS with no outputs on a later Moonlight connect ("Couldn't find
   # monitor [0]", frozen client), and a stream resumed onto a detached app
   # runs no prep-cmd. Wake on the first line Sunshine logs for every
@@ -104,7 +104,7 @@ in
           while read -r line; do
             case "$line" in
               *"Reverting any active display device configuration"*)
-                ${config.programs.niri.package}/bin/niri msg action power-on-monitors || true ;;
+                ${pkgs.wlopm}/bin/wlopm --on '*' || true ;;
             esac
           done
       '';

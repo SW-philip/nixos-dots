@@ -76,6 +76,15 @@ in
   }) // lib.genAttrs [ "prowlarr" "seerr" ] (name: {
     serviceConfig = { DynamicUser = lib.mkForce false; User = name; Group = name; };
   }) // {
+    # Upstream forks with -d, so multi-user.target waited ~8s on Python startup.
+    # In the foreground it's started as soon as it execs. Upstream ships no
+    # sandbox; it only writes its state dir and /srv/usenet.
+    sabnzbd.serviceConfig = sandbox // {
+      Type = lib.mkForce "exec";
+      ExecStart = lib.mkForce "${lib.getExe config.services.sabnzbd.package} -f /var/lib/sabnzbd/sabnzbd.ini";
+      ReadWritePaths = [ usenet ];
+      RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
+    };
     maintainerr = {
       description = "Maintainerr media library cleanup";
       wantedBy = [ "multi-user.target" ];

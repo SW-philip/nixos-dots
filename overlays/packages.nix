@@ -13,6 +13,7 @@ final: prev: {
   pit-fall               = prev.callPackage ../pkgs/pit-fall { };
   geforce-now            = prev.callPackage ../pkgs/geforce-now { };
   karmaviz               = prev.callPackage ../pkgs/karmaviz { };
+  hrzn-plymouth          = prev.callPackage ../pkgs/hrzn-plymouth { };
   # niri-bridge needs rustc >=1.98; nixos-26.05 (the pinned `nixpkgs`
   # this overlay applies to) ships 1.95. Pull just the toolchain from
   # nixpkgs-unstable's raw legacyPackages (an overlay-applied unstable set

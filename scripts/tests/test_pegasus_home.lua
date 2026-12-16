@@ -22,3 +22,16 @@ peg.focused, game.focused = true, false
 expect("jumps back to the remembered window", "focus 3 nil", { game, peg, win(8, "floorp") }, 3)
 expect("falls back to the newest other window", "focus 8 nil", { game, peg, win(8, "floorp") }, 42)
 expect("stays put when Pegasus is alone", "nil nil nil", { peg }, 3)
+
+local function front(name, want, windows)
+    local got = tostring((home.front(windows)))
+    if got ~= want then
+        print("FAIL " .. name .. ": expected '" .. want .. "', got '" .. got .. "'")
+        os.exit(1)
+    end
+    print("ok   " .. name)
+end
+
+front("offers to quit a focused Pegasus", "5", { win(3, "dolphin-emu", false), win(5, "org.pegasus-frontend.Pegasus", true) })
+front("leaves another focused window alone", "nil", { win(3, "dolphin-emu", true), win(5, "org.pegasus-frontend.Pegasus", false) })
+front("does nothing with nothing focused", "nil", {})

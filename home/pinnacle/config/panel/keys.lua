@@ -7,6 +7,7 @@ local MOD_NAME = { super = "Mod", ctrl = "Ctrl", alt = "Alt", shift = "Shift" }
 local KEY_NAME = {
     Return = "Enter", space = "Space", Escape = "Esc", minus = "-", equal = "=", slash = "/",
     comma = ",", period = ".", Left = "←", Right = "→", Up = "↑", Down = "↓",
+    XF86Tools = "Custom key", XF86HomePage = "Browser key",
 }
 local SWIPE = { left = "←", right = "→", up = "↑", down = "↓" }
 local BUTTON = { btn_left = "Left drag", btn_right = "Right drag", btn_middle = "Middle click" }

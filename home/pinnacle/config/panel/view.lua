@@ -71,38 +71,28 @@ function R.toggles(W, C, S, r)
     } })
 end
 
--- Theme cards, three to a row: the theme's accents (the Accent choices) as stripes on its PIT, its name
--- in its LIGHT; the current one ringed in the panel's accent.
-function R.swatches(W, C, S, r)
-    local rows, row = {}, nil
-    local function col(c, key, fallback) return theme.rgba(c[key]) or fallback end
-    for i, card in ipairs(r.cards or {}) do
-        if (i - 1) % 3 == 0 then row = {}; rows[#rows + 1] = row end
-        local c = card.colors or {}
-        local bars = {}
-        for j, key in ipairs({ "SUN", "MOON", "STAR", "METEOR" }) do
-            bars[j] = W.container({ width = W.length.FillPortion(1), height = W.length.Fixed(10),
-                style = { background_color = col(c, key, C.chip), border = { radius = S.radius } },
+-- Themes in a dropdown: each with its accents (the Accent choices) as stripes on its own PIT.
+function R.palettes(W, C, S, r)
+    local function name(card, weight)
+        local c, bars = card.colors or {}, {}
+        for _, key in ipairs({ "SUN", "MOON", "STAR", "METEOR" }) do
+            bars[#bars + 1] = W.container({ width = W.length.Fixed(12), height = W.length.Fixed(8),
+                style = { background_color = theme.rgba(c[key]) or C.chip, border = { radius = S.radius } },
                 child = W.column({ children = {} }) })
         end
-        local st = { background_color = col(c, "PIT", C.rail), text_color = col(c, "LIGHT", C.text),
-            border = { color = card.on and C.accent or C.rim, width = card.on and 2 or 1, radius = S.leaf } }
-        local child = W.column({ width = W.length.Fill, spacing = 8, children = {
-            W.row({ width = W.length.Fill, spacing = 4, children = bars }),
-            txt(W, card.slug, col(c, "LIGHT", C.text), 11, SANS, card.on and W.font.weight.SEMIBOLD or nil),
+        return W.row({ spacing = 10, item_alignment = W.alignment.CENTER, children = {
+            W.container({ padding = { top = 5, right = 6, bottom = 5, left = 6 },
+                style = { background_color = theme.rgba(c.PIT) or C.rail, border = { color = C.rim, width = 1, radius = S.button } },
+                child = W.row({ spacing = 3, children = bars }) }),
+            txt(W, card.slug, C.text, 13, SANS, weight),
         } })
-        local pad = { top = 10, right = 10, bottom = 8, left = 10 }
-        row[#row + 1] = card.msg
-            and W.button({ width = W.length.FillPortion(1), padding = pad, on_press = card.msg, style = flat(st), child = child })
-            or W.container({ width = W.length.FillPortion(1), padding = pad, style = st, child = child })
     end
-    local kids = {}
-    for i, cells in ipairs(rows) do
-        -- keep a short last row's cards the same width as the rest
-        while #cells < 3 do cells[#cells + 1] = W.column({ width = W.length.FillPortion(1), children = {} }) end
-        kids[i] = W.row({ width = W.length.Fill, spacing = 8, children = cells })
+    local items, current = {}, txt(W, "Pick a theme", C.dim, 13)
+    for i, card in ipairs(r.cards or {}) do
+        if card.on then current = name(card, W.font.weight.SEMIBOLD) end
+        items[i] = { child = name(card), on = card.on, msg = card.msg }
     end
-    return W.column({ width = W.length.Fill, spacing = 8, children = kids })
+    return ui.dropdown(W, C, S, { open = r.open, toggle = r.toggle, current = current, items = items })
 end
 function R.note(W, C, S, r)
     local color = r.alert and C.alert or C.dim

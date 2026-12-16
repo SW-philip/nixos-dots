@@ -75,6 +75,13 @@ function M.draw(kind, h, m, p)
     return f and table.concat(f(h, m, p), " ") or nil
 end
 
+-- The picture to show while path may still be drawing: the last one of that face,
+-- so a new minute never falls back to digits.
+function M.hold(held, kind, path, ready)
+    if ready then held[kind] = path end
+    return held[kind]
+end
+
 function M.path(dir, kind, h, m, p)
     local sum = 0
     for _, key in ipairs(ORDER) do

@@ -537,19 +537,79 @@ def add_location(cfg: dict) -> None:
     save_location_config(cfg)
     refresh_radar()
 
-def radar_block(lat: float, lon: float) -> Optional[dict]:
+ALERTS_URL = "https://api.weather.gov/alerts/active"
+ALERTS_CACHE = FORECAST_CACHE_FILE.with_name("weather_alerts.json")
+ALERTS_KEEP = 1800  # s a last good answer stands in for a failed one
+ALERT_ROLES = {"Extreme": "alert", "Severe": "alert", "Moderate": "text"}  # rail/theme.lua colours
+
+def alert_list(features: list, now: datetime) -> list:
+    """NWS alerts as [{event, until, role, warning}], worst first, one per event."""
+    rank = ["Extreme", "Severe", "Moderate", "Minor"]
+    found = {}
+    for f in features:
+        p = f["properties"]
+        end = p.get("ends") or p.get("expires")
+        end = datetime.fromisoformat(end).astimezone(now.tzinfo) if end else None
+        if p.get("messageType") == "Cancel" or (end and end <= now):
+            continue
+        severity = p.get("severity") if p.get("severity") in rank else "Minor"
+        event = p["event"]
+        order = (rank.index(severity), not event.endswith("Warning"), not event.endswith("Watch"), event)
+        if event in found and (found[event][1] is None or (end and end <= found[event][1])):
+            continue
+        found[event] = (order, end, severity)
+    out = []
+    for event, (_, end, severity) in sorted(found.items(), key=lambda e: e[1][0]):
+        day = "" if end is None or end.date() == now.date() else f"{end:%a} "
+        out.append({"event": event, "role": ALERT_ROLES.get(severity, "dim"),
+                    "until": f"until {day}{end:%-I:%M%p}".replace("AM", "am").replace("PM", "pm") if end else "",
+                    "warning": event.endswith("Warning") or severity == "Extreme"})
+    return out
+
+def local_alerts(lat: float, lon: float) -> dict:
+    """{rows} in force at the location, or {note} when that isn't known."""
+    where, now = [round(lat, 3), round(lon, 3)], datetime.now().astimezone()
+    try:
+        r = requests.get(ALERTS_URL, params={"point": f"{lat:.4f},{lon:.4f}", "status": "actual"}, timeout=6,
+                         headers={"User-Agent": "waybar-weather/1.0", "Accept": "application/geo+json"})
+        if r.status_code in (400, 404):
+            return {"rows": [], "note": "Alerts only cover the US"}
+        r.raise_for_status()
+        features = r.json()["features"]
+        rows = alert_list(features, now)
+    except Exception:
+        try:
+            old = json.loads(ALERTS_CACHE.read_text())
+            if old["where"] == where and time.time() - old["time"] < ALERTS_KEEP:
+                return {"rows": alert_list(old["features"], now)}
+        except Exception:
+            pass
+        return {"rows": [], "note": "Couldn't check for alerts"}
+    try:
+        slim = [{"properties": {k: f["properties"].get(k) for k in ("event", "severity", "messageType", "ends", "expires")}}
+                for f in features]
+        ALERTS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        ALERTS_CACHE.write_text(json.dumps({"where": where, "time": time.time(), "features": slim}))
+    except OSError:
+        pass
+    return {"rows": rows}
+
+def radar_block(lat: float, lon: float, alerts: dict) -> Optional[dict]:
     """The rail's Radar tab: this location's cached frames, oldest first."""
     try:
-        frames = sorted(radar.View(lat, lon).dir.glob("frame_*.png"))[-radar.FRAMES_API:]
+        view = radar.View(lat, lon)
+        frames = radar.frames(view)
     except OSError:
         return None
     if not frames:
-        refresh_radar()  # a new location's cache; the tab shows up on the next run
-        return None
-    def at(f: pathlib.Path) -> str:
-        return datetime.fromtimestamp(int(f.stem.split("_")[1])).strftime("%-I:%M%p").lower()
-    return {"type": "radar", "size": radar.VIEW,
-            "frames": [{"path": str(f), "at": at(f)} for f in frames]}
+        refresh_radar()  # a new location's cache; the map shows up on the next run
+        if not alerts["rows"]:
+            return None
+    # whatever layers were last drawn, until the rail asks for newer ones
+    drawn = {name: radar.layers.cached(view, name) for name in radar.layers.LAYERS}
+    return {"type": "radar", "alerts": alerts, "dir": str(view.dir), "layers": {k: v for k, v in drawn.items() if v},
+            "frames": [{"path": str(f.with_suffix(".small.png")), "big": str(f),
+                        "at": datetime.fromtimestamp(t).strftime("%-I:%M%p").lower()} for t, f in frames]}
 
 # ──────────────────────────────────────────────────────────────────────
 # Main
@@ -845,7 +905,10 @@ def main() -> None:
     tabs = [{"name": "Now", "blocks": now}]
     if ahead:
         tabs.append({"name": "Ahead", "blocks": ahead})
-    radar_tab = radar_block(lat, lon)
+    alerts = local_alerts(lat, lon) if rail else {"rows": []}
+    if any(a["warning"] for a in alerts["rows"]):
+        css_class += " warning"  # the rail icon's mark
+    radar_tab = radar_block(lat, lon, alerts)
     if radar_tab:
         tabs.append({"name": "Radar", "blocks": [radar_tab]})
     popover = {"tabs": tabs}

@@ -23,3 +23,4 @@ home/startpage/index.html  # fallbacks for a missing palette.css
 home/pegasus/colorful-metadata.js  # COLORFUL per-platform brand colours, matching upstream's own table
 assets/hrzn/hrzn-mark-light.svg  # brand art: the hrzn mark's fixed sky/grass colours
 assets/hrzn/hrzn-mark-dark.svg  # brand art: the hrzn mark's fixed sky/grass colours
+pkgs/hrzn-plymouth/render.py  # brand art: the hrzn mark's fixed colours (splash never follows the theme)

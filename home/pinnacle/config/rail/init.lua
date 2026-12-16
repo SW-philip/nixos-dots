@@ -67,6 +67,7 @@ end
 local HOME = os.getenv("HOME") or ""
 local CACHE = os.getenv("XDG_CACHE_HOME") or HOME .. "/.cache"
 local rendering = {} -- face pictures being drawn, by path
+local held = {} -- face kind -> the last picture drawn
 
 -- the clock settings (welcome card, settings window, quantum_clock)
 local function setting(name)
@@ -87,8 +88,8 @@ local function face_picture(t)
     for k, v in pairs(theme.load_palette() or {}) do palette[k] = v end
     local dir = CACHE .. "/pinnacle-rail"
     local path = face.path(dir, kind, t.hour, t.min, palette)
-    if require("ui").image_ok(path) then return path end
-    if not rendering[path] then
+    local ready = require("ui").image_ok(path)
+    if not ready and not rendering[path] then
         rendering[path] = true
         loop:wrap(function()
             local ok, err = pcall(function()
@@ -99,8 +100,11 @@ local function face_picture(t)
             end)
             rendering[path] = nil
             if not ok then print("rail face: " .. tostring(err)) end
+            -- a face that won't draw shows digits, not a stopped clock
+            if not require("ui").image_ok(path) then held[kind] = nil end
         end)
     end
+    return face.hold(held, kind, path, ready)
 end
 
 local function clock_model()
@@ -191,6 +195,7 @@ local function make(output)
         if msg.horizon then
             require("horizon").toggle(output)
         elseif msg.tag then
+            require("outside").dismiss()
             for _, t in ipairs(self.model.tags) do
                 if t.name == msg.tag then t.handle:switch_to() end
             end
@@ -324,7 +329,7 @@ function M.setup(palette)
         end
         local icon = modules.icon(name, frame)
         local parts = { tostring(icon.glyph), tostring(icon.value), tostring(icon.role),
-            tostring(icon.value_role), tostring(modules.present(name, frame)) }
+            tostring(icon.value_role), tostring(icon.mark), tostring(modules.present(name, frame)) }
         local s = name == "weather" and type(frame.mood) == "table" and frame.mood.sky
         if type(s) == "table" then
             parts[#parts + 1] = table.concat({ tostring(s.family), tostring(s.intensity), tostring(s.colour) }, " ")

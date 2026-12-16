@@ -1,12 +1,8 @@
 { lib, ... }:
 
 {
-  # Plymouth is off (a black screen beats stalling on the splash). The old
-  # themes are in ~/archive/nixos/plymouth-2026-11-02.
-  boot.plymouth.enable = false;
+  imports = [ ../../modules/plymouth.nix ];
   boot.consoleLogLevel = 0;
-  # Job tree on tty12 at boot and shutdown; also answers the LUKS prompt if TPM2 unlock fails.
-  services.bootvine.enable = true;
 
   boot.loader.timeout = 0;
   boot.kernelParams = lib.mkAfter [

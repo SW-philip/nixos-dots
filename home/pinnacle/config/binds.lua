@@ -131,6 +131,31 @@ local function shoot(grim_args)
         .. ' "$f" && wl-copy < "$f" && { shutter-sound & } && notify-send -a pinnacle -u low Screenshot "$f"'
 end
 
+-- The browser this account has: prepko's default first
+local function browser()
+    for _, id in ipairs({ "floorp", "firefox" }) do
+        local cmd = require("apps").command(id)
+        if cmd then return id, cmd end
+    end
+end
+
+-- To the browser's window, on whatever tag it is, or open one
+local function to_browser()
+    local id, cmd = browser()
+    if not id then return end
+    for _, w in ipairs(Window.get_all()) do
+        if (w:app_id() or ""):lower() == id then
+            local tag = not w:is_on_active_tag() and (w:tags() or {})[1]
+            if tag then tag:switch_to() end
+            hush()
+            w:set_focused(true)
+            w:raise()
+            return
+        end
+    end
+    Process.spawn("sh", "-c", cmd)
+end
+
 function M.setup(opts)
     local mod, requester, rail, panel = opts.mod, opts.requester, opts.rail, opts.panel
     local key = Input.key
@@ -286,6 +311,18 @@ function M.setup(opts)
     media(key.XF86AudioPrev, "playerctl", "previous")
     media(key.XF86MonBrightnessUp, "brightnessctl", "-e4", "-n2%", "set", "+5%")
     media(key.XF86MonBrightnessDown, "brightnessctl", "-e4", "-n2%", "set", "5%-")
+
+    -- The SONiX keyboard's spare keys: custom (Tools), browser (HomePage), and Menu
+    bind({}, key.XF86Tools, "Media", "Move sqlch to the other host, or bring it here",
+        sh('exec "$HOME/nixos/scripts/sqlch-handoff.sh"'))
+    bind({ mod }, key.XF86Tools, "Apps", "Control panel", function() if panel then panel.toggle() end end)
+    bind({}, key.XF86HomePage, "Apps", "Go to the browser, or open it", to_browser)
+    bind({ mod }, key.XF86HomePage, "Apps", "New browser window", function()
+        local _, cmd = browser()
+        if cmd then Process.spawn("sh", "-c", cmd .. " --new-window") end
+    end)
+    bind({}, key.Menu, "Screenshot", "Screenshot + annotate", run("shoot-annotate"))
+    bind({ mod }, key.Menu, "Screenshot", "Toggle screen recording", run("screen-record-toggle"))
 
     -- Session and help
     bind({ mod }, key.slash, "Session", "Show keybinds", function()

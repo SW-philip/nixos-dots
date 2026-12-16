@@ -71,6 +71,7 @@ end
 function M.close()
     local o = M.open
     M.open = nil
+    if o and o.drop then o.drop() end
     if o and o.handle then pcall(o.handle.close, o.handle) end
 end
 
@@ -113,31 +114,37 @@ local function open()
     pcall(require("panel").close)
     local token = { output = out.name }
     M.open = token
-    require("place")({
-        program = program(token),
-        output = out.name,
-        exclusive_zone = "respect",
-        keyboard_interactivity = Layer.keyboard_interactivity.EXCLUSIVE,
-        layer = Layer.zlayer.OVERLAY,
-    }, function(handle)
-        if M.open ~= token then
-            if handle then handle:close() end
-            return
-        end
-        if not handle then M.open = nil; return end
-        token.handle = handle
-        handle:on_key_press(function(_, key)
-            if M.open ~= token then return end
-            local ok, err = pcall(function()
-                if key == ESCAPE then return M.close() end
-                for _, t in ipairs(M.TILES) do
-                    -- either case: caps lock or shift still picks
-                    if key == t.key:byte() or key == t.key:upper():byte() then return pick(t.id) end
-                end
+    local drop = require("outside").guard(out.name, Layer.zlayer.OVERLAY, function()
+        if M.open == token then M.close() end
+    end, function()
+        if M.open ~= token then return end
+        require("place")({
+            program = program(token),
+            output = out.name,
+            exclusive_zone = "respect",
+            keyboard_interactivity = Layer.keyboard_interactivity.EXCLUSIVE,
+            layer = Layer.zlayer.OVERLAY,
+        }, function(handle)
+            if M.open ~= token then
+                if handle then handle:close() end
+                return
+            end
+            if not handle then M.close(); return end
+            token.handle = handle
+            handle:on_key_press(function(_, key)
+                if M.open ~= token then return end
+                local ok, err = pcall(function()
+                    if key == ESCAPE then return M.close() end
+                    for _, t in ipairs(M.TILES) do
+                        -- either case: caps lock or shift still picks
+                        if key == t.key:byte() or key == t.key:upper():byte() then return pick(t.id) end
+                    end
+                end)
+                if not ok then print("session key: " .. tostring(err)) end
             end)
-            if not ok then print("session key: " .. tostring(err)) end
         end)
     end)
+    if M.open == token then token.drop = drop else drop() end
 end
 
 -- keybind and rail entry point: an error must not escape into the input handler
@@ -152,7 +159,7 @@ function M.setup(palette)
     colors = theme.colors(palette)
     require("pinnacle.output").connect_signal({
         disconnect = function(output)
-            if M.open and M.open.output == output.name then M.open = nil end
+            if M.open and M.open.output == output.name then M.close() end
         end,
     })
 end

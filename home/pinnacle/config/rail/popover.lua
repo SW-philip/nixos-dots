@@ -8,6 +8,7 @@ local net = require("panel.net")
 local sections = require("panel.sections")
 local Process = require("pinnacle.process")
 local place = require("place")
+local outside = require("outside")
 local feed = require("rail.feed")
 local markup = require("rail.markup")
 local modules = require("rail.modules")
@@ -15,6 +16,8 @@ local view = require("rail.view")
 local theme = require("rail.theme")
 local sky = require("rail.sky")
 local skyjob = require("rail.skyjob")
+local radar = require("rail.radar")
+local bigmap = require("rail.bigmap")
 local cqueues = require("cqueues")
 local loop = require("pinnacle.grpc.client").client.loop
 
@@ -23,50 +26,17 @@ local ESCAPE = 0xff1b
 -- tab: last tab shown per module, kept across opens.
 -- cairn: the center's ui state; the filter lasts as long as the config runs.
 -- flash: the weather card's lightning level (rail/sky.lua), 0 between strikes.
--- radar: the Radar tab's frame; past the last means the latest.
 local M = { open = nil, on_close = nil, tab = {}, cairn = { filter = nil, expanded = {}, max_height = 480 },
-    flash = 0, radar = math.huge }
-local RADAR_STEP, RADAR_HOLD = 0.3, 5 -- seconds a frame; steps the latest frame lingers
+    flash = 0 }
 local colors = theme.colors(nil)
 
-function M.set_colors(c) colors = c end
+function M.set_colors(c) colors = c; bigmap.set_colors(c) end
 
 -- Set by init.lua: opens a control-panel section (a button's panel field).
 M.open_panel = nil
 
 -- feeds.lua `open` / `closed`: commands run as this module's popover opens and
 -- closes (cairn uses them to know the center is showing).
--- The weather popover's Radar tab: its index and frame count, or nil.
-local function radar_tab(pop)
-    for i, t in ipairs(type(pop) == "table" and type(pop.tabs) == "table" and pop.tabs or {}) do
-        for _, b in ipairs(type(t) == "table" and type(t.blocks) == "table" and t.blocks or {}) do
-            if type(b) == "table" and b.type == "radar" and type(b.frames) == "table" then return i, #b.frames end
-        end
-    end
-end
-
--- pop with its radar block showing frame n (copies; the feed's frame is shared).
-local function radar_at(pop, n)
-    local i = radar_tab(pop)
-    if not i then return pop end
-    local out, tabs = {}, {}
-    for k, v in pairs(pop) do out[k] = v end
-    for j, t in ipairs(pop.tabs) do tabs[j] = t end
-    local blocks = {}
-    for j, b in ipairs(pop.tabs[i].blocks) do
-        if type(b) == "table" and b.type == "radar" then
-            local c = {}
-            for k, v in pairs(b) do c[k] = v end
-            c.frame = n
-            b = c
-        end
-        blocks[j] = b
-    end
-    tabs[i] = { name = pop.tabs[i].name, blocks = blocks }
-    out.tabs = tabs
-    return out
-end
-
 local function hook(name, key)
     local cmd = (feed.defs[name] or {})[key]
     if not cmd then return end
@@ -121,7 +91,16 @@ local function program_for(name)
     function p:update(msg)
         if type(msg) == "table" and type(msg.tab) == "number" then
             M.tab[name] = msg.tab
-            if name == "weather" then M.radar = math.huge end -- the Radar tab opens on now
+            return
+        end
+        if name == "weather" and type(msg) == "table" and msg.map == "big" then
+            local token = M.open
+            local ok, err = pcall(function()
+                local output = token and token.output
+                M.close()
+                if output then bigmap.open(output) end
+            end)
+            if not ok then print("popover map: " .. tostring(err)) end
             return
         end
         if picker.names[name] and type(msg) == "table" and msg.act then
@@ -175,7 +154,7 @@ local function program_for(name)
             local C, B = colors, nil
             local pop = frame.popover
             if name == "weather" then
-                pop = radar_at(pop, M.radar)
+                pop = radar.dress(pop)
                 local family = sky.read(frame)
                 C = sky.dress(colors, frame.mood)
                 B = sky.colors(sky.box(C), family, M.flash)
@@ -221,37 +200,12 @@ local function storm(token)
     end)
 end
 
--- The radar loop, while the weather card is open on its Radar tab: one
--- coroutine per open, like storm. Only a frame change redraws.
-local function radar(token)
-    loop:wrap(function()
-        local ok, err = pcall(function()
-            local hold = 0
-            while M.open == token do
-                cqueues.sleep(RADAR_STEP)
-                if M.open ~= token then break end
-                local tab, n = radar_tab((feed.latest.weather or {}).popover)
-                if tab and M.tab.weather == tab and token.handle then
-                    if M.radar >= n and hold < RADAR_HOLD then
-                        hold = hold + 1
-                    else
-                        hold = 0
-                        M.radar = M.radar >= n and 1 or M.radar + 1
-                        token.handle:send_message({ refresh = true })
-                    end
-                end
-            end
-        end)
-        if not ok then print("popover radar: " .. tostring(err)) end
-    end)
-end
-
 function M.close()
     local o = M.open
     M.open = nil
     M.flash = 0
-    M.radar = math.huge
     if o then hook(o.name, "closed") end
+    if o and o.drop then o.drop() end
     if o and o.handle then
         local ok, err = pcall(o.handle.close, o.handle)
         if not ok then print("popover close: " .. tostring(err)) end
@@ -274,43 +228,58 @@ function M.toggle(name, output, side)
         -- 60% of the output, less the card's own chrome (chips, bottom row, padding)
         M.cairn.max_height = ok and size and math.floor(size.height * 0.6) - 120 or 480
     end
-    place({
-        program = program_for(name),
-        output = output,
-        anchor = side == "right" and Layer.anchor.BOTTOM_RIGHT or Layer.anchor.BOTTOM_LEFT,
-        exclusive_zone = "respect",
-        keyboard_interactivity = Layer.keyboard_interactivity.ON_DEMAND,
-        layer = Layer.zlayer.TOP,
-    }, function(handle)
-        if M.open ~= token then
-            if handle then handle:close() end
-            return
-        end
-        if not handle then
-            hook(name, "closed")
-            M.open = nil
-            if M.on_close then M.on_close() end
-            return
-        end
-        token.handle = handle
-        redraw(token) -- a picker's read may have landed before there was a handle
-        if name == "weather" then storm(token); radar(token) end
-        handle:on_key_press(function(_, key)
-            if key ~= ESCAPE or M.open ~= token then return end
-            local ok, err = pcall(M.close)
-            if not ok then print("popover escape: " .. tostring(err)) end
+    local drop = outside.guard(output, Layer.zlayer.TOP, function()
+        if M.open == token then M.close() end
+    end, function()
+        if M.open ~= token then return end
+        place({
+            program = program_for(name),
+            output = output,
+            anchor = side == "right" and Layer.anchor.BOTTOM_RIGHT or Layer.anchor.BOTTOM_LEFT,
+            exclusive_zone = "respect",
+            keyboard_interactivity = Layer.keyboard_interactivity.ON_DEMAND,
+            layer = Layer.zlayer.TOP,
+        }, function(handle)
+            if M.open ~= token then
+                if handle then handle:close() end
+                return
+            end
+            if not handle then
+                hook(name, "closed")
+                if token.drop then token.drop() end
+                M.open = nil
+                if M.on_close then M.on_close() end
+                return
+            end
+            token.handle = handle
+            redraw(token) -- a picker's read may have landed before there was a handle
+            if name == "weather" then
+                storm(token)
+                radar.still(function()
+                    if M.open ~= token then return nil end
+                    return radar.tab((feed.latest.weather or {}).popover) == M.tab.weather
+                end, function() redraw(token) end)
+            end
+            handle:on_key_press(function(_, key)
+                if key ~= ESCAPE or M.open ~= token then return end
+                local ok, err = pcall(M.close)
+                if not ok then print("popover escape: " .. tostring(err)) end
+            end)
         end)
     end)
+    if M.open == token then token.drop = drop else drop() end
 end
 
 -- Pinnacle closes the layer itself when its output goes; just forget it.
 -- Called from rail's setup, not at load: connecting a signal for the first time yields, and a
 -- yield inside require is a C-call boundary (it crashed the config on a fresh home).
 function M.connect()
+    bigmap.connect()
     Output.connect_signal({
         disconnect = function(output)
             if not M.open or M.open.output ~= output.name then return end
             hook(M.open.name, "closed")
+            if M.open.drop then M.open.drop() end
             M.open = nil
             if M.on_close then
                 local ok, err = pcall(M.on_close)

@@ -117,6 +117,71 @@ function M.segmented(W, C, S, options, fill)
     })
 end
 
+-- Pickable lines and their total height. items: { {child, on?, msg?, tall?} or {heading}, ... };
+-- row: a line's height, tall items' their own.
+function M.options(W, C, S, items, row)
+    local fill, rows, total = W.length.Fill, {}, 0
+    for i, it in ipairs(items or {}) do
+        local height = it.tall or row
+        total = total + height
+        local function style(bg)
+            return { background_color = bg, text_color = C.text, border = { radius = S.button } }
+        end
+        if it.heading then
+            rows[i] = W.container({ width = fill, height = W.length.Fixed(height),
+                padding = { top = 8, right = 8, bottom = 0, left = 8 }, style = style(C.none),
+                child = M.heading(W, C, it.heading) })
+        else
+            local props = {
+                width = fill, height = W.length.Fixed(height),
+                padding = { top = 0, right = 8, bottom = 0, left = 8 },
+                child = W.row({ width = fill, height = fill, spacing = 8, item_alignment = W.alignment.CENTER, children = {
+                    W.column({ width = fill, children = { it.child } }),
+                    M.run(W, it.on and "󰄬" or "", C.mood_accent or C.accent, 14, W.font.weight.NORMAL, MONO),
+                } }),
+            }
+            if it.msg then
+                props.on_press = it.msg
+                props.style = { active = style(C.none), hovered = style(C.hover), pressed = style(C.hover) }
+                rows[i] = W.button(props)
+            else
+                props.style = style(C.none)
+                rows[i] = W.container(props)
+            end
+        end
+    end
+    return rows, total
+end
+
+-- A dropdown that opens in place and pushes what's below it down.
+-- o: open, toggle (message), current (widget), items (M.options),
+-- row (a line's height, default 30), max (the open list's height, default 240).
+function M.dropdown(W, C, S, o)
+    local fill = W.length.Fill
+    local styles = M.button_styles(C, S, C.text)
+    if o.open then styles.active = styles.hovered end
+    local head = W.button({ width = fill, padding = { top = 6, right = 10, bottom = 6, left = 10 },
+        on_press = o.toggle, style = styles,
+        child = W.row({ width = fill, spacing = 8, item_alignment = W.alignment.CENTER, children = {
+            W.column({ width = fill, children = { o.current } }),
+            M.run(W, o.open and "󰅃" or "󰅀", C.dim, 14, W.font.weight.NORMAL, MONO),
+        } }) })
+    if not o.open then return head end
+
+    local rows, total = M.options(W, C, S, o.items, o.row or 30)
+    local list = W.scrollable({
+        width = fill,
+        height = W.length.Fixed(math.min(total, o.max or 240)),
+        direction = { vertical = { width_pixels = 4, scroller_width_pixels = 4 } },
+        child = W.column({ width = fill, padding = { top = 0, right = 8, bottom = 0, left = 0 }, children = rows }),
+    })
+    return W.column({ width = fill, spacing = 4, children = { head, W.container({
+        width = fill, padding = { top = 4, right = 4, bottom = 4, left = 4 },
+        style = { background_color = C.rail, border = { color = C.edge, width = 1, radius = S.button } },
+        child = list,
+    }) } })
+end
+
 -- The icon and name at the top of every popout; close is the × button's message.
 function M.header(W, C, S, glyph, title, close)
     local kids = {

@@ -406,6 +406,14 @@ in
   # Off the boot transaction: WantedBy=multi-user.target made graphical.target
   # wait on the HDD mount plus container init, and nothing needs it at login.
   virtualisation.oci-containers.containers.ersatztv.autoStart = false;
+  # Its CDI spec is only for this container, but upstream hangs it on
+  # multi-user.target and it spends ~5s in `udevadm settle`. Generate it on the
+  # container's start instead (also orders the two, which nothing did before).
+  systemd.services.nvidia-container-toolkit-cdi-generator.wantedBy = lib.mkForce [ ];
+  systemd.services.podman-ersatztv = {
+    wants = [ "nvidia-container-toolkit-cdi-generator.service" ];
+    after = [ "nvidia-container-toolkit-cdi-generator.service" ];
+  };
   systemd.timers.podman-ersatztv = {
     wantedBy = [ "timers.target" ];
     timerConfig.OnBootSec = "30s";

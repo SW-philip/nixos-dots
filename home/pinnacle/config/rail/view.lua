@@ -1,6 +1,7 @@
 -- State → Snowcap widget tree for one rail. Pure: takes the widget module (W),
 -- colours (theme.colors) and sizes (theme.sizes) as arguments.
 local ui = require("ui")
+local map = require("rail.map")
 local M = {}
 
 M.image_ok = ui.image_ok
@@ -75,17 +76,30 @@ function M.status_icon(W, C, S, name, icon, open)
         children[2] = text(W, icon.value, C[icon.value_role or icon.role] or C.text, S.value, MONO,
             W.font.weight.NORMAL)
     end
+    local child = W.column({
+        item_alignment = W.alignment.CENTER,
+        width = W.length.Fill,
+        spacing = 1,
+        children = children,
+    })
+    -- icon.mark: a small alert sign in the corner, over the icon so nothing moves
+    if icon.mark then
+        child = W.stack({ children = { child, W.container({
+            width = W.length.Fill,
+            height = W.length.Fill,
+            halign = W.alignment.END,
+            valign = W.alignment.START,
+            padding = { top = 0, right = 2, bottom = 0, left = 0 },
+            style = { background_color = C.none },
+            child = run(W, "󰀦", C.alert, 11, W.font.weight.NORMAL, MONO),
+        }) } })
+    end
     return W.button({
         width = W.length.Fixed(S.icon),
         padding = { top = 6, right = 0, bottom = 6, left = 0 },
         on_press = { module = name },
         style = { active = style, hovered = hover, pressed = hover },
-        child = W.column({
-            item_alignment = W.alignment.CENTER,
-            width = W.length.Fill,
-            spacing = 1,
-            children = children,
-        }),
+        child = child,
     })
 end
 
@@ -130,20 +144,36 @@ local function tray(W, C, S, children)
     })
 end
 
-local function clock(W, C, clk)
-    local time = clk.face and {
-        W.Image({ handle = { path = clk.face }, width = W.length.Fixed(34), height = W.length.Fixed(34) }),
-    } or {
-        text(W, clk.hh, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
-        text(W, clk.mm, C.accent, 17, MONO, W.font.weight.SEMIBOLD),
-    }
-    time[#time + 1] = text(W, clk.dow, C.text, 11, SANS, W.font.weight.NORMAL)
-    time[#time + 1] = text(W, clk.day, C.text, 11, SANS, W.font.weight.NORMAL)
+-- The tags sit under the clock, so the time is one S.time slot whatever it shows.
+local function clock(W, C, S, clk)
+    local digits, gap = {}, 2
+    if clk.face then
+        digits[1] = W.Image({ handle = { path = clk.face }, width = W.length.Fixed(S.face),
+            height = W.length.Fixed(S.face) })
+    else
+        local line = W.length.Fixed((S.time - gap) // 2)
+        for i, s in ipairs({ clk.hh, clk.mm }) do
+            digits[i] = text(W, s, C.accent, 17, MONO, W.font.weight.SEMIBOLD, line)
+        end
+    end
+    local inset = clk.face and (S.time - S.face) // 2 or 0
+    local slot = W.column({
+        item_alignment = W.alignment.CENTER,
+        width = W.length.Fill,
+        height = W.length.Fixed(S.time),
+        padding = { top = inset, right = 0, bottom = 0, left = 0 },
+        spacing = gap,
+        children = digits,
+    })
     return W.column({
         item_alignment = W.alignment.CENTER,
         width = W.length.Fill,
-        spacing = 2,
-        children = time,
+        spacing = gap,
+        children = {
+            slot,
+            text(W, clk.dow, C.text, 11, SANS, W.font.weight.NORMAL),
+            text(W, clk.day, C.text, 11, SANS, W.font.weight.NORMAL),
+        },
     })
 end
 
@@ -162,7 +192,7 @@ function M.rail(W, C, S, model)
             hovered = { background_color = C.hover, border = { width = 0, radius = S.radius } },
             pressed = { background_color = C.hover, border = { width = 0, radius = S.radius } },
         },
-        child = clock(W, C, model.clock),
+        child = clock(W, C, S, model.clock),
     })
     if button and not model.mid then
         children[#children + 1] = button
@@ -423,28 +453,53 @@ function block.note(W, C, b)
     })
 end
 
--- Radar frames ({path, at}, oldest first; weather_radar_mpv.py), centred on the
--- location. NONE draws a frame at its native size cropped to the pane, so the
--- place names stay readable. b.frame: the one to show (rail/popover.lua animates
--- it), else the latest. A ghost pane holds the space without loading an image.
+-- What the weather service has in force here: { rows = { {event, until, role}, ... }, note? }.
+-- The worst three; a check that failed says so (note) rather than "none".
+local function alerts(W, C, a)
+    local rows, kids = type(a.rows) == "table" and a.rows or {}, {}
+    if #rows == 0 then return run(W, str(a.note or "No alerts here"), C.dim, 12, W.font.weight.NORMAL) end
+    for i = 1, math.min(3, #rows) do
+        local r = rows[i]
+        local words = { run(W, str(r.event), C.light, 13, W.font.weight.SEMIBOLD) }
+        if r["until"] ~= "" then words[2] = run(W, str(r["until"]), C.dim, 11, W.font.weight.NORMAL) end
+        kids[i] = W.row({ spacing = 8, item_alignment = W.alignment.CENTER, children = {
+            run(W, "󰀦", C[r.role] or C.text, 16, W.font.weight.NORMAL, MONO),
+            W.column({ spacing = 1, children = words }),
+        } })
+    end
+    if #rows > 3 then kids[4] = run(W, "+" .. #rows - 3 .. " more", C.dim, 11, W.font.weight.NORMAL) end
+    return W.column({ width = W.length.Fill, spacing = 6, children = kids })
+end
+
+-- The weather map as it stands (rail/map.lua), and the alerts in force; pressing the map
+-- opens the big one (rail/bigmap.lua). b.map: what rail/radar.lua adds; a feed from before
+-- the map had layers gets its finished frame shown as it is.
+-- A ghost pane holds the space without loading an image.
 function block.radar(W, C, b, S)
     local frames = type(b.frames) == "table" and b.frames or {}
-    if #frames == 0 then return nil end
-    local i = math.max(1, math.min(tonumber(b.frame) or #frames, #frames))
-    local f = type(frames[i]) == "table" and frames[i] or {}
+    local words = type(b.alerts) == "table" and alerts(W, C, b.alerts) or nil
+    if #frames == 0 then return words end
+    local o = type(b.map) == "table" and b.map or {}
+    local i, caption = map.at(frames, o.frame)
     local side = ui.pane_width(S)
-    local map
-    if C.light == C.none or not readable(f.path) then
-        map = W.column({ width = W.length.Fixed(side), height = W.length.Fixed(side), children = {} })
+    local picture
+    if C.light == C.none then
+        picture = W.column({ width = W.length.Fixed(side), height = W.length.Fixed(side), children = {} })
+    elseif o.state then
+        picture = W.mouse_area({ on_press = { map = "big" }, interaction = W.mouse.interaction.POINTER,
+            child = map.stack(W, map.paths(b, o, "small"), side, side) })
     else
-        map = W.Image({ handle = { path = f.path }, width = W.length.Fixed(side), height = W.length.Fixed(side),
-            content_fit = W.image.content_fit.NONE })
+        picture = map.stack(W, { frames[i].path }, side, side)
     end
-    local caption = str(f.at) .. (i == #frames and "  ·  latest" or "")
-    return W.column({ spacing = 6, children = {
-        map,
-        text(W, caption, i == #frames and C.text or C.dim, 12, SANS, W.font.weight.NORMAL),
-    } })
+    local kids = { picture, W.row({ width = W.length.Fill, item_alignment = W.alignment.CENTER, children = {
+        W.column({ width = W.length.Fill, children = { run(W, caption, C.dim, 12, W.font.weight.NORMAL) } }),
+        o.state and ui.chip(W, C, S, "Bigger map", { map = "big" }) or nil,
+    } }) }
+    if words then
+        kids[3] = heading(W, C, "Alerts here", true)
+        kids[4] = words
+    end
+    return W.column({ width = W.length.Fill, spacing = 6, children = kids })
 end
 
 function block.badges(W, C, b, S)

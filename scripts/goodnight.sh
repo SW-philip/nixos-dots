@@ -215,6 +215,7 @@ phase_reboot() {
 
 # Last act of a run. Only reached with the report already on disk, and only when the reboot phase
 # did not fail; refuses while another host is still booting (surface's NFS mounts of this host).
+# surface is a laptop, so no answer from it means it is away and has nothing to wait for.
 reboot_self() {
   [[ -e $sums/self-reboot ]] || return 0
   local h up
@@ -224,6 +225,7 @@ reboot_self() {
   for h in $(jq -r 'keys[]' "$FLEET_JSON"); do
     [[ $h == "$me" ]] && continue
     up=$(run_on "$h" 'cut -d. -f1 /proc/uptime' 2>/dev/null || echo "")
+    [[ -z $up && $h == surface ]] && continue
     if [[ -z $up ]] || (( up < reboot_settle )); then
       echo "goodnight: $me not rebooted: $h is down or still booting"; return 0
     fi

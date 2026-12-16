@@ -10,6 +10,7 @@ local cqueues = require("cqueues")
 local util = require("pinnacle.util")
 local loop = require("pinnacle.grpc.client").client.loop
 local place = require("place")
+local outside = require("outside")
 local monitors = require("monitors")
 local feed = require("rail.feed")
 local popover = require("rail.popover")
@@ -272,7 +273,7 @@ local function program()
         if type(msg) ~= "table" or msg.redraw then return end
         if msg.close then pcall(M.close); return end
         if msg.section then
-            M.section, M.ui.confirm, M.ui.failed = msg.section, nil, nil
+            M.section, M.ui.confirm, M.ui.failed, M.ui.drop = msg.section, nil, nil, nil
             M.refresh()
             return
         end
@@ -339,7 +340,8 @@ end
 
 function M.close()
     local o = M.open
-    M.open, M.ui.confirm, M.ui.failed = nil, nil, nil
+    M.open, M.ui.confirm, M.ui.failed, M.ui.drop = nil, nil, nil, nil
+    if o and o.drop then o.drop() end
     if o and o.handle then pcall(o.handle.close, o.handle) end
 end
 
@@ -355,26 +357,32 @@ local function open_on(section)
     local token = { output = out.name }
     M.open = token
     M.refresh()
-    place({
-        program = program(),
-        output = out.name,
-        exclusive_zone = "respect",
-        keyboard_interactivity = Layer.keyboard_interactivity.ON_DEMAND,
-        layer = Layer.zlayer.TOP,
-    }, function(handle)
-        if M.open ~= token then
-            if handle then handle:close() end
-            return
-        end
-        if not handle then M.open = nil; return end
-        token.handle = handle
-        -- new_widget took its view() before yielding on the gRPC call; a read
-        -- that landed meanwhile had no handle to redraw
-        redraw()
-        handle:on_key_press(function(_, key)
-            if key == ESCAPE and M.open == token then pcall(M.close) end
+    local drop = outside.guard(out.name, Layer.zlayer.TOP, function()
+        if M.open == token then M.close() end
+    end, function()
+        if M.open ~= token then return end
+        place({
+            program = program(),
+            output = out.name,
+            exclusive_zone = "respect",
+            keyboard_interactivity = Layer.keyboard_interactivity.ON_DEMAND,
+            layer = Layer.zlayer.TOP,
+        }, function(handle)
+            if M.open ~= token then
+                if handle then handle:close() end
+                return
+            end
+            if not handle then M.close(); return end
+            token.handle = handle
+            -- new_widget took its view() before yielding on the gRPC call; a read
+            -- that landed meanwhile had no handle to redraw
+            redraw()
+            handle:on_key_press(function(_, key)
+                if key == ESCAPE and M.open == token then pcall(M.close) end
+            end)
         end)
     end)
+    if M.open == token then token.drop = drop else drop() end
 end
 
 -- keybind entry points: a gRPC error here must not escape into Pinnacle's input handler
@@ -392,7 +400,7 @@ function M.setup(palette)
     M.caps = { tunnels = exists(PORTS) }
     Output.connect_signal({
         disconnect = function(output)
-            if M.open and M.open.output == output.name then M.open = nil end
+            if M.open and M.open.output == output.name then M.close() end
         end,
     })
     feed.on_change(function(name)

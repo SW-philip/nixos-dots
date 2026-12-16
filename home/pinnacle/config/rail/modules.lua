@@ -81,7 +81,8 @@ local defs = {
         title = "Weather",
         icon = function(f)
             local t = words(f)
-            return { glyph = t[1], value = t[2] and (t[2]:gsub("[CF]$", "")), role = "text", value_role = "light" }
+            return { glyph = t[1], value = t[2] and (t[2]:gsub("[CF]$", "")), role = "text", value_role = "light",
+                mark = has(f, "warning") }
         end,
         -- no Forecast or Radar button: the feed runs --rail, whose popover has both as tabs
         buttons = { { label = "Location", key = "middle" } },

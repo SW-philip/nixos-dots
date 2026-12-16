@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=hrzn
+Description=Sunrise at boot and sunset at poweroff, on the hrzn mark
+ModuleName=script
+
+[script]
+ImageDir=/etc/plymouth/themes/hrzn
+ScriptFile=/etc/plymouth/themes/hrzn/hrzn.script

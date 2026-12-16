@@ -4,7 +4,7 @@ let
 
   bar = config.waybar.secondaryBar;
 
-  # pillow + fontconfig: the Pinnacle rail's sunny glow PNGs (weather.py, glow_png)
+  # pillow + fontconfig: the Pinnacle rail's sunny glow PNGs (weather.py, glow_png) and the map
   python = pkgs.python3.withPackages (ps: with ps; [ requests pillow ]);
 
   weatherScript = pkgs.writeShellScriptBin "waybar-weather" ''
@@ -28,13 +28,13 @@ let
   } // lib.optionalAttrs (!config.myConfig.hasTouch) { middle = location; };
 
   radarScript = pkgs.writeShellScriptBin "waybar-weather-radar" ''
-    export PATH="${lib.makeBinPath [ pkgs.mpv pkgs.ffmpeg pkgs.procps pkgs.coreutils ]}:$PATH"
-    exec ${pkgs.python3}/bin/python3 ${scriptsDir}/weather_radar_mpv.py
+    export PATH="${lib.makeBinPath [ pkgs.mpv pkgs.procps pkgs.coreutils pkgs.fontconfig ]}:$PATH"
+    exec ${python}/bin/python3 ${scriptsDir}/weather_radar_mpv.py
   '';
 
   radarCacheScript = pkgs.writeShellScriptBin "waybar-weather-radar-cache" ''
-    export PATH="${lib.makeBinPath [ pkgs.ffmpeg pkgs.coreutils ]}:$PATH"
-    exec ${pkgs.python3}/bin/python3 ${scriptsDir}/weather_radar_mpv.py --cache
+    export PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.fontconfig ]}:$PATH"
+    exec ${python}/bin/python3 ${scriptsDir}/weather_radar_mpv.py "''${@:---cache}"
   '';
 in
 {

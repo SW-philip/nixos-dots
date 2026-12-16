@@ -19,6 +19,9 @@
     # Jellyfin) start without a cold-load delay.
     nvidiaPersistenced = true;
     open = false;
+    # GSP is off (NVreg_EnableGpuFirmware=0 below), so leave its ~100 MB of
+    # firmware out of the system and, with nvidia in the initrd, out of the ESP.
+    gsp.enable = false;
     nvidiaSettings = true;
     # patchelf 0.19.2 setting interpreter and rpath in one call leaves .dynamic read-only, so
     # nvidia-smi/powerd/mps-control segfault in ld.so. Re-patch from origBin in two calls.
@@ -48,7 +51,11 @@
     "nvidia.NVreg_EnableGpuFirmware=0"   # disable GSP — fixes Turing Wayland stalls
   ];
 
-  boot.initrd.kernelModules = [ "i915" ];
+  # Early KMS: the splash starts on nvidia-drm at native size; on the firmware
+  # framebuffer it stalled when the driver took over mid-boot.
+  boot.initrd.kernelModules = [ "i915" "nvidia" "nvidia_modeset" "nvidia_drm" ];
+  # nvidia puts each initrd near 125 MB; 10 generations would overfill the 1 GB ESP.
+  boot.loader.systemd-boot.configurationLimit = 5;
 
   services.udev.extraRules = ''
     KERNEL=="card*", KERNELS=="0000:01:00.0", SUBSYSTEM=="drm", SUBSYSTEMS=="pci", SYMLINK+="dri/nvidia-gpu"

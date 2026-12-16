@@ -135,13 +135,25 @@ rec {
   # keyboard to quit with. Ask first via a menu dmenu (touch-tappable), then
   # close the window. Any other focused window: do nothing.
   pegasusExit = pkgs.writeShellScriptBin "pegasus-exit" ''
+    confirmed() {
+      ${pkgs.procps}/bin/pgrep -x rofi >/dev/null && return 1
+      pick=$(printf 'Quit Pegasus\nCancel\n' | ${(import ../rofi/menu.nix { inherit pkgs; })}/bin/menu --dmenu --prompt 'Leave Pegasus? ')
+      [ "$pick" = "Quit Pegasus" ]
+    }
+
+    if [ "''${XDG_CURRENT_DESKTOP:-}" = pinnacle ]; then
+      export PATH="${pkgs.protobuf}/bin:$PATH"
+      lua() { /run/current-system/sw/bin/pinnacle client -e "dofile('${../pegasus/pegasus-home.lua}').$1"; }
+      id=$(lua 'focused()' | ${pkgs.gnused}/bin/sed -n 's/^pegasus-id=//p')
+      [ -n "$id" ] && confirmed && lua "quit($id)"
+      exit 0
+    fi
+
     NIRI=/run/current-system/sw/bin/niri
     win=$($NIRI msg --json focused-window 2>/dev/null) || exit 0
     id=$(echo "$win" | ${pkgs.jq}/bin/jq -r '.id // empty')
     echo "$win" | ${pkgs.jq}/bin/jq -e '(.app_id // "") | ascii_downcase | contains("pegasus")' >/dev/null || exit 0
-    ${pkgs.procps}/bin/pgrep -x rofi >/dev/null && exit 0
-    pick=$(printf 'Quit Pegasus\nCancel\n' | ${(import ../rofi/menu.nix { inherit pkgs; })}/bin/menu --dmenu --prompt 'Leave Pegasus? ')
-    [ "$pick" = "Quit Pegasus" ] && exec $NIRI msg action close-window --id "$id"
+    confirmed && exec $NIRI msg action close-window --id "$id"
   '';
 
   # Tablet mode (cover detached) is a notch bulkier: 2.4 divides eDP-1's 2736x1824

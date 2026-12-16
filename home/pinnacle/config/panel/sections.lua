@@ -320,7 +320,7 @@ function M.rail_rows(rows, look, icons)
     end
 end
 
-function build.theme(st)
+function build.theme(st, ui)
     local t = st.theme or {}
     local cards = {}
     for _, sw in ipairs(st.swatches or {}) do
@@ -329,10 +329,13 @@ function build.theme(st)
                 msg = (not sw.current) and { act = "theme_set", slug = sw.slug } or nil }
         end
     end
-    local rows = { { kind = "heading", text = "Theme" } }
+    local rows = { { kind = "heading", text = "Theme · recolours every app" } }
     if #cards == 0 then
         rows[#rows + 1] = { kind = "cycle", label = "Palette", hint = "Recolours every app", value = t.slug or "?",
             prev = { act = "theme", dir = "prev" }, next = { act = "theme", dir = "next" } }
+    else
+        rows[#rows + 1] = { kind = "palettes", cards = cards, open = ui.drop == "palettes",
+            toggle = { act = "drop", id = "palettes" } }
     end
     rows[#rows + 1] = { kind = "choice", label = "Mode", options = {
         { label = "Dark", on = t.mode == "dark", msg = t.mode ~= "dark" and { act = "mode", mode = "dark" } or nil },
@@ -342,10 +345,6 @@ function build.theme(st)
         options = pick(M.AUTOMODE, st.automode, "automode") }
     rows[#rows + 1] = { kind = "choice", label = "Accent", hint = "Highlights and the focused window's border",
         options = pick(M.ACCENT, st.accent, "accent") }
-    if #cards > 0 then
-        rows[#rows + 1] = { kind = "heading", text = "Palettes · recolours every app" }
-        rows[#rows + 1] = { kind = "swatches", cards = cards }
-    end
     M.wallpaper_rows(rows, st)
     if st.snark ~= nil then
         rows[#rows + 1] = { kind = "heading", text = "Extras" }
@@ -725,7 +724,11 @@ function M.press(msg, st, ui)
         if type(msg.key) ~= "string" or (msg.dir ~= 1 and msg.dir ~= -1) then return nil end
         local v = require("look").step(msg.key, msg.dir)
         return v and { look = { key = msg.key, value = v }, reload = M.RELOADS[msg.key] } or nil
+    elseif a == "drop" then
+        ui.drop = ui.drop ~= msg.id and msg.id or nil
+        return { redraw = true }
     elseif a == "theme_set" then
+        ui.drop = nil
         for _, sw in ipairs(st.swatches or {}) do
             if sw.slug == msg.slug then return { sh = "drmis set " .. q(sw.slug) } end
         end

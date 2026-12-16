@@ -49,7 +49,7 @@
       "video/mp4" "video/x-matroska" "video/webm" "video/quicktime" "video/x-msvideo" "video/mpeg"
       "audio/mpeg" "audio/flac" "audio/ogg" "audio/mp4" "audio/x-wav" "audio/opus" "audio/aac"
     ] (_: "mpv.desktop")
-    // { "text/plain" = "nvim.desktop"; "application/pdf" = "draw.desktop"; };
+    // { "text/plain" = "nvim.desktop"; "application/pdf" = "floorp.desktop"; };
 
   i18n = {
     extraLocaleSettings.LC_ALL = "en_US.UTF-8";

@@ -22,6 +22,8 @@ M.sizes = {
     value = 10,         -- number under a glyph
     folder = 36,        -- folder button height, the same open or shut
     popover_width = 320,
+    face = 34,          -- a drawn clock face
+    time = 46,          -- the clock's time, two lines of digits or a face
     leaf = { top_left = 13, top_right = 3, bottom_right = 13, bottom_left = 3 }, -- house leaf
     pill = { top_left = 14, top_right = 14, bottom_right = 14, bottom_left = 14 },
     tray_pad = 10,

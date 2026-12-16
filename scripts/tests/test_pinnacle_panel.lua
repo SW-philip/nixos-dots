@@ -21,6 +21,7 @@ test("keys.chip: modifier order and key names", function()
     eq(keys.chip(kb({ "super", "ctrl", "shift" }, "comma")), "Mod + Ctrl + Shift + ,")
     eq(keys.chip(kb({ "super" }, "Return")), "Mod + Enter")
     eq(keys.chip(kb({}, "Print")), "Print")
+    eq(keys.chip(kb({ "super" }, "XF86HomePage")), "Mod + Browser key")
     eq(keys.chip({ mods = { "super" }, kind = { mouse = { button = "btn_left" } } }), "Mod + Left drag")
     eq(keys.chip({ mods = {}, kind = { swipe = { fingers = 3, direction = "up" } } }), "3 fingers ↑")
     eq(keys.chip({ mods = {}, kind = { edge = { edge = "left" } } }), "From left edge")
@@ -376,6 +377,15 @@ test("view: theme, windows and bar pages draw their cards", function()
             if not s:find(needle, 1, true) then error(id .. ": missing " .. needle) end
         end
     end
+end)
+
+test("view: the theme dropdown lists palettes only while open", function()
+    local st = { theme = { slug = "a", mode = "dark" }, wall = {},
+        swatches = read2.swatches("a Dark #000000 #111111 #222222 #333333 #444444 #555555 ●\n"
+            .. "other Dark #000000 #111111 #222222 #333333 #444444 #555555\n") }
+    local function page(ui) return texts(view.panel(W, C, S, sec2.list({}), "theme", sec2.rows("theme", st, ui))) end
+    eq(page({}):find("other", 1, true), nil)
+    if not page({ drop = "palettes" }):find("other", 1, true) then error("open list is missing a theme") end
 end)
 
 local picker = require("rail.picker")

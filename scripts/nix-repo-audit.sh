@@ -55,7 +55,7 @@ declare -a HARD_PATTERNS=(
 
 FOUND_HARD=0
 for pat in "${HARD_PATTERNS[@]}"; do
-  matches=$(echo "$TRACKED" | xargs -d '\n' grep -EnH "$pat" 2>/dev/null || true)
+  matches=$(echo "$TRACKED" | xargs -d '\n' grep -EnH -e "$pat" 2>/dev/null || true)
   if [ -n "$matches" ]; then
     hit "pattern: $pat"
     echo "$matches" | sed 's/^/      /'
@@ -75,7 +75,7 @@ declare -a SOFT=(
   'bearer '
 )
 for pat in "${SOFT[@]}"; do
-  matches=$(echo "$TRACKED" | xargs -d '\n' grep -EinH "$pat" 2>/dev/null \
+  matches=$(echo "$TRACKED" | xargs -d '\n' grep -EinH -e "$pat" 2>/dev/null \
     | grep -v '\.sops\.yaml' \
     | grep -v 'secrets/.*\.yaml' \
     | grep -v 'sopsFile' \
@@ -156,21 +156,18 @@ fi
 # ---------------------------------------------------------------------------
 section "5. git history (this is the one that bites)"
 
-# scan every blob for the hard patterns
-note "scanning every blob in history for hard patterns..."
-all_blobs=$(git rev-list --objects --all | awk '{print $1}' | sort -u | head -5000)
+# -G searches every diff of every ref; -m includes what a merge itself introduced
+note "searching every commit for hard patterns..."
 hist_found=0
-while IFS= read -r blob; do
-  for pat in "${HARD_PATTERNS[@]}"; do
-    if git cat-file -p "$blob" 2>/dev/null | grep -Eq "$pat"; then
-      hit "blob $blob contains: $pat"
-      git log --all --oneline --find-object="$blob" 2>/dev/null | head -2 | sed 's/^/      /'
-      hist_found=1
-      break
-    fi
-  done
-done <<< "$all_blobs"
-[ $hist_found -eq 0 ] && ok "no hard patterns found in scanned blobs"
+for pat in "${HARD_PATTERNS[@]}"; do
+  matches=$(git log --all -m --oneline -G "$pat" 2>/dev/null)
+  if [ -n "$matches" ]; then
+    hit "history contains: $pat"
+    echo "$matches" | sed 's/^/      /'
+    hist_found=1
+  fi
+done
+[ $hist_found -eq 0 ] && ok "no hard patterns found in history"
 
 # ---------------------------------------------------------------------------
 # 6. git config & author info

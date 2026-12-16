@@ -77,6 +77,9 @@ local W = {
     button = function(b) return { button = b } end,
     scrollable = function(sc) return { scrollable = sc } end,
     Image = function(i) return { image = i } end,
+    stack = function(st) return { stack = st } end,
+    mouse_area = function(m) return { mouse_area = m } end,
+    mouse = { interaction = { POINTER = 1 } },
     image = { content_fit = { CONTAIN = 1, COVER = 2, FILL = 3, NONE = 4, SCALE_DOWN = 5 } }, -- an enum table, as in snowcap; not callable
 }
 local view = require("rail.view")
@@ -135,8 +138,22 @@ test("right rail: hairline first, clock on top", function()
     local col = r.children[2].container.child.column
     local clock = col.children[1].button
     eq(clock.on_press.horizon, true)
-    eq(clock.child.column.children[1].text.text, "18")
-    eq(clock.child.column.children[3].text.text, "Sun")
+    eq(clock.child.column.children[1].column.children[1].text.text, "18")
+    eq(clock.child.column.children[2].text.text, "Sun")
+end)
+
+-- the tags sit under the clock, so its height may not change between a drawn face and digits
+test("clock: the time takes the same height as digits and as a picture", function()
+    local function slot(clk)
+        local col = view.rail(W, C, S, { side = "left", tags = tags, clock = clk }).row.children[1]
+        return col.container.child.column.children[1].button.child.column.children[1].column
+    end
+    local digits = slot({ hh = "9", mm = "05", dow = "Sun", day = "3" })
+    local face = slot({ face = "/c/clock.png", hh = "9", mm = "05", dow = "Sun", day = "3" })
+    eq(digits.height.fixed, S.time)
+    eq(face.height.fixed, S.time)
+    eq(digits.children[1].text.height.fixed * 2 + digits.spacing, S.time, "digits fill the slot")
+    eq(face.padding.top * 2 + face.children[1].image.height.fixed, S.time, "picture centred")
 end)
 
 test("tablet mode: the clock sits mid-rail, between two fills", function()
@@ -521,21 +538,81 @@ test("panel: radar shows the asked frame native-size, else the latest", function
     local frames = { { path = "/r/1.png", at = "9:00am" }, { path = "/r/2.png", at = "9:10am" } }
     local function radar_pane(frame, tab)
         local panel = { tabs = { { name = "Now", blocks = { { type = "note", text = "x" } } },
-            { name = "Radar", blocks = { { type = "radar", frames = frames, frame = frame } } } } }
+            { name = "Radar", blocks = { { type = "radar", frames = frames, map = { frame = frame } } } } } }
         local panes = tab_panes(view.panel(W, C, S, panel, tab, {}))
         local radar = panes[tab == 2 and 1 or 2] -- the open tab is laid out first
         return radar.column.children[1].column.children
     end
     local side = S.popover_width - 28 - 2 * S.tray_pad
     local kids = radar_pane(nil, 2)
-    eq(kids[1].image.handle.path, "/r/2.png"); eq(kids[1].image.width.fixed, side)
-    eq(kids[1].image.content_fit, W.image.content_fit.NONE)
-    eq(kids[2].text.text, "9:10am  ·  latest"); eq(kids[2].text.style.color, C.text)
+    local function caption(k) return k[2].row.children[1].column.children[1].text.text end
+    local function shown(k) return k.stack.children[2].image end
+    eq(shown(kids[1]).handle.path, "/r/2.png"); eq(shown(kids[1]).width.fixed, side)
+    eq(shown(kids[1]).content_fit, W.image.content_fit.NONE)
+    eq(caption(kids), "9:10am  ·  latest")
     kids = radar_pane(1, 2)
-    eq(kids[1].image.handle.path, "/r/1.png"); eq(kids[2].text.text, "9:00am"); eq(kids[2].text.style.color, C.dim)
-    eq(radar_pane(99, 2)[1].image.handle.path, "/r/2.png", "past the end is the latest")
+    eq(shown(kids[1]).handle.path, "/r/1.png"); eq(caption(kids), "9:00am")
+    eq(shown(radar_pane(99, 2)[1]).handle.path, "/r/2.png", "past the end is the latest")
     local ghost = radar_pane(nil, 1)[1]
     eq(ghost.image, nil, "a hidden radar loads no image"); eq(ghost.column.height.fixed, side)
+end)
+
+local map = require("rail.map")
+
+test("map: picks survive a round trip; unknown ids are dropped", function()
+    eq(map.serialize(map.parse(nil)), "terrain rain", "the default")
+    eq(map.serialize(map.parse("vapor planes rain bogus\n")), "vapor rain planes")
+    eq(map.serialize(map.parse("lights")), "lights", "rain stays off")
+    local s = map.parse("terrain rain")
+    eq(map.serialize(map.pick(s, "bigfoot")), "terrain rain bigfoot")
+    eq(map.serialize(map.pick(s, "rain")), "terrain")
+    eq(map.serialize(map.pick(s, "lights")), "lights rain")
+    eq(map.pick(s, "x; reboot"), nil)
+    eq(table.concat(map.needs(map.parse("lights rain iss")), ","), "lights,labels,iss")
+    eq(map.live(map.parse("rain iss")), true); eq(map.live(map.parse("rain bigfoot")), false)
+end)
+
+test("map: base, rain, names, then markers; fetched pictures before the feed's", function()
+    local b = { frames = { { path = "r1s", big = "r1b", at = "9:00am" }, { path = "r2s", big = "r2b", at = "9:10am" } },
+        layers = { terrain = { small = "ts", big = "tb" }, labels = { small = "ls", big = "lb" },
+            planes = { small = "old", big = "old" } } }
+    local o = { state = map.parse("rain planes iss"), pics = { planes = { small = "ps", big = "pb" } }, frame = 1 }
+    eq(table.concat(map.paths(b, o, "small"), " "), "ts r1s ls ps", "a layer not drawn yet is left out")
+    o.frame = math.huge
+    eq(table.concat(map.paths(b, o, "big"), " "), "tb r2b lb pb")
+    o.state = map.parse("terrain")
+    eq(table.concat(map.paths(b, o, "big"), " "), "tb lb")
+end)
+
+test("panel: the still map opens the big one, with the alerts here under it", function()
+    local function kids(alerts, frames)
+        local b = { type = "radar", frames = frames or { { path = "r", big = "R", at = "9:00am" } }, alerts = alerts,
+            layers = { alerts = { small = "a", big = "A" } }, map = { state = map.STILL } }
+        return tab_panes(view.panel(W, C, S, { tabs = { { name = "Now", blocks = {} }, { name = "Radar", blocks = { b } } } }, 2, {}))[1]
+            .column.children[1].column.children
+    end
+    local k = kids({ rows = {} })
+    eq(k[1].mouse_area.on_press.map, "big"); eq(#k[1].mouse_area.child.stack.children, 3, "alert areas and rain")
+    eq(k[4].text.text, "No alerts here")
+    eq(kids({ rows = {}, note = "Couldn't check for alerts" })[4].text.text, "Couldn't check for alerts")
+    local row = { event = "Flood Warning", ["until"] = "until 4:00am", role = "alert" }
+    k = kids({ rows = { row, row, row, row, row } })[4].column.children
+    eq(#k, 4); eq(k[4].text.text, "+2 more"); eq(k[1].row.children[1].text.style.color, C.alert)
+    eq(#kids({ rows = { row } }, {}), 1, "alerts show without a radar picture")
+end)
+
+test("big map: the list says what each layer found", function()
+    local b = { frames = {}, layers = {} }
+    local items = map.items(W, C, b, { state = map.parse("rain quakes"), pics = { quakes = { note = "1 this week" } } })
+    eq(#items, #map.BASES + #map.OVERLAYS + 2); eq(items[7].msg.id, "rain"); eq(items[7].on, true)
+    eq(items[11].child.column.children[2].text.text, "1 this week")
+end)
+
+test("weather icon: marked only while a warning is in force", function()
+    local quiet = modules.icon("weather", { text = "x 40F", class = "weather rain" })
+    eq(quiet.mark, false); eq(view.status_icon(W, C, S, "weather", quiet).button.child.stack, nil)
+    local loud = modules.icon("weather", { text = "x 40F", class = "weather rain warning" })
+    eq(loud.mark, true); eq(view.status_icon(W, C, S, "weather", loud).button.child.stack.children[2].container.child.text.style.color, C.alert)
 end)
 
 test("panel: radar with no frames draws nothing", function()

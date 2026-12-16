@@ -54,4 +54,13 @@ test("path: one file per face, time and palette", function()
     assert(face.path("/c", "hands", 3, 5, other) ~= a)
 end)
 
+test("hold: the previous picture stays up while the next one is drawn", function()
+    local held = {}
+    assert(face.hold(held, "hands", "/c/0900.png", false) == nil, "nothing drawn yet")
+    assert(face.hold(held, "hands", "/c/0900.png", true) == "/c/0900.png")
+    assert(face.hold(held, "hands", "/c/0901.png", false) == "/c/0900.png")
+    assert(face.hold(held, "rings", "/c/r0901.png", false) == nil, "another face is not stood in")
+    assert(face.hold(held, "hands", "/c/0901.png", true) == "/c/0901.png")
+end)
+
 os.exit(failures == 0 and 0 or 1)

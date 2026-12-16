@@ -271,4 +271,13 @@ out=$(GOODNIGHT_REBOOT=1 SETTLE=120 gnr run reboot)
 assert_has "self: waits out a host still booting" "$out" "surface is down or still booting"
 [[ ! -s $T/self-reboot.log ]] && echo "PASS: self: not rebooted" || { echo "FAIL: self rebooted over a booting host"; fail=1; }
 
+# surface is a laptop: away from home is not "still booting"
+fresh_world; echo SWphil > "$T/me"; rm -f "$T/plan"/*; echo reboot > "$T/plan/desktop"; touch "$T/down/surface"
+out=$(GOODNIGHT_REBOOT=1 SETTLE=120 gnr run reboot)
+[[ -s $T/self-reboot.log ]] && echo "PASS: self: an absent surface does not block" || { echo "FAIL: self: an absent surface blocked the reboot"; fail=1; }
+
+fresh_world; echo SWphil > "$T/me"; rm -f "$T/plan"/*; echo reboot > "$T/plan/desktop"; touch "$T/down/pi"
+out=$(GOODNIGHT_REBOOT=1 SETTLE=120 gnr run reboot)
+[[ ! -s $T/self-reboot.log ]] && echo "PASS: self: an unreachable pi still blocks" || { echo "FAIL: self rebooted with pi unreachable"; fail=1; }
+
 exit $fail

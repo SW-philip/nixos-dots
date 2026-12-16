@@ -197,9 +197,13 @@ test("look rows: swatches for the current mode, press sets the theme; accent rel
             .. "c Light #000000 #111111 #222222 #333333 #444444 #555555\n") }
     local rows = sections.rows("theme", st, {})
     local grid
-    for _, r in ipairs(rows) do if r.kind == "swatches" then grid = r end end
+    for _, r in ipairs(rows) do if r.kind == "palettes" then grid = r end end
     eq(#grid.cards, 2); eq(grid.cards[1].msg, nil); eq(grid.cards[2].msg.slug, "b")
-    eq(sections.press({ act = "theme_set", slug = "b" }, st, {}).sh, "drmis set 'b'")
+    local ui = {}
+    eq(grid.open, false)
+    eq(sections.press(grid.toggle, st, ui).redraw, true); eq(ui.drop, "palettes")
+    eq(sections.press({ act = "theme_set", slug = "b" }, st, ui).sh, "drmis set 'b'"); eq(ui.drop, nil, "picking closes it")
+    sections.press(grid.toggle, st, ui); sections.press(grid.toggle, st, ui); eq(ui.drop, nil, "toggles shut")
     eq(sections.press({ act = "theme_set", slug = "x; reboot" }, st, {}), nil)
     eq(sections.press({ act = "look", key = "accent", value = "MOON" }, st, {}).reload, true)
     eq(sections.press({ act = "look", key = "automode", value = "sun" }, st, {}).reload, nil)

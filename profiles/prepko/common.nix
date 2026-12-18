@@ -151,6 +151,7 @@ in
     claude-code
     telegram-desktop
     sqlch           # prepko only: it has a YouTube source, so never system-wide
+    vespr            # writing page; a star comes out every ten minutes
     snowhush         # weather snow/rain over Pinnacle (home/pinnacle/config/snowhush.lua); noncommercial licence
     (writeShellScriptBin "get-theme" ''
       exec ${pythonEnv}/bin/python3 ~/nixos/scripts/auto-theme.py "$@"

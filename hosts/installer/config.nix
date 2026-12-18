@@ -11,14 +11,14 @@ let
     install -m755 ${../../scripts/enroll-secureboot-tpm2.sh} $out/bin/enroll-secureboot-tpm2
   '';
 
-  hrznInstall = pkgs.writeShellApplication {
-    name = "hrzn-install";
+  horiznInstall = pkgs.writeShellApplication {
+    name = "horizn-install";
     runtimeInputs = with pkgs; [
       gum jq gawk gnused git age sops sbctl cryptsetup btrfs-progs gptfdisk
       dosfstools e2fsprogs parted util-linux systemd
     ];
-    runtimeEnv.HRZN_BASE_REV = self.rev or self.dirtyRev or "unknown";
-    text = builtins.readFile ../../scripts/hrzn-install.sh;
+    runtimeEnv.HORIZN_BASE_REV = self.rev or self.dirtyRev or "unknown";
+    text = builtins.readFile ../../scripts/horizn-install.sh;
   };
 
   # Every locked flake input, nested ones too, so evaluating the new host needs no network.
@@ -28,23 +28,23 @@ let
     ) (lib.attrValues ins);
   in lib.unique (walk 4 self.inputs);
 
-  # Passed in by scripts/hrzn-iso.sh (--impure); passphrase-encrypted, the same file
-  # key-escrow parks on the pi. Without it hrzn-install refuses, rescue still works.
-  editorKey = builtins.getEnv "HRZN_EDITOR_KEY";
-  full = config.hrzn.iso.full;
+  # Passed in by scripts/horizn-iso.sh (--impure); passphrase-encrypted, the same file
+  # key-escrow parks on the pi. Without it horizn-install refuses, rescue still works.
+  editorKey = builtins.getEnv "HORIZN_EDITOR_KEY";
+  full = config.horizn.iso.full;
 in
 {
   # false: the universal stick. Rescue tools only, nothing of the fleet's on it.
-  options.hrzn.iso.full = lib.mkOption { type = lib.types.bool; default = true; };
+  options.horizn.iso.full = lib.mkOption { type = lib.types.bool; default = true; };
 
   imports = [
     "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
-    ../../modules/hrzn-release.nix
+    ../../modules/horizn-release.nix
   ];
 
   config = lib.mkMerge [ {
 
-  networking.hostName = if full then "hrzn-rescue" else "hrzn-live";
+  networking.hostName = if full then "horizn-rescue" else "horizn-live";
   boot.zfs.forceImportRoot = false;
 
   # iso-image.nix names the file from baseName; fileName alone only changes what it reports.
@@ -80,13 +80,13 @@ in
   }
 
   (lib.mkIf full {
-  environment.systemPackages = [ recoveryScripts hrznInstall ];
+  environment.systemPackages = [ recoveryScripts horiznInstall ];
 
   # The template host's whole closure: an install copies from the stick instead of
   # building, and works with no network at all.
   isoImage.storeContents = map (h: self.nixosConfigurations.${h}.config.system.build.toplevel)
-    [ "hrzn-template" "hrzn-template-bios" ] ++ flakeSources;
-  environment.etc."hrzn/editor.age" = lib.mkIf (editorKey != "") {
+    [ "horizn-template" "horizn-template-bios" ] ++ flakeSources;
+  environment.etc."horizn/editor.age" = lib.mkIf (editorKey != "") {
     source = builtins.path { path = editorKey; name = "editor.age"; };
   };
 
@@ -97,8 +97,8 @@ in
   # Login banner: point future-2am-Phil at the tools.
   services.getty.helpLine = lib.mkAfter ''
 
-    hrzn-rescue — flake at /etc/nixos-flake
-      sudo hrzn-install        erase a disk and install a new fleet workstation
+    horizn-rescue — flake at /etc/nixos-flake
+      sudo horizn-install        erase a disk and install a new fleet workstation
       desktop-enter            chroot into the desktop install (LUKS+btrfs)
       surface-fix-bootloader   re-sign / fix lanzaboote on surface
       enroll-secureboot-tpm2   re-enroll secure boot + TPM2
@@ -109,7 +109,7 @@ in
   (lib.mkIf (!full) {
   services.getty.helpLine = lib.mkAfter ''
 
-    hrzn-live — a rescue shell for any machine
+    horizn-live — a rescue shell for any machine
       disks: lsblk, parted, gdisk, cryptsetup, btrfs, ntfs-3g, smartctl
       network: nmtui (wifi), curl, rsync
   '';

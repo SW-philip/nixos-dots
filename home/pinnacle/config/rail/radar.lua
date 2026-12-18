@@ -116,6 +116,7 @@ function M.press(msg, redraw)
     failed[msg.id] = nil
     local f, err = io.open(PATH, "w")
     if f then f:write(map.serialize(state), "\n"); f:close() else print("radar: " .. tostring(err)) end
+    redraw() -- a toggle or an already-cached layer fetches nothing new, so nothing else would redraw
     M.fetch(state, redraw)
 end
 

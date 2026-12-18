@@ -9,7 +9,7 @@
     ./ssh-known-hosts.nix
     ./goodnight-activate.nix
     ../modules/nixfetch.nix
-    ../modules/hrzn-release.nix
+    ../modules/horizn-release.nix
   ];
 
   options.myConfig.host = lib.mkOption {

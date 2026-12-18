@@ -27,7 +27,7 @@
   ############################################################
   # Users
   ############################################################
-  # No password, no keys: only ever autologged-in by cage.
+  # No password, no keys: only ever the kiosk session greetd starts.
   users.users.retro = {
     isNormalUser = true;
     extraGroups = [ "audio" "video" "input" ];

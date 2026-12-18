@@ -93,7 +93,7 @@ START = Page("start", "Start here", "󰋗",
     "is the Windows or Command key, beside Alt.", [
     Group("New here?", [
         Row("Welcome", "Meet this computer, choose how it looks and, if you like, try the basics.",
-            "action", set=lambda: b.start("hrzn-welcome"), button="Open", words="tour tutorial learn help",
+            "action", set=lambda: b.start("horizn-welcome"), button="Open", words="tour tutorial learn help",
             when=lambda: os.environ.get("XDG_CURRENT_DESKTOP") == "pinnacle"),
     ]),
     Group("The five things to know", [

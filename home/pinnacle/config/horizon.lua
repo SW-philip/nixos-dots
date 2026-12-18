@@ -639,10 +639,24 @@ function M.segment(palette, band, seg, radius, selected, k, state)
     return path, render, box
 end
 
--- The link's button is the plate's foot: the slice of the plate below a straight
+-- The plate's foot is a button, or two: the slice of the plate below a straight
 -- cut at `chord` under the centre (and, in the half, short of the screen edge),
 -- its curve kept a hair in from the plate's rim, its corners rounded like a
--- segment's. Pure: its box (logical, from the disc's centre) and paths, as segment_shape.
+-- segment's. With a `side` ("prev" or "next") it's that part of the foot, parted at
+-- M.PART of the plate's radius: the half's is left of its middle, as the curve
+-- leaves that end thin.
+M.PART = { half = -0.34, full = 0 }
+
+-- the x a side's button stops at, GAP short of the parting: left end, right end
+local function cap_ends(c, radius)
+    if not c.side then return nil, nil end
+    local part = math.floor(c.rp * (c.half and M.PART.half or M.PART.full))
+    local gap = seg_metrics(radius)
+    if c.side == "prev" then return nil, part - gap end
+    return part + gap, nil
+end
+
+-- Pure: the foot's box (logical, from the disc's centre) and paths, as segment_shape.
 function M.cap_shape(c, radius, k)
     local gap, corner = seg_metrics(radius)
     gap = math.max(1, gap // 2)
@@ -650,24 +664,23 @@ function M.cap_shape(c, radius, k)
     if c.chord >= R - 2 * corner then return nil end
     local hw = math.sqrt(R * R - c.chord * c.chord)
     local m = shadow_room(radius) + 1
-    local box = { x = math.floor(-hw) - m, y = math.floor(c.chord) - m }
-    box.w = (c.half and 0 or math.ceil(hw) + m) - box.x
+    local from, to = cap_ends(c, radius)
+    local box = { x = math.floor(from or -hw) - m, y = math.floor(c.chord) - m }
+    box.w = (to and to + m or c.half and 0 or math.ceil(hw) + m) - box.x
     box.h = math.ceil(R) + m - box.y
     local function p(x, y) return string.format("%.1f,%.1f", (x - box.x) * k, (y - box.y) * k) end
     -- inset by the corner radius, then stroked that wide with round joins; the
     -- half's flat side runs past the screen edge so the crop leaves it square
     local Rc, y0 = R - corner, c.chord + corner
     local x0 = math.sqrt(Rc * Rc - y0 * y0)
-    local shape, shade
-    if c.half then
-        shape = string.format("M %s L %s A %.1f,%.1f 0 0,0 %s L %s Z", p(corner * 2, y0), p(-x0, y0), Rc * k, Rc * k,
-            p(0, Rc), p(corner * 2, Rc))
-        shade = string.format("M %s A %.1f,%.1f 0 0,0 %s", p(-x0, y0), Rc * k, Rc * k, p(0, Rc))
-    else
-        shape = string.format("M %s L %s A %.1f,%.1f 0 0,1 %s Z", p(-x0, y0), p(x0, y0), Rc * k, Rc * k, p(-x0, y0))
-        shade = string.format("M %s A %.1f,%.1f 0 0,1 %s", p(x0, y0), Rc * k, Rc * k, p(-x0, y0))
-    end
-    return box, { shape = shape, sheen = string.format("M %s L %s", p(-x0, y0), p(c.half and corner * 2 or x0, y0)),
+    local xl = from and from + corner or -x0
+    local xr = to and to - corner or c.half and corner * 2 or x0
+    if xr <= xl then return nil end
+    local function low(x) return math.max(y0, math.sqrt(math.max(0, Rc * Rc - x * x))) end
+    local arc = string.format("A %.1f,%.1f 0 0,1 %s", Rc * k, Rc * k, p(xl, low(xl)))
+    local shape = string.format("M %s L %s L %s %s Z", p(xl, y0), p(xr, y0), p(xr, low(xr)), arc)
+    local shade = string.format("M %s %s", p(xr, low(xr)), arc)
+    return box, { shape = shape, sheen = string.format("M %s L %s", p(xl, y0), p(xr, y0)),
         shade = shade, stroke = 2 * corner * k, width = (R - c.chord) * k * 0.6 }
 end
 
@@ -677,21 +690,47 @@ function M.cap(palette, c, radius, k, state)
     if not d then return nil end
     d.k, d.room = k, shadow_room(radius)
     local fill = M.button_colours(palette, state)
-    local path = string.format("%s/cap%s-%s-%d-%d-%d-%s-%s.png", cache_dir(), SEGMENT, scale_tag(k), radius, c.rp,
-        c.chord, c.half and "half" or "full", fill:sub(2))
+    local path = string.format("%s/cap%s-%s-%d-%d-%d-%s%s-%s.png", cache_dir(), SEGMENT, scale_tag(k), radius, c.rp,
+        c.chord, c.half and "half" or "full", c.side and "-" .. c.side or "", fill:sub(2))
     local _, render = lens(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, nil, state)
     return path, render, box
 end
 
 -- Pure: the boxes that together are the foot's button: the plate below the cut,
--- a hair in from its rim (and in the half, left of the screen edge).
+-- a hair in from its rim (and in the half, left of the screen edge), its `side` if
+-- it has one.
 function M.cap_hits(c, radius)
-    local key = table.concat({ "cap", c.rp, c.chord, tostring(c.half), radius }, ",")
+    local key = table.concat({ "cap", c.rp, c.chord, tostring(c.half), tostring(c.side), radius }, ",")
     if hit_cache[key] then return hit_cache[key] end
     local gap = seg_metrics(radius)
     local R = c.rp - math.max(1, gap // 2)
-    local function inside(x, y) return y >= c.chord and x * x + y * y <= R * R and not (c.half and x > 0) end
+    local from, to = cap_ends(c, radius)
+    local function inside(x, y)
+        return y >= c.chord and x * x + y * y <= R * R and not (c.half and x > 0)
+            and x >= (from or x) and x <= (to or x)
+    end
     local out = raster(inside, math.floor(-R), math.ceil(c.chord), c.half and 0 or math.ceil(R), math.ceil(R))
+    hit_cache[key] = out
+    return out
+end
+
+-- Pure: the middle of a foot button's area, where its arrow goes.
+function M.cap_middle(c, radius)
+    local sx, sy, area = 0, 0, 0
+    for _, b in ipairs(M.cap_hits(c, radius)) do
+        local a = b.w * b.h
+        sx, sy, area = sx + a * (b.x + b.w / 2), sy + a * (b.y + b.h / 2), area + a
+    end
+    if area == 0 then return 0, c.chord end
+    return sx / area, sy / area
+end
+
+-- Pure: the boxes that press the words: the plate above the foot's cut.
+function M.story_hits(c, radius)
+    local key = table.concat({ "story", c.rp, c.chord, tostring(c.half), radius }, ",")
+    if hit_cache[key] then return hit_cache[key] end
+    local function inside(x, y) return y <= c.chord and x * x + y * y <= c.rp * c.rp and not (c.half and x > 0) end
+    local out = raster(inside, -c.rp, -c.rp, c.half and 0 or c.rp, c.chord)
     hit_cache[key] = out
     return out
 end
@@ -789,11 +828,11 @@ M.FACES = {
 -- Pure: where the centre's parts go on the plate in the well of g (all { x, y, w }
 -- in surface pixels), set like print: the source at a fixed spot near the top, the
 -- words hanging under it, each line as wide as the plate's curve lets its row be,
--- their footnote under them, and the link (or counter) at a fixed spot near the
--- bottom. In the half every line starts at the curve, left-justified, and the link
--- sits on the middle of the source's row; in the full disc it's all centred.
--- Nothing crosses the plate's rim. nil if the words fit at no size.
-M.SLOT = 0.62 -- the source and link rows, as a share of the plate's radius from its centre
+-- their footnote under them, and the foot with its arrows at a fixed spot near the
+-- bottom. In the half every line starts at the curve, left-justified; in the full
+-- disc it's all centred. Nothing crosses the plate's rim. nil and the foot's shape if
+-- the words fit at no size.
+M.SLOT = 0.62 -- the source and foot rows, as a share of the plate's radius from its centre
 
 -- The foot's row mirrors the source's (ly, lh tall, above the centre): its middle,
 -- the button's height and the cut above it, all below the centre.
@@ -864,14 +903,14 @@ function M.centre_plan(g, item, face)
     plan.label = { x = half and left or g.cx - lw // 2, y = g.cy + ly, w = lw, h = lh_label, px = lpx,
         icon = math.floor(lpx * 1.6) }
 
-    -- the link: a fixed spot near the bottom, on the axis down the middle of the
+    -- the foot: a fixed spot near the bottom, on the axis down the middle of the
     -- source's row, so it never moves with the words
     local axis = half and (left + right) // 2 or g.cx
     plan.axis = axis
     local fy, b, chord = foot_row(g, ly, lh_label)
     local fl, fr = row(fy - z(10), z(20))
     local fw = 2 * math.min(axis - fl, fr - axis)
-    -- the link's button is the plate below a cut just under the words
+    -- its arrows are the plate below a cut just under the words
     plan.foot = { x = axis - fw // 2, y = g.cy + fy - z(10), w = fw, mid = g.cy + fy, button = b,
         cap = { rp = ri, chord = chord, half = half } }
 
@@ -894,26 +933,21 @@ function M.centre_plan(g, item, face)
             return plan
         end
     end
-    return nil
+    return nil, plan.foot.cap
 end
 
 -- The quote, headline or tip as part of the well: lines that follow its curve, a
--- label on its top arc and a counter (or the story's button) on its bottom one.
--- Returns the plate's foot (see cap_shape) for a headline, the link's button.
-local function centre_layers(W, ui, token, g, item, at, push)
+-- label on its top arc. A press on it opens the story, or moves on if there's none.
+-- Returns the plate's foot (see cap_shape), for the arrows.
+local function centre_layers(W, ui, token, g, item, at, push, press, state)
     local C = token.colors
     local face = M.FACES[item.kind] or M.FACES.tips
-    local plan = M.centre_plan(g, item, face)
-    local soft = C.dim
+    local plan, bare = M.centre_plan(g, item, face)
     local none = { red = 0, green = 0, blue = 0, alpha = 0 }
-    local clear = { background_color = none, border = { width = 0 } }
-    local ri = g.inner
-    local box = g.full and { x = g.cx - ri, y = g.cy - ri, w = 2 * ri, h = 2 * ri }
-        or { x = g.cx - ri, y = g.cy - ri, w = ri, h = 2 * ri }
-    push(at(box.x, box.y, W.button({ width = W.length.Fixed(box.w), height = W.length.Fixed(box.h),
-        padding = { top = 0, left = 0, right = 0, bottom = 0 }, on_press = { next = true },
-        style = { active = clear, hovered = clear, pressed = clear }, child = W.column({ children = {} }) })))
-    if not plan then return nil end
+    if not plan then return bare end
+    for _, b in ipairs(M.story_hits(plan.foot.cap, g.radius)) do
+        press(g.cx + b.x, g.cy + b.y, b.w, b.h, "story", item.link and { read = true } or { step = 1 })
+    end
 
     -- each line gets room to spare either side: the plan's widths are estimates,
     -- and a line Snowcap wraps runs into the next
@@ -935,7 +969,8 @@ local function centre_layers(W, ui, token, g, item, at, push)
 
     -- the rail's words: the headline in its light, the source in its text colour,
     -- the rest dimmed; the lines and ticks keep the alert colour
-    local ink, dim, mark = C.light, C.dim, C.text
+    -- (a story under the pointer takes the accent: it's a link)
+    local ink, dim, mark = item.link and state("story") and C.accent or C.light, C.dim, C.text
     local flush = not g.full
 
     -- the source: the outlet's own icon (else the kind's glyph) and its name in caps
@@ -972,17 +1007,16 @@ local function centre_layers(W, ui, token, g, item, at, push)
             font = font(item.kind == "stoic" and "EB Garamond" or ui.SANS) }, z(20), flush)
     end
 
-    if item.link then return plan.foot.cap end
-    local count = #(token.centre or {})
-    if count > 1 then
-        line(plan.foot, token.pick .. " / " .. count, { color = soft, pixels = z(10), font = font(ui.MONO) }, z(20))
-    end
-    return nil
+    return plan.foot.cap
 end
 
 -- Snowcap (iced) turns an image clockwise for positive degrees; the rim's angles
 -- run counter-clockwise.
 local CLOCKWISE = -1
+
+-- The centre is padded to this many layers, so a story with more lines than the last
+-- doesn't shift the arrows' hover areas (see slot) while they're being clicked.
+local CENTRE_LAYERS = 64
 
 local function view(token)
     local W = require("snowcap.widget")
@@ -1129,8 +1163,8 @@ local function view(token)
         tile(t, glyph, label, msg, o.selected, o.id)
     end
 
-    -- the plate's foot as a button (the story's Read, or Back): its picture, its
-    -- mark and word, and rows that press it
+    -- the plate's foot as a button (Back, or one of the centre's arrows, a `side` with
+    -- no word): its picture, its mark and word, and rows that press it
     local function foot(c, glyph, word, msg, key)
         local st = state(key)
         local picture, box = lit(function(s) return token.cap(g, c, s) end, st)
@@ -1143,12 +1177,20 @@ local function view(token)
         local ink = words(st, picture)
         local hw = math.floor(math.sqrt(math.max(0, c.rp * c.rp - c.chord * c.chord)))
         local depth = c.rp - c.chord
-        local px = scaled(13, g.radius)
-        push(at(g.cx - hw, g.cy + c.chord + (st == "down" and 1 or 0), W.container({ width = W.length.Fixed(c.half and hw or 2 * hw),
-            height = W.length.Fixed(math.floor(depth * 0.7)), halign = W.alignment.CENTER, valign = W.alignment.CENTER,
+        local px = scaled(word and 13 or 18, g.radius)
+        local x, y, w, h = -hw, c.chord, c.half and hw or 2 * hw, math.floor(depth * 0.7)
+        if c.side then
+            -- both arrows on one row, the one the thinner side leaves room for
+            local mx = M.cap_middle(c, g.radius)
+            local _, my = M.cap_middle({ rp = c.rp, chord = c.chord, half = c.half, side = "prev" }, g.radius)
+            w, h = px * 2, px * 2
+            x, y = math.floor(mx - px + 0.5), math.floor(my - px + 0.5)
+        end
+        push(at(g.cx + x, g.cy + y + (st == "down" and 1 or 0), W.container({ width = W.length.Fixed(w),
+            height = W.length.Fixed(h), halign = W.alignment.CENTER, valign = W.alignment.CENTER,
             child = W.row({ spacing = 6, item_alignment = W.alignment.CENTER, children = {
                 W.text({ text = glyph, style = { color = ink, pixels = px + 2, font = { family = W.font.family.Name(ui.MONO) } } }),
-                W.text({ text = word, style = { color = ink, pixels = px, font = { family = W.font.family.Name(ui.SANS) } } }) } }) })))
+                word and W.text({ text = word, style = { color = ink, pixels = px, font = { family = W.font.family.Name(ui.SANS) } } }) } }) })))
         for _, b in ipairs(M.cap_hits(c, g.radius)) do press(g.cx + b.x, g.cy + b.y, b.w, b.h, key, msg) end
     end
 
@@ -1166,8 +1208,12 @@ local function view(token)
                 content_fit = W.image.content_fit.FILL, rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil }) })))
     end
     local item = quote and token.centre and token.centre[token.pick]
-    local read
-    if item then read = centre_layers(W, ui, token, g, item, at, push) end
+    local arrows
+    if item then
+        local room = #layers + CENTRE_LAYERS
+        arrows = centre_layers(W, ui, token, g, item, at, push, press, state)
+        while #layers < room do push(at(0, 0, empty())) end
+    end
 
     -- a section, a search or a menu: its name printed on the plate, Back its foot
     local back = g.full and hub and hub.msg.back and M.back_plan(g)
@@ -1227,7 +1273,11 @@ local function view(token)
     end
     if back then foot(back.cap, "\u{F004D}", "Back", hub.msg, "back")
     elseif hub then add(g.hub, hub.icon, hub.label, hub.msg, "hub", {}) end
-    if read then foot(read, "\u{F03CC}", "Read", { read = true }, "read") end
+    if arrows and #token.centre > 1 then
+        for _, a in ipairs({ { "prev", "\u{F004D}", -1 }, { "next", "\u{F0054}", 1 } }) do
+            foot({ rp = arrows.rp, chord = arrows.chord, half = arrows.half, side = a[1] }, a[2], nil, { step = a[3] }, a[1])
+        end
+    end
     -- logos first seen here (a search result): made now, shown from the next redraw
     if token.pending and #token.pending > 0 then
         run_renders(token.pending)
@@ -1482,7 +1532,7 @@ local function open(output)
             function() return M.segment(palette, band, seg, radius, selected, token.k, state) end)
     end
     token.cap = function(g, c, state)
-        return memo(table.concat({ "c", c.rp, c.chord, tostring(c.half), g.radius, tostring(state) }, "/"),
+        return memo(table.concat({ "c", c.rp, c.chord, tostring(c.half), tostring(c.side), g.radius, tostring(state) }, "/"),
             function() return M.cap(palette, c, g.radius, token.k, state) end)
     end
     token.logo = function(id) return require("logos").get(id, token.pending) end
@@ -1514,8 +1564,9 @@ local function open(output)
             local mine = token.down == msg.up
             token.down = nil
             if not mine then return end
-            token.hot = nil
             msg = msg.act
+            -- an arrow stays where it is, lit for the next click
+            if not msg.step then token.hot = nil end
         end
         local ok, err = pcall(function()
             if msg.close then M.close()
@@ -1539,8 +1590,8 @@ local function open(output)
                 if token.group then launch(token.group.apps[msg.app]) -- the menu's own tiles launch
                 else activate(token, (token.matches or (s and s.apps) or token.half)[msg.app]) end
             elseif msg.window then M.close(); require("tablet").show(msg.window)
-            elseif msg.next and token.centre then
-                token.pick = token.pick % #token.centre + 1
+            elseif msg.step and token.centre then
+                token.pick = (token.pick - 1 + msg.step) % #token.centre + 1
                 redraw(token)
             elseif msg.read then
                 local item = token.centre and token.centre[token.pick]

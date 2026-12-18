@@ -16,6 +16,7 @@ let
 in
 {
   services.usbmuxd.enable = true;
+  services.gvfs.enable = true;  # Nemo mounts the phone through GVfs's AFC backend
 
   environment.systemPackages = [ pkgs.libimobiledevice iphoneMessages ];
 

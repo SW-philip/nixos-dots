@@ -1,150 +1,127 @@
-{ pkgs, lib, allThemes, ... }:
+{ pkgs, lib, allThemes, inventory, ... }:
 let
   p = allThemes.slate-lavender.palette;
-  # Moonlight hard-codes the page background and only centres a grid that
-  # overflows one row; --replace-fail makes a version bump that moves these
-  # strings break the build.
+  # Moonlight hard-codes the page background its "starting stream" screen and
+  # error dialogs sit on; --replace-fail makes a version bump that moves it break the build.
   moonlight = pkgs.moonlight-qt.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       substituteInPlace app/gui/main.qml \
         --replace-fail 'Material.background = "#303030"' 'Material.background = "${p.NIGHT}"'
-
-      substituteInPlace app/gui/CenteredGridView.qml \
-        --replace-fail 'itemsPerRow < count && availableWidth >= cellWidth ?' \
-                       'availableWidth >= cellWidth ?' \
-        --replace-fail '(availableWidth % cellWidth) / 2 : minMargin' \
-                       'minMargin + Math.floor((availableWidth - Math.min(itemsPerRow, count) * cellWidth) / 2) : minMargin' \
-        --replace-fail '    function updateMargins() {' \
-                       '    // Callers set topMargin as a constant; capture it once (not a binding,
-              // or it would chase our own writes) so centring never goes below it.
-              property real baseTopMargin: -1
-              property real verticalMargin: Math.max(baseTopMargin,
-                  (parent.height - Math.ceil(count / Math.max(itemsPerRow, 1)) * cellHeight) / 2)
-
-              onVerticalMarginChanged: {
-                  updateMargins()
-              }
-
-              function updateMargins() {
-                  if (baseTopMargin < 0) {
-                      baseTopMargin = topMargin
-                  }
-                  topMargin = verticalMargin'
-
-      substituteInPlace app/gui/PcView.qml \
-        --replace-fail '        onPressAndHold: {' \
-                       '        // With a single paired host the host screen is redundant. Firing on
-              // the false-to-true edge (not on state) keeps Back from re-opening it.
-              property bool autoOpenReady: model.online && model.paired && model.serverSupported && pcGrid.count === 1
-
-              onAutoOpenReadyChanged: {
-                  if (autoOpenReady && stackView.depth <= 1) {
-                      clicked()
-                  }
-              }
-
-              Component.onCompleted: {
-                  if (autoOpenReady && stackView.depth <= 1) {
-                      clicked()
-                  }
-              }
-
-              onPressAndHold: {'
-
-      substituteInPlace app/gui/AppView.qml \
-        --replace-fail 'cellWidth: 230; cellHeight: 297;' 'cellWidth: 310; cellHeight: 193;' \
-        --replace-fail 'width: 220; height: 287;' 'width: 300; height: 183;' \
-        --replace-fail 'width = 200' 'width = 290' \
-        --replace-fail 'height = 267' 'height = 163' \
-        --replace-fail 'Material.background: "#D0808080"' \
-                       'Material.background: "#D0${lib.removePrefix "#" p.FADE}"'
-
-      substituteInPlace app/gui/AutoResizingComboBox.qml \
-        --replace-fail 'popup.background.color = "#424242"' \
-                       'popup.background.color = "${p.DUSK}"'
-
-      substituteInPlace app/gui/NavigableItemDelegate.qml \
-        --replace-fail '    highlighted: grid.activeFocus && grid.currentItem === this' \
-                       '    id: navDelegate
-          highlighted: grid.activeFocus && grid.currentItem === this
-
-          background: Rectangle {
-              color: navDelegate.highlighted ? "#55${lib.removePrefix "#" p.SUN}" : "transparent"
-          }'
     '';
   });
-  stream = pkgs.writeShellApplication {
-    name = "retro-stream";
-    runtimeInputs = [ moonlight pkgs.coreutils pkgs.systemd ];
-    text = ''
-      # systemd only signals cage's MainPID (the client runs in a logind session
-      # scope) and cage waits for its client before removing its socket. Moonlight
-      # keeps running through a stop while streaming, so poll the unit state while
-      # it runs and kill it once the unit starts deactivating, or every stop hangs
-      # until TimeoutStopSec SIGKILLs cage.
-      stopping() { [ "$(systemctl is-active cage-tty1)" = deactivating ]; }
-      # The desktop host (its Tailscale IP, hosts/inventory.json; Sunshine closed on the LAN) is
-      # stored in Moonlight's own config, not here.
-      # Moonlight caches Sunshine's box art per app on disk and never refreshes
-      # it; the desktop regenerates tile art, so drop the cache on every start.
-      rm -rf "$HOME/.cache/Moonlight Game Streaming Project/Moonlight/boxart"
-      while ! stopping; do
-        moonlight &
-        mpid=$!
-        while kill -0 "$mpid" 2>/dev/null && ! stopping; do sleep 1; done
-        kill "$mpid" 2>/dev/null || true
-        wait "$mpid" || true
-        if stopping; then break; fi
-        sleep 2
-      done
+
+  # The desktop host is its Tailscale IP (Sunshine is closed on the LAN); the pairing
+  # lives in Moonlight's own config under /home/retro.
+  pegasus = pkgs.writeShellScript "retro-pegasus" ''
+    export QT_SCALE_FACTOR=2
+    export QT_QUICK_CONTROLS_MATERIAL_THEME=Dark
+    export QT_QUICK_CONTROLS_MATERIAL_PRIMARY='${p.FADE}'
+    export QT_QUICK_CONTROLS_MATERIAL_ACCENT='${p.SUN}'
+    export QT_QUICK_CONTROLS_MATERIAL_FOREGROUND='${p.LIGHT}'
+    export QT_QUICK_CONTROLS_MATERIAL_BACKGROUND='${p.NIGHT}'
+    # Nix's constant file mtimes make Qt's QML disk cache serve stale compiled
+    # units after a Moonlight patch or update.
+    export QML_DISABLE_DISK_CACHE=1
+    exec ${lib.getExe moonlight} stream --quit-after ${inventory.desktop.ip} Pegasus
+  '';
+  streamQuit = pkgs.writeShellScript "retro-stream-quit" ''
+    exec ${lib.getExe moonlight} quit ${inventory.desktop.ip}
+  '';
+  # Its own SDL input maps the DualShock 4 (Cross enter, Circle back, PS home,
+  # PS held quits), so the menu leaves the pad alone while it runs.
+  jellyfin = pkgs.writeShellScript "retro-jellyfin" ''
+    exec ${lib.getExe pkgs.jellyfin-desktop} --tv --fullscreen
+  '';
+
+  menuCss = pkgs.writeText "retro-menu.css" ''
+    window { background: ${p.NIGHT}; }
+    button.tile {
+      min-width: 560px;
+      min-height: 320px;
+      border-radius: 28px;
+      border: 4px solid transparent;
+      background: ${p.DUSK};
+      background-image: none;
+      box-shadow: none;
+      outline: none;
+      transition: background 120ms, border-color 120ms;
+    }
+    button.tile:focus, button.tile:focus-visible {
+      background: ${p.FADE};
+      border-color: ${p.SUN};
+    }
+    .name { font-size: 64px; font-weight: 600; color: ${p.LIGHT}; }
+    .blurb { font-size: 26px; color: ${p.HAZE}; }
+    .status { font-size: 28px; color: ${p.STAR}; min-height: 36px; }
+    .hint { font-size: 22px; color: ${p.HAZE}; }
+  '';
+
+  menu = pkgs.stdenvNoCC.mkDerivation {
+    pname = "retro-menu";
+    version = "1";
+    dontUnpack = true;
+    nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
+    buildInputs = [ pkgs.gtk4 (pkgs.python3.withPackages (ps: [ ps.pygobject3 ps.evdev ])) ];
+    installPhase = ''
+      install -Dm755 ${../../scripts/retro-menu.py} $out/bin/retro-menu
+      patchShebangs $out/bin
+    '';
+    preFixup = ''
+      gappsWrapperArgs+=(
+        --set RETRO_MENU_CSS ${menuCss}
+        --set RETRO_PEGASUS ${pegasus}
+        --set RETRO_JELLYFIN ${jellyfin}
+        --set RETRO_STREAM_QUIT ${streamQuit}
+      )
     '';
   };
+
+  # sway exits with the menu otherwise gone for good: a crash just restarts it.
+  menuLoop = pkgs.writeShellScript "retro-menu-loop" ''
+    while true; do ${menu}/bin/retro-menu; sleep 1; done
+  '';
+
+  # No bindings at all: nothing on a pad or a stray keyboard can open, move or
+  # close a window. Every window is fullscreen, so whichever app is running
+  # covers the menu and closing it uncovers the menu.
+  swayConfig = pkgs.writeText "retro-sway.conf" ''
+    xwayland disable
+    swaynag_command -
+    default_border none
+    default_floating_border none
+    focus_follows_mouse no
+    seat * hide_cursor 1000
+    # The HDMI 1.4 port can't do 4K60 and the TV's preferred mode is 4K30.
+    output * mode 1920x1080@60Hz
+    for_window [app_id=".*"] fullscreen enable
+    exec ${menuLoop}
+  '';
+
+  # greetd's PAM session has a minimal PATH, so everything here is by store path.
+  session = pkgs.writeShellScript "retro-session" ''
+    export LIBVA_DRIVER_NAME=iHD
+    export QT_QPA_PLATFORM=wayland
+    export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    export XDG_CURRENT_DESKTOP=sway
+    exec ${pkgs.systemd}/bin/systemd-cat -t retro-session ${lib.getExe pkgs.sway} --config ${swayConfig}
+  '';
 in
 {
-  services.cage = {
+  # The greeter session is the kiosk itself: greetd runs it as retro with no login
+  # and starts it again whenever it exits.
+  services.greetd = {
     enable = true;
-    user = "retro";
-    program = lib.getExe stream;
-    environment = {
-      LIBVA_DRIVER_NAME = "iHD";
-      QT_QPA_PLATFORM = "wayland";
-      # cage has no server-side decorations, so Qt would draw a gray title bar.
-      QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
-      # The picker is read from a couch: idle-blank holds the output at 1920x1080
-      # (the HDMI 1.4 port can't do 4K60), so 960 logical px wide: three 310px
-      # landscape cells per row.
-      QT_SCALE_FACTOR = "2";
-      QT_QUICK_CONTROLS_MATERIAL_THEME = "Dark";
-      QT_QUICK_CONTROLS_MATERIAL_PRIMARY = p.FADE;
-      QT_QUICK_CONTROLS_MATERIAL_ACCENT = p.SUN;
-      QT_QUICK_CONTROLS_MATERIAL_FOREGROUND = p.LIGHT;
-      QT_QUICK_CONTROLS_MATERIAL_BACKGROUND = p.NIGHT;
-      # Nix's constant file mtimes make Qt's QML disk cache serve stale compiled
-      # units after a Moonlight patch or update.
-      QML_DISABLE_DISK_CACHE = "1";
+    settings.default_session = {
+      user = "retro";
+      command = "${session}";
     };
   };
+
+  # scripts/retro-recover.sh runs it over ssh.
+  environment.etc."retro/stream-quit".source = streamQuit;
 
   fonts.packages = [ (pkgs.callPackage ../../pkgs/josefin-sans.nix { }) ];
   fonts.fontconfig.defaultFonts.sansSerif = [ "Josefin Sans" ];
-
-  # Backstop only: cage waits for its client and systemd signals only cage's
-  # MainPID, so the wrapper polls the unit state (see retro-stream above).
-  # Without this a stuck stop waits the default 90 s before SIGKILL.
-  systemd.services."cage-tty1" = {
-    serviceConfig = {
-      TimeoutStopSec = 10;
-      Restart = "always";
-      RestartSec = 2;
-    };
-    startLimitIntervalSec = 60;
-    startLimitBurst = 5;
-  };
-
-  # nixpkgs only drops getty.target's Wants=autovt@tty1 when a display manager
-  # is enabled, and cage isn't one: every switch-to-configuration started the
-  # tty1 getty, whose Conflicts= stopped the kiosk. Masked, the Wants is a no-op.
-  systemd.services."autovt@tty1".enable = false;
 
   hardware.graphics = {
     enable = true;

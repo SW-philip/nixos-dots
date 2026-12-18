@@ -78,18 +78,6 @@
 
   myConfig.isDesktop = true;
 
-  ########################################
-  # Keyring auto-unlock
-  ########################################
-  # greetd's initial_session (hosts/desktop/config.nix) auto-logs prepko into
-  # the session without ever going through PAM's password step, so there's no
-  # password left for pam_gnome_keyring to hand gnome-keyring-daemon at
-  # session-open — the login keyring just sits locked until something
-  # prompts for it. Requires the login keyring's password to be blank (set
-  # once via Seahorse: Passwords and Keys -> Login -> right-click -> Change
-  # Password -> leave the new password fields empty) — this mirrors exactly
-  # what pam_gnome_keyring does on a normal password login, just with an
-  # empty token instead of a real one.
   systemd.user.services.protonmail-bridge = {
     Unit = {
       Description = "Proton Mail Bridge";
@@ -97,29 +85,47 @@
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${pkgs.protonmail-bridge}/bin/protonmail-bridge --noninteractive";
+      # Bridge reads the keyring at startup. While that is still locked, the read
+      # opens a password dialog behind hyprlock, and unlocking the screen does not
+      # close it. Reading Locked never prompts. Not ExecStartPre: that would hold
+      # graphical-session.target, and sunshine with it, until the unlock.
+      ExecStart = pkgs.writeShellScript "protonmail-bridge-unlocked" ''
+        until [ "$(${pkgs.systemd}/bin/busctl --user get-property org.freedesktop.secrets \
+            /org/freedesktop/secrets/collection/login \
+            org.freedesktop.Secret.Collection Locked 2>/dev/null)" = "b false" ]; do
+          ${pkgs.coreutils}/bin/sleep 2
+        done
+        exec ${pkgs.protonmail-bridge}/bin/protonmail-bridge --noninteractive
+      '';
       Restart = "on-failure";
       RestartSec = 5;
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  systemd.user.services.gnome-keyring-unlock = {
-    Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
-      Description = "Unlock the (blank-password) login keyring for greetd's autologin session";
+  # greetd's auto-login has no password for pam_gnome_keyring, so the login
+  # keyring stays locked until hyprlock's PAM stack opens it
+  # (hosts/desktop/config.nix). That needs a daemon listening on
+  # $XDG_RUNTIME_DIR/keyring/control before the first unlock. A greeter login
+  # starts its own from PAM, hence the condition. Not PartOf the session: the
+  # keyring stays open across a compositor restart.
+  systemd.user.services.gnome-keyring-daemon = {
+    Unit = {
+      Description = "GNOME Keyring for the auto-logged-in session";
+      Before = [ "graphical-session-pre.target" ];
+      ConditionPathExists = "!%t/keyring/control";
     };
     Service = {
-      Type = "oneshot";
-      # systemd feeds this an immediate EOF (empty stdin) instead of a shell
-      # redirect — gnome-keyring-daemon --unlock reads the unlock password
-      # from stdin, and an empty read is exactly the blank password.
-      StandardInput = "null";
-      ExecStart = "${pkgs.gnome-keyring}/bin/gnome-keyring-daemon --unlock";
+      Type = "dbus";
+      BusName = "org.freedesktop.secrets";
+      ExecStart = "/run/wrappers/bin/gnome-keyring-daemon --foreground --components=secrets --control-directory=%t/keyring";
+      Restart = "on-failure";
     };
-    Install.WantedBy = [ "graphical-session.target" ];
+    Install.WantedBy = [ "graphical-session-pre.target" ];
   };
 
   # pasted YouTube URLs carry ? and &, which zsh would glob
+  programs.zsh.shellAliases.tv = "noglob tv";
   programs.zsh.shellAliases.tv-add = "noglob tv-add";
   programs.zsh.shellAliases.tv-ads = "noglob tv-ads";
   programs.zsh.shellAliases.tv-show = "noglob tv-show";
@@ -131,6 +137,14 @@
     icon = "${pkgs.karmaviz}/share/karmaviz/karmaviz_icon.png";
     categories = [ "AudioVideo" "Audio" ];
     actions.mic = { name = "Visualize Microphone"; exec = "karmaviz --mic"; };
+  };
+
+  xdg.desktopEntries.tv-gui = {
+    name = "TV Blocks";
+    genericName = "Set up the TV channels' schedule and breaks";
+    exec = "tv-gui";
+    icon = "video-television";
+    categories = [ "AudioVideo" "TV" ];
   };
 
   home.packages = with pkgs; [
@@ -152,6 +166,10 @@
     # when the bootstrapper exits mid-extraction.
     wineWow64Packages.stable   # 64-bit wine with 32-bit (WoW64) support
     winetricks
+    (writeShellScriptBin "tv" ''
+      exec python3 -I ~/nixos/scripts/tv.py "$@"
+    '')
+    tv-gui           # `tv gui`: the block editor
     (writeShellScriptBin "tv-add" ''
       exec ~/nixos/scripts/tv-add.sh "$@"
     '')

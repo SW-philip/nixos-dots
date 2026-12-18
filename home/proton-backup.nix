@@ -20,8 +20,8 @@ in
 
   goodnight.jobs.proton-backup = { every = "day"; stage = "long"; };
 
-  # The CLI's session lives in gnome-keyring, unlocked at login
-  # (gnome-keyring-unlock, profiles/prepko/desktop.nix).
+  # The CLI's session lives in gnome-keyring, which stays locked after a reboot
+  # until the lock screen is unlocked (hosts/desktop/config.nix).
   systemd.user.services.proton-backup = {
     Unit.Description = "Upload new photos to Proton Drive";
     Service = {

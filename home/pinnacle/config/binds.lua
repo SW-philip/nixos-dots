@@ -139,10 +139,8 @@ local function browser()
     end
 end
 
--- To the browser's window, on whatever tag it is, or open one
-local function to_browser()
-    local id, cmd = browser()
-    if not id then return end
+-- To this app's window, on whatever tag it is, or open one
+local function go_to(id, cmd)
     for _, w in ipairs(Window.get_all()) do
         if (w:app_id() or ""):lower() == id then
             local tag = not w:is_on_active_tag() and (w:tags() or {})[1]
@@ -154,6 +152,18 @@ local function to_browser()
         end
     end
     Process.spawn("sh", "-c", cmd)
+end
+
+local function to_browser()
+    local id, cmd = browser()
+    if id then go_to(id, cmd) end
+end
+
+-- Not every account has every app; a bind to a missing one would sit dead in the list
+local function installed(bin)
+    local f = io.open("/etc/profiles/per-user/" .. (os.getenv("USER") or "") .. "/bin/" .. bin)
+    if f then f:close() end
+    return f ~= nil
 end
 
 function M.setup(opts)
@@ -180,6 +190,9 @@ function M.setup(opts)
     if can("files") then bind({ mod }, "e", "Apps", "Files", run("nemo")) end
     if can("clipboard") then
         bind({ mod }, "v", "Apps", "Clipboard history", sh("cliphist list | menu --dmenu | cliphist decode | wl-copy"))
+    end
+    if installed("vespr") then
+        bind({ mod }, "w", "Apps", "Write", function() go_to("io.github.sw_philip.vespr", "exec vespr") end)
     end
     bind({ mod }, "b", "Apps", "Notifications", function() if rail then rail.toggle("notification") end end)
     bind({ mod }, "s", "Apps", "Control panel", function() if panel then panel.toggle() end end)

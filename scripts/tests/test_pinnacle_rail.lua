@@ -569,6 +569,7 @@ test("map: picks survive a round trip; unknown ids are dropped", function()
     eq(map.serialize(map.pick(s, "lights")), "lights rain")
     eq(map.pick(s, "x; reboot"), nil)
     eq(table.concat(map.needs(map.parse("lights rain iss")), ","), "lights,labels,iss")
+    eq(table.concat(map.needs(map.parse("terrain silly")), ","), "terrain,silly", "silly stands in for the real names")
     eq(map.live(map.parse("rain iss")), true); eq(map.live(map.parse("rain bigfoot")), false)
 end)
 

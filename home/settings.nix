@@ -18,8 +18,8 @@ let
     SETTINGS_LOCK = "${config.myConfig.lockScreenScript}";
   };
   # Snowcap draws raster images only, and takes Pinnacle down on one it can't load.
-  logoPng = variant: pkgs.runCommand "hrzn-mark-${variant}.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
-    rsvg-convert -w 192 -h 192 ${../assets/hrzn}/hrzn-mark-${variant}.svg -o $out
+  logoPng = variant: pkgs.runCommand "horizn-mark-${variant}.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+    rsvg-convert -w 192 -h 192 ${../assets/horizn}/horizn-mark-${variant}.svg -o $out
   '';
   mk = name: file: inputs: pkgs.writeShellApplication {
     inherit name;
@@ -50,21 +50,21 @@ in
     })
     # The welcome card (config/welcome/init.lua in home/pinnacle), a client of the running Pinnacle.
     (pkgs.writeShellApplication {
-      name = "hrzn-welcome";
+      name = "horizn-welcome";
       runtimeInputs = [ pkgs.theme-fade pkgs.getent pkgs.coreutils ];
       runtimeEnv = {
         inherit (windowEnv) SETTINGS_THEMES;
-        HRZN_LOGO_LIGHT = "${logoPng "light"}";
-        HRZN_LOGO_DARK  = "${logoPng "dark"}";
+        HORIZN_LOGO_LIGHT = "${logoPng "light"}";
+        HORIZN_LOGO_DARK  = "${logoPng "dark"}";
       };
       text = ''
         if [ "''${XDG_CURRENT_DESKTOP:-}" != pinnacle ]; then
-          echo "hrzn-welcome needs a Pinnacle session" >&2
+          echo "horizn-welcome needs a Pinnacle session" >&2
           exit 1
         fi
-        HRZN_NAME=$(getent passwd "$(id -un)" | cut -d: -f5)
-        export HRZN_NAME
-        if [ "''${1:-}" = resume ]; then export HRZN_RESUME=1; fi
+        HORIZN_NAME=$(getent passwd "$(id -un)" | cut -d: -f5)
+        export HORIZN_NAME
+        if [ "''${1:-}" = resume ]; then export HORIZN_RESUME=1; fi
         exec pinnacle client -e 'dofile((os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/pinnacle/welcome/init.lua")'
       '';
     })
@@ -77,11 +77,11 @@ in
   ];
 
   # The card's last page says to find it in the launcher.
-  xdg.desktopEntries.hrzn-welcome = {
+  xdg.desktopEntries.horizn-welcome = {
     name = "Welcome";
     genericName = "Meet this computer and choose how it looks";
-    exec = "hrzn-welcome";
-    icon = "${../assets/hrzn/hrzn-mark-light.svg}";
+    exec = "horizn-welcome";
+    icon = "${../assets/horizn/horizn-mark-light.svg}";
     categories = [ "Utility" ];
     settings.Keywords = "welcome;tour;tutorial;help;learn;";
   };

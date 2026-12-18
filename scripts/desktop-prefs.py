@@ -95,6 +95,8 @@ def swaync_config(base: str, prefs: dict) -> str:
 
 BLOCK = re.compile(r"^listener\s*\{.*?^\}", re.MULTILINE | re.DOTALL)
 TIMEOUT = re.compile(r"^(\s*timeout\s*=\s*)(\d+)", re.MULTILINE)
+# surface's `lock-sync hold <name> <secs>` waits for desktop to be idle as long as the listener
+HOLD = re.compile(r"(lock-sync hold \S+ )(\d+)")
 
 
 def role(block: str) -> str:
@@ -126,7 +128,10 @@ def hypridle_config(base: str, prefs: dict) -> str:
 
     def block(m):
         r = role(m.group(0))
-        return TIMEOUT.sub(lambda n: f"{n.group(1)}{t[r]}", m.group(0)) if r in t else m.group(0)
+        if r not in t:
+            return m.group(0)
+        b = TIMEOUT.sub(lambda n: f"{n.group(1)}{t[r]}", m.group(0))
+        return HOLD.sub(lambda n: f"{n.group(1)}{t[r]}", b)
     return BLOCK.sub(block, base)
 
 

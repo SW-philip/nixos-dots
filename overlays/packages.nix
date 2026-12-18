@@ -8,12 +8,14 @@ final: prev: {
   greeter                = prev.callPackage ../pkgs/greeter { };
   lix-logout             = prev.callPackage ../pkgs/lix-logout { };
   settings-window        = prev.callPackage ../pkgs/settings-window { };
+  tv-gui                 = prev.callPackage ../pkgs/tv-gui { };
   auth-agent             = prev.callPackage ../pkgs/auth-agent { };
   theme-fade             = prev.callPackage ../pkgs/theme-fade { };
   pit-fall               = prev.callPackage ../pkgs/pit-fall { };
   geforce-now            = prev.callPackage ../pkgs/geforce-now { };
+  vespr                  = prev.callPackage ../pkgs/vespr { };
   karmaviz               = prev.callPackage ../pkgs/karmaviz { };
-  hrzn-plymouth          = prev.callPackage ../pkgs/hrzn-plymouth { };
+  horizn-plymouth          = prev.callPackage ../pkgs/horizn-plymouth { };
   # niri-bridge needs rustc >=1.98; nixos-26.05 (the pinned `nixpkgs`
   # this overlay applies to) ships 1.95. Pull just the toolchain from
   # nixpkgs-unstable's raw legacyPackages (an overlay-applied unstable set

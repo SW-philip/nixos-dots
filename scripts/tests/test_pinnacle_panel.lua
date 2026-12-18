@@ -418,6 +418,40 @@ test("picker: before the first read, and after a failure", function()
     assert(popup("network", { errors = {} }, { failed = "exit 1" }):find("exit 1", 1, true))
 end)
 
+local attach = require("attach")
+
+test("attach: only over vespr in tablet mode, and not after Leave", function()
+    local app = "io.github.sw_philip.vespr"
+    eq(attach.wants(true, app, 7, nil), true)
+    eq(attach.wants(false, app, 7, nil), false)
+    eq(attach.wants(nil, app, 7, nil), false)
+    eq(attach.wants(true, "floorp", 7, nil), false)
+    eq(attach.wants(true, app, 7, 7), false)
+    eq(attach.wants(true, app, 8, 7), true, "a new window asks again")
+end)
+
+test("desk posture: a switch in Display, only while the cover is off", function()
+    local function has(posture)
+        for _, r in ipairs(sections.rows("display", { errors = {}, outputs = {}, posture = posture }, {})) do
+            if r.label == "At a desk" then return true end
+        end
+        return false
+    end
+    eq(has({ choice = true, desk = false }), true)
+    eq(has({ choice = false, desk = false }), false)
+    eq(has(nil), false)
+    eq(sections.press({ act = "desk", on = true }, {}, {}).desk, true)
+    eq(sections.press({ act = "desk" }, {}, {}), nil)
+end)
+
+test("attach: says what to do, and fades every colour", function()
+    local said = texts(attach.view(W, C, rail_sizes, 1))
+    assert(said:find("Attach keyboard to continue", 1, true) and said:find("Leave", 1, true)
+        and said:find("Use at a desk", 1, true))
+    local half = attach.faded({ a = { red = 1, green = 1, blue = 1, alpha = 0.5 }, n = 3 }, 0.5)
+    eq(half.a.alpha, 0.25); eq(half.n, 3)
+end)
+
 local session = require("session")
 
 test("session: lock and suspend run at once, the rest ask twice", function()

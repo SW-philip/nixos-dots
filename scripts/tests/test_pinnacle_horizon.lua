@@ -121,7 +121,7 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
     check("half: a segment's presses land inside it" .. at, hits_inside(half))
     check("full: a segment's presses land inside it" .. at, hits_inside(sections))
     check("a segment has an outline" .. at, select(2, horizon.segment_shape(half.band, half.apps[1].seg, half.radius, 2)) ~= nil)
-    -- the link's button is the plate's foot, pressed only inside it
+    -- the plate's foot, pressed only inside it
     for _, g in ipairs({ half, sections }) do
         local plan = horizon.centre_plan(g, { kind = "news", label = "NPR", text = "A headline about a thing", link = "x" },
             horizon.FACES.news)
@@ -150,6 +150,23 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
             end
         end
         check("the foot presses all over" .. where, covered)
+        -- parted into the two arrows, apart, with the words' own boxes above them
+        local function side(name) return { rp = c.rp, chord = c.chord, half = c.half, side = name } end
+        local edge, start, area = -math.huge, math.huge, { prev = 0, next = 0 }
+        for _, name in ipairs({ "prev", "next" }) do
+            check(name .. " has an outline" .. where, horizon.cap_shape(side(name), g.radius, 1) ~= nil)
+            for _, b in ipairs(horizon.cap_hits(side(name), g.radius)) do
+                area[name] = area[name] + b.w * b.h
+                if name == "prev" then edge = math.max(edge, b.x + b.w) else start = math.min(start, b.x) end
+            end
+        end
+        check("the arrows are apart" .. where, edge < start, edge .. " " .. start)
+        check("the arrows are near enough the same size" .. where,
+            math.min(area.prev, area.next) > 0.6 * math.max(area.prev, area.next), area.prev .. " " .. area.next)
+        local above = true
+        local story = horizon.story_hits(c, g.radius)
+        for _, b in ipairs(story) do if b.y + b.h > c.chord then above = false end end
+        check("the story's presses end above the arrows" .. where, above and #story > 0 and #story < 80, tostring(#story))
         check("the words end above the foot" .. where, plan and plan.lines[#plan.lines].y - g.cy + plan.lh <= c.chord)
     end
     -- a section's plate: its name up top, Back its foot, room between for a line
@@ -314,7 +331,7 @@ for _, wh in ipairs({ { 708, 1140 }, { 1920, 1080 }, { 1368, 912 } }) do
         local short = horizon.centre_plan(g, { kind = "news", label = "BBC", text = "Short one", link = "x" },
             horizon.FACES.news)
         local where = wh[1] .. (full and " full" or " half")
-        check("source and link keep their spots at " .. where, short.foot.mid == plan.foot.mid
+        check("source and foot keep their spots at " .. where, short.foot.mid == plan.foot.mid
             and short.axis == plan.axis and short.label.y == plan.label.y)
         -- the full disc is centred; the half is set from the curve, the link on its axis
         local off = math.abs(plan.foot.x + plan.foot.w / 2 - plan.axis)
@@ -331,7 +348,7 @@ for _, wh in ipairs({ { 708, 1140 }, { 1920, 1080 }, { 1368, 912 } }) do
         check((full and "everything centred" or "words start at the curve, link on its axis") .. " at " .. where,
             off <= 1, tostring(off))
         local rim = math.sqrt((plan.axis - g.cx) ^ 2 + (plan.foot.mid - g.cy) ^ 2) + plan.foot.button / 2
-        check("the read button stays on the plate at " .. where, rim <= g.inner * horizon.PLATE, tostring(rim))
+        check("the foot's row stays on the plate at " .. where, rim <= g.inner * horizon.PLATE, tostring(rim))
         local function inside(x, y) return (x - g.cx) ^ 2 + (y - g.cy) ^ 2 <= (g.inner * horizon.PLATE) ^ 2 + 1 end
         check("the source stays on the plate at " .. where, inside(plan.label.x, plan.label.y)
             and inside(plan.label.x + plan.label.w, plan.label.y))

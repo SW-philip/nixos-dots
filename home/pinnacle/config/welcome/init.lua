@@ -1,12 +1,12 @@
--- The hrzn welcome card, as its own `pinnacle client` process (`hrzn-welcome`,
--- home/hrzn-welcome.nix): choosing a theme reloads Pinnacle's config, which
+-- The horizn welcome card, as its own `pinnacle client` process (`horizn-welcome`,
+-- home/horizn-welcome.nix): choosing a theme reloads Pinnacle's config, which
 -- would take a card drawn from inside the config down with it.
 local config_dir = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/pinnacle"
 package.path = config_dir .. "/?.lua;" .. config_dir .. "/?/init.lua;" .. package.path
 
 local Snowcap = require("pinnacle.snowcap")
 if not Snowcap then
-    io.stderr:write("hrzn-welcome: Snowcap isn't available\n")
+    io.stderr:write("horizn-welcome: Snowcap isn't available\n")
     os.exit(1)
 end
 require("snowcap_compat")
@@ -31,12 +31,12 @@ local CLOCK = (os.getenv("XDG_CACHE_HOME") or HOME .. "/.cache") .. "/quantum_cl
 local STATE = os.getenv("XDG_STATE_HOME") or HOME .. "/.local/state"
 
 -- home/pinnacle/config/init.lua looks for this after a reload
-local OPEN = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hrzn-welcome"
+local OPEN = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/horizn-welcome"
 
 local themes = {}
 for slug in (os.getenv("SETTINGS_THEMES") or ""):gmatch("%S+") do themes[#themes + 1] = slug end
 
-local st = { page = "welcome", index = 0, name = os.getenv("HRZN_NAME") }
+local st = { page = "welcome", index = 0, name = os.getenv("HORIZN_NAME") }
 local sizes = setmetatable({ popover_width = 440 }, { __index = theme.sizes })
 local colors, handle, focused, busy
 local loop, place, capture -- set in setup: they hold the loop Pinnacle makes there
@@ -62,7 +62,7 @@ local function paint()
     colors = theme.colors(palette)
     local r, g, b = tostring(palette and palette.NIGHT):match("^#(%x%x)(%x%x)(%x%x)$")
     local light = r and 0.2126 * tonumber(r, 16) + 0.7152 * tonumber(g, 16) + 0.0722 * tonumber(b, 16) > 128
-    local logo = os.getenv(light and "HRZN_LOGO_LIGHT" or "HRZN_LOGO_DARK")
+    local logo = os.getenv(light and "HORIZN_LOGO_LIGHT" or "HORIZN_LOGO_DARK")
     st.logo = require("ui").image_ok(logo) and logo or nil
 end
 
@@ -79,7 +79,7 @@ end
 local function quit()
     close_layer()
     os.remove(OPEN)
-    os.execute("mkdir -p '" .. STATE .. "/hrzn' && touch '" .. STATE .. "/hrzn/welcomed'")
+    os.execute("mkdir -p '" .. STATE .. "/horizn' && touch '" .. STATE .. "/horizn/welcomed'")
     os.exit(0)
 end
 
@@ -181,7 +181,7 @@ end
 -- (`resume`), so the old process is replaced.
 local function take_over()
     local pid, page, index = view.resume(read_file(OPEN))
-    local resume = os.getenv("HRZN_RESUME") == "1"
+    local resume = os.getenv("HORIZN_RESUME") == "1"
     local running = pid and read_file("/proc/" .. pid .. "/cmdline"):find("welcome/init.lua", 1, true)
     if running and not resume then os.exit(0) end
     if running then signal.kill(pid, signal.SIGTERM) end

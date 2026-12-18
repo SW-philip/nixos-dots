@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tv-add <folder> <url|file>... — put videos where the ErsatzTV channels
 # pick them up. <folder> is relative to kid_and_henry, e.g.
-# channels/crafts or bumpers/kid-shorts.
+# bumpers/crafts or bumpers/kid-shorts.
 #
-#   tv-add channels/crafts 'https://www.youtube.com/playlist?list=…'
+#   tv-add bumpers/crafts 'https://www.youtube.com/playlist?list=…'
 #   tv-add bumpers/kid-shorts ~/Videos/edits/   # every file in the folder
 #
 # URLs (single videos or whole playlists) are appended to the yt-curate list
@@ -13,14 +13,14 @@
 # Anything already listed or copied is skipped up front, and only the URLs
 # new to the list are fetched.
 # ErsatzTV tags a video with every folder in its path; the folder only airs
-# once a channel or bumper pool in modules/ersatztv.nix queries one of them
+# once a pool in modules/ersatztv-lineup.json names one of them (`tv air`)
 # ($NOTE_TAG, default the folder's name; empty skips the check).
-# Whole shows meant to air as a channel's main show go through tv-show instead.
+# `tv clips` (scripts/tv.py) wraps this. Whole shows meant to air as a channel's main show go through tv-show instead.
 set -euo pipefail
 
 LIST_DIR="${LIST_DIR:-$HOME/nixos/assets/yt-curate}"
 DEST_ROOT="${DEST_ROOT:-/srv/Videos/kid_and_henry}"
-MODULE="${MODULE:-$HOME/nixos/modules/ersatztv.nix}"
+LINEUP="${LINEUP:-$HOME/nixos/modules/ersatztv-lineup.json}"
 here="$(dirname "$(readlink -f "$0")")"
 
 usage="usage: tv-add <folder> <url|file>..."
@@ -33,7 +33,7 @@ note_tag="${NOTE_TAG-$tag}"
 list="$(grep -lE "^#\s*dest:\s*${dest}\s*$" "$LIST_DIR"/*.txt | head -1 || true)"
 if [[ -z "$list" ]]; then
   list="$LIST_DIR/$tag.txt"
-  # channels/halloween owns halloween.txt, so commercials/halloween gets
+  # bumpers/halloween owns halloween.txt, so commercials/halloween gets
   # commercials-halloween.txt
   [[ -e "$list" ]] && list="$LIST_DIR/${dest//\//-}.txt"
   [[ -e "$list" ]] && { echo "$list already files elsewhere; pick another folder name" >&2; exit 1; }
@@ -93,6 +93,6 @@ done
 rc=0
 ((${#new[@]})) && { "$here/yt-curate.sh" "$(basename "$list" .txt)" "${new[@]}" || rc=$?; }
 
-[[ -z "$note_tag" ]] || grep -qF "\"$note_tag\"" "$MODULE" \
-  || echo "note: nothing in $MODULE queries \"$note_tag\" yet, so it won't air" >&2
+[[ -z "$note_tag" ]] || grep -qF "\"$note_tag\"" "$LINEUP" \
+  || echo "note: no channel plays \"$note_tag\" yet; put it on one with: tv air $note_tag PLACE" >&2
 exit "$rc"

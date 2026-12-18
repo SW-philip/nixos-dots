@@ -24,8 +24,8 @@ cat > "$T/bin/yt-dlp" <<EOF
 echo "\${@: -1}" >> "$T/fetched"
 EOF
 chmod +x "$T/bin/yt-dlp"
-echo 'query = folder "crafts";' > "$T/module.nix"
-export PATH="$T/bin:$PATH" LIST_DIR="$T/lists" DEST_ROOT="$T/media" MODULE="$T/module.nix"
+echo '{"folders": ["crafts"]}' > "$T/lineup.json"
+export PATH="$T/bin:$PATH" LIST_DIR="$T/lists" DEST_ROOT="$T/media" LINEUP="$T/lineup.json"
 
 run() { "$SCRIPT" "$@" 2>&1; }
 fetched() { cat "$T/fetched" 2>/dev/null; rm -f "$T/fetched"; }
@@ -67,6 +67,6 @@ assert_eq "skipped file left alone" a "$(cat "$T/media/channels/crafts/a.mkv")"
 out=$(run channels/crafts "$T/src/b.mkv")
 assert_eq "no note for a queried tag" "" "$(grep note: <<<"$out")"
 out=$(NOTE_TAG=spots-halloween run commercials/halloween "$T/src/b.mkv")
-assert_has "NOTE_TAG picks the tag checked" "$out" "queries \"spots-halloween\""
+assert_has "NOTE_TAG picks the tag checked" "$out" "no channel plays \"spots-halloween\""
 
 exit "$fail"

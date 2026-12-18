@@ -202,7 +202,8 @@ function build.display(st)
         end
     end
     if st.missing_randr then rows[#rows + 1] = { kind = "note", text = "On / off needs wlr-randr (not installed yet)" } end
-    if st.brightness or st.warmth ~= nil or st.rot_lock ~= nil then rows[#rows + 1] = { kind = "heading", text = "Screen" } end
+    local posture = st.posture and st.posture.choice and st.posture
+    if st.brightness or st.warmth ~= nil or st.rot_lock ~= nil or posture then rows[#rows + 1] = { kind = "heading", text = "Screen" } end
     if st.brightness then
         rows[#rows + 1] = { kind = "stepper", label = "Brightness", hint = "5% a step",
             value = string.format("%d%%", st.brightness), meter = st.brightness / 100,
@@ -213,6 +214,9 @@ function build.display(st)
     end
     if st.rot_lock ~= nil then
         rows[#rows + 1] = onoff("Rotation lock", st.rot_lock, { act = "rotlock", on = not st.rot_lock }, "Hold the screen the way it is")
+    end
+    if posture then
+        rows[#rows + 1] = onoff("At a desk", posture.desk, { act = "desk", on = not posture.desk }, "A monitor, for another keyboard")
     end
     return rows
 end
@@ -663,6 +667,9 @@ function M.press(msg, st, ui)
     elseif a == "warmth" then
         if type(msg.on) ~= "boolean" then return nil end
         return { warmth = msg.on }
+    elseif a == "desk" then
+        if type(msg.on) ~= "boolean" then return nil end
+        return { desk = msg.on }
     elseif a == "rotlock" then
         if type(msg.on) ~= "boolean" then return nil end
         return { rot_lock = msg.on }

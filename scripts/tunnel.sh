@@ -128,7 +128,7 @@ open_tunnel() {
   fi
 
   systemd-run --user --quiet --unit "$unit" \
-    ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L "$port:localhost:$port" "$host"
+    ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port" "$host"
 
   for _ in $(seq 1 20); do
     ss -tln "sport = :$port" | grep -q LISTEN && break

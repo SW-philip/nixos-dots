@@ -21,6 +21,8 @@ modules/ersatztv-logos/src/gen.py  # brand art: fixed TV channel logo colours, n
 modules/ersatztv-logos/src/gen-concerts.py  # brand art: fixed TV channel logo colours, not UI
 home/startpage/index.html  # fallbacks for a missing palette.css
 home/pegasus/colorful-metadata.js  # COLORFUL per-platform brand colours, matching upstream's own table
-assets/hrzn/hrzn-mark-light.svg  # brand art: the hrzn mark's fixed sky/grass colours
-assets/hrzn/hrzn-mark-dark.svg  # brand art: the hrzn mark's fixed sky/grass colours
-pkgs/hrzn-plymouth/render.py  # brand art: the hrzn mark's fixed colours (splash never follows the theme)
+assets/horizn/horizn-mark-light.svg  # brand art: the horizn mark's fixed sky/grass colours
+assets/horizn/horizn-mark-dark.svg  # brand art: the horizn mark's fixed sky/grass colours
+pkgs/horizn-plymouth/render.py  # brand art: the horizn mark's fixed colours (splash never follows the theme)
+modules/ersatztv-logos/src/christmas.py  # brand art: fixed festive colours for the channel logos and the Jellyfin poster
+assets/jellyfin/christmas.css  # seasonal Christmas red/green/gold for the Jellyfin web client, not the desktop theme

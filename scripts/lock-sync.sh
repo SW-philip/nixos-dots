@@ -32,10 +32,16 @@ gw_id() {
 hyprlock_pid() { pidof -s hyprlock gtklock 2>/dev/null || true; }
 is_locked()    { [[ -n $(hyprlock_pid) ]]; }
 
-# desktop's hypridle flips this marker (`mark idle|active`); a locked desktop counts as idle
+# desktop's hypridle flips this marker (`mark idle <secs>|active`); a locked desktop counts as idle.
+# Its mtime is backdated to the last input, so `idle` can say how long desktop has been idle.
 IDLE_MARK=$RUN/lock-sync.idle
 peer_state() {
   if is_locked || [[ -e $IDLE_MARK ]]; then echo idle; else echo active; fi
+}
+idle_secs() {
+  local since
+  since=$(stat -c %Y "$IDLE_MARK" 2>/dev/null) || { echo 0; return; }
+  echo $(( $(date +%s) - since ))
 }
 
 recv() {
@@ -65,7 +71,7 @@ recv() {
       kill -USR1 "$pid"
       log "recv unlock: unlocked (hyprlock $pid)" ;;
     gw) gw_id ;;
-    idle) echo "$(gw_id) $(peer_state)" ;;
+    idle) echo "$(gw_id) $(peer_state) $(idle_secs) $(is_locked && echo locked || echo unlocked)" ;;
     *) echo "usage: lock-sync recv lock|unlock|gw|idle" >&2; return 2 ;;
   esac
 }
@@ -84,22 +90,76 @@ push() {
 # doesn't lock surface (and, via watch, desktop). Any doubt (no key, other network, desktop
 # unreachable) locks as before. hypridle's on-resume runs `cancel-defer`.
 DEFER_PID=$RUN/lock-sync.defer
-peer_active() {
-  local mine theirs
+# desktop's `idle` reply: gateway IP, MAC, active|idle, seconds idle, locked|unlocked
+peer_report() {
+  local mine theirs gw mac rest
   [[ -r $KEY ]] || return 1
   mine=$(gw_id) || return 1
   theirs=$("${SSH[@]}" "$PEER" idle 2>/dev/null) || return 1
-  [[ $theirs == "$mine active" ]]
+  read -r gw mac rest <<< "$theirs"
+  [[ "$gw $mac" == "$mine" ]] || return 1
+  echo "$rest"
+}
+peer_active() {
+  local report state
+  report=$(peer_report) || return 1
+  read -r state _ <<< "$report"
+  [[ $state == active ]]
+}
+
+# The desktop's pointer has crossed over on niri-bridge: Pinnacle's tablet.lua keeps this flag
+# (never while the Surface is a handheld tablet) and drops it 30 s after the bridge goes.
+# While it's up, surface's idle steps wait for desktop to have slept as far first.
+FOLLOW=$RUN/bridge-follow
+following() { [[ -e $FOLLOW ]] && systemctl --user -q is-active niri-bridge; }
+
+# desktop still awake by one step's measure: idle under $1 seconds or, with $2=locked, not locked
+# yet. Any doubt counts as asleep, so surface's own timer wins.
+peer_awake() {
+  local report state secs locked
+  report=$(peer_report) || return 1
+  read -r state secs locked <<< "$report"
+  [[ $state == active ]] && return 0
+  [[ $secs =~ ^[0-9]+$ ]] || return 1 # a desktop on the old script says only idle|active
+  (( secs < $1 )) && return 0
+  [[ ${2:-} == locked && $locked != locked ]]
+}
+
+claim() {
+  local old
+  old=$(cat "$1" 2>/dev/null || true)
+  if [[ -n $old && $old != "$$" ]]; then kill "$old" 2>/dev/null || true; fi
+  echo $$ > "$1"
+}
+cancel() {
+  if [[ -r $1 ]]; then kill "$(cat "$1")" 2>/dev/null || true; rm -f "$1"; fi
 }
 
 defer_lock() {
-  local old
-  old=$(cat "$DEFER_PID" 2>/dev/null || true)
-  if [[ -n $old && $old != "$$" ]]; then kill "$old" 2>/dev/null || true; fi
-  echo $$ > "$DEFER_PID"
-  while peer_active && ! is_locked; do sleep 15; done
+  claim "$DEFER_PID"
+  following && log "defer-lock: desktop's pointer was here, locking after desktop does"
+  while ! is_locked; do
+    if following; then peer_awake 0 locked || break
+    else peer_active || break; fi
+    sleep 15
+  done
   rm -f "$DEFER_PID"
   is_locked || ${LOCK_SYNC_LOCK_CMD:-hyprlock}
+}
+
+# hold <name> <secs> [locked] -- <cmd...>: a hypridle step on surface. Runs cmd now, unless the
+# desktop's pointer has crossed over: then only once desktop has been idle <secs> (and locked).
+# hypridle's on-resume runs `cancel <name>`.
+hold() {
+  local name=$1 secs=$2 need=""
+  shift 2
+  if [[ ${1:-} == locked ]]; then need=locked; shift; fi
+  [[ ${1:-} == -- ]] && shift
+  claim "$RUN/lock-sync.hold-$name"
+  following && log "hold $name: desktop's pointer was here, waiting for desktop"
+  while following && peer_awake "$secs" "$need"; do sleep 15; done
+  rm -f "$RUN/lock-sync.hold-$name"
+  exec "$@"
 }
 
 watch_loop() {
@@ -121,17 +181,19 @@ case ${1:-watch} in
   watch) [[ $SELF == SWsurface ]] || { echo "lock-sync: watch only runs on surface" >&2; exit 1; }
          watch_loop ;;
   mark)  case ${2:-} in
-           idle) : > "$IDLE_MARK" ;;
+           idle) touch -d "@$(( $(date +%s) - ${3:-0} ))" "$IDLE_MARK" ;;
            active) rm -f "$IDLE_MARK" ;;
            *) echo "usage: lock-sync mark idle|active" >&2; exit 2 ;;
          esac ;;
   defer-lock) defer_lock ;;
-  cancel-defer) if [[ -r $DEFER_PID ]]; then kill "$(cat "$DEFER_PID")" 2>/dev/null || true; rm -f "$DEFER_PID"; fi ;;
+  cancel-defer) cancel "$DEFER_PID" ;;
+  hold)  shift; hold "$@" ;;
+  cancel) cancel "$RUN/lock-sync.hold-${2:?usage: lock-sync cancel <name>}" ;;
   recv)  shift; recv "${1:-}" ;;
   # forced command of the authorized key: the client's words are data, only these four pass
   recv-ssh) case ${SSH_ORIGINAL_COMMAND:-} in
               lock|unlock|gw|idle) recv "$SSH_ORIGINAL_COMMAND" ;;
               *) log "refused command from ${SSH_CLIENT%% *}: ${SSH_ORIGINAL_COMMAND:0:40}"; exit 1 ;;
             esac ;;
-  *) echo "usage: lock-sync [watch|mark idle|active|defer-lock|cancel-defer|recv lock|unlock|gw|idle|recv-ssh]" >&2; exit 2 ;;
+  *) echo "usage: lock-sync [watch|mark idle [secs]|active|defer-lock|cancel-defer|hold <name> <secs> [locked] -- <cmd>|cancel <name>|recv lock|unlock|gw|idle|recv-ssh]" >&2; exit 2 ;;
 esac

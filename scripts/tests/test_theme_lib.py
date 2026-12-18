@@ -227,7 +227,7 @@ class TestSeedRoundTrip(unittest.TestCase):
 
 class TestGoldenInvariant(unittest.TestCase):
     """Refactors must not change any generated palette. Fixed seed hexes ->
-    byte-identical 44-key hrzn palette output. Regenerate golden_palettes.json only
+    byte-identical 44-key horizn palette output. Regenerate golden_palettes.json only
     in the same commit as a deliberate change to derivation output."""
 
     # Keyed by the seed names CURRENTLY in force. Hexes are frozen.

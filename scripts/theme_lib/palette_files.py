@@ -85,7 +85,7 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
 
     `seeds` are the 5 original input colors (NIGHT/MARS/VENUS/NEPTUNE/URANUS), emitted as
     SEED_* exports so `auto-theme.py --batch --force` can re-derive the palette
-    later — the hrzn palette itself no longer carries them.
+    later — the horizn palette itself no longer carries them.
     """
     lines = [
         "#!/usr/bin/env bash",

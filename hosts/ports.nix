@@ -23,6 +23,7 @@ let
     myln-embedding = 8768;
     myln-inference-backend = 8769; # llama-server behind the socket
     ersatztv-logos = 8770;
+    ersatztv-guide = 8771; # XMLTV for Jellyfin, posters dressed for the season
     sonarr = 8989; # modules/usenet.nix; only seerr is open on the tailnet
     radarr = 7878;
     prowlarr = 9696;

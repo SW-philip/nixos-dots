@@ -144,7 +144,7 @@ def main():
                     else:
                         # Default: regenerate derived files (wallpaper) from the existing
                         # palette — preserves palette-*.sh, needs no seeds. This is what makes
-                        # `drmis regen` work on themes stored in the hrzn palette, which carry no BASE/LOVE seeds.
+                        # `drmis regen` work on themes stored in the horizn palette, which carry no BASE/LOVE seeds.
                         register_theme(slug, {}, "batch", force=False, output_dir=theme_dir)
                     print(f"  ✅ {slug}")
                     ok += 1

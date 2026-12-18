@@ -110,10 +110,10 @@ Pinnacle.setup(function()
     ok, err = pcall(function() require("iio").setup() end)
     if not ok then print("iio: " .. tostring(err)) end
     -- a reload takes the welcome card's layer with it (welcome/init.lua)
-    local welcome = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hrzn-welcome")
+    local welcome = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/horizn-welcome")
     if welcome then
         welcome:close()
-        require("pinnacle.process").spawn({ "hrzn-welcome", "resume" })
+        require("pinnacle.process").spawn({ "horizn-welcome", "resume" })
     end
 
     ok, err = pcall(function() require("devices").setup() end)
@@ -121,6 +121,10 @@ Pinnacle.setup(function()
     ok, err = pcall(function() require("warmth").setup() end)
     if not ok then print("warmth: " .. tostring(err)) end
     if rail then require("tablet").on_change(function() rail.refresh() end) end
+    if Snowcap then
+        ok, err = pcall(function() require("attach").setup(palette) end)
+        if not ok then print("attach: " .. tostring(err)) end
+    end
     ok, err = pcall(function() require("tablet").setup(requester) end)
     if not ok then print("tablet: " .. tostring(err)) end
 end)

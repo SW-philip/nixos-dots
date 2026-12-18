@@ -17,5 +17,5 @@
   myConfig.idleLock = false;
 
   # Its home is a fresh tmpfs per login, so every guest gets the tour once.
-  hrzn.welcome.autostart = true;
+  horizn.welcome.autostart = true;
 }

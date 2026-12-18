@@ -1,4 +1,4 @@
-# dest: channels/crafts
+# dest: bumpers/crafts
 # Kooki's Crafty Show, full ~5.5 min episodes from ZooMoo (official), one upload per episode
 https://www.youtube.com/watch?v=GNBjOy1tZjI  # Birthday Cake Costume
 https://www.youtube.com/watch?v=MkNK-Nc-2oQ  # Clay Sushi

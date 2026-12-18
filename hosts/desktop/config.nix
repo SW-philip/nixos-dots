@@ -57,6 +57,9 @@ in
     ''}";
     user    = config.myConfig.user;
   };
+  # Auto-login skips the password, so the lock screen is what opens the login
+  # keyring. Its password has to match the account's.
+  security.pam.services.hyprlock.enableGnomeKeyring = true;
 
   # Local password login on tty2 (Ctrl+Alt+F2), independent of the Sunshine
   # session: log in at the getty, then run `niri-tty`.

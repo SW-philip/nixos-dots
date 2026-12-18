@@ -157,9 +157,9 @@
       ${self.nixosConfigurations.${h}.pkgs.stdenv.hostPlatform.system}.${h} =
         self.nixosConfigurations.${h}.config.system.build.toplevel;
     }) { } (lib.attrNames (removeAttrs self.nixosConfigurations [ "installer" "rescue" ]));
-    # Hosts made by hrzn-install: listed in inventory.json, never by hand here.
-    nixosConfigurations = lib.mapAttrs (n: _: mkWorkstation n { prepko = ./profiles/prepko/hrzn.nix; })
-      (lib.filterAttrs (_: h: (h.class or null) == "hrzn") fleetArgs.inventory)
+    # Hosts made by horizn-install: listed in inventory.json, never by hand here.
+    nixosConfigurations = lib.mapAttrs (n: _: mkWorkstation n { prepko = ./profiles/prepko/horizn.nix; })
+      (lib.filterAttrs (_: h: (h.class or null) == "horizn") fleetArgs.inventory)
     // {
       surface = mkWorkstation "surface" {
         prepko     = ./profiles/prepko/surface.nix;
@@ -175,8 +175,8 @@
       pi    = mkHeadless "pi" "aarch64-linux" "26.05" [ ];
 
       # Placeholder hardware: the ISO carries its closure so installs copy rather than build.
-      hrzn-template = mkWorkstation "hrzn-template" { prepko = ./profiles/prepko/hrzn.nix; };
-      hrzn-template-bios = mkWorkstation "hrzn-template-bios" { prepko = ./profiles/prepko/hrzn.nix; };
+      horizn-template = mkWorkstation "horizn-template" { prepko = ./profiles/prepko/horizn.nix; };
+      horizn-template-bios = mkWorkstation "horizn-template-bios" { prepko = ./profiles/prepko/horizn.nix; };
 
       installer = nixpkgs.lib.nixosSystem {
         inherit system;
@@ -195,7 +195,7 @@
           overlayModule
           allowUnfreeModule
           ./hosts/installer/config.nix
-          { hrzn.iso.full = false; }
+          { horizn.iso.full = false; }
         ];
       };
 

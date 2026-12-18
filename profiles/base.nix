@@ -11,7 +11,7 @@ in
     ../home/tmux
     ../home/fastfetch
     ../home/goodnight-jobs.nix
-    ../home/hrzn-welcome.nix
+    ../home/horizn-welcome.nix
     ../home/commands.nix
     ../home/shared-apps
   ];

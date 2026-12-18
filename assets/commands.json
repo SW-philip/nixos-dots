@@ -33,7 +33,7 @@
   {"group": "Desktop", "name": "sqlch", "desc": "Internet radio player"},
   {"group": "Desktop", "name": "quantum-wifimenu", "desc": "Wi-Fi network picker"},
   {"group": "Desktop", "name": "quantum-btmenu", "desc": "Bluetooth device picker"},
-  {"group": "Desktop", "name": "tv-add", "host": "desktop", "desc": "Put videos where the ErsatzTV channels expect them"},
+  {"group": "Desktop", "name": "tv", "host": "desktop", "desc": "Put YouTube playlists and videos on the ErsatzTV channels; tv add and tv schedule ask questions, tv lists the rest"},
 
   {"group": "Maintenance", "name": "secrets", "desc": "See, set and replace every sops secret: who reads it, age, expiry countdown"},
   {"group": "Maintenance", "name": "scripts/health-check.sh", "desc": "System health audit"},

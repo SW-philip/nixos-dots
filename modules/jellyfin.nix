@@ -89,6 +89,8 @@ in
   # terminates TLS with a Let's Encrypt cert for swphil.<tailnet>.ts.net and
   # proxies to jellyfin on loopback. Needs "HTTPS Certificates" enabled in the
   # tailnet admin console (DNS page). Config persists in /var/lib/tailscale.
+  # tailscale0 isn't trusted, so without this only desktop itself could connect.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ ports.tailscale-serve-https ];
   systemd.services.jellyfin-tailscale-serve = {
     description = "Serve Jellyfin over HTTPS on the tailnet";
     wantedBy = [ "multi-user.target" ];

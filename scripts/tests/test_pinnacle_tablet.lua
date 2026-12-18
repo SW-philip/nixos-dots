@@ -48,3 +48,28 @@ expect("parked windows survive a reload", d.dump(), "7 3\n8 1\n")
 local t = tablet.tree(2, true, 8)
 expect("portrait stacks", t.layout_dir .. " " .. #t.children, "column 2")
 expect("landscape sits side by side", tablet.tree(2, false, 8).layout_dir, "row")
+
+local function say(p) return (p.desk and "desk" or "tablet") .. (p.auto and " auto" or "") end
+local p = tablet.posture()
+p.arrived()
+expect("the pointer crossing over starts desk posture", say(p), "desk auto")
+expect("crossing again changes nothing", tostring(p.arrived()), "false")
+p.lost()
+expect("and losing the bridge ends that kind", say(p), "tablet")
+p.toggle()
+p.lost()
+expect("but not one set by hand", say(p), "desk")
+p.toggle()
+p.arrived()
+expect("off by hand is a no to the bridge", say(p), "tablet")
+p.covered()
+p.arrived()
+expect("until the cover has been back", say(p), "desk auto")
+expect("an automatic one survives a reload", say(tablet.posture(true, true)), "desk auto")
+
+expect("the bridge's lines", table.concat({
+    tablet.bridge_event("The paired computer is controlling this desktop."),
+    tablet.bridge_event("Sharing paused: Connection timed out. Retrying the paired connection."),
+    tablet.bridge_event("Paired connection authenticated. Keyboard follows the pointer. Emergency return: Ctrl+Alt+Shift+Escape."),
+    tostring((tablet.bridge_event("Controlling the paired computer."))),
+}, " "), "arrived lost back nil")

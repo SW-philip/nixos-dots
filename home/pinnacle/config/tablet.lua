@@ -1,9 +1,12 @@
 -- Tablet mode: on while the Surface's Type Cover is off. A window takes the
 -- screen to itself, or shares it with one other if both apps are in SHARE; the
 -- rest wait on a "parked" tag until swiped back or the cover returns.
--- Desk posture (Mod+Shift+grave): cover off but used as a monitor at a desk, so
+-- Desk posture (panel → Display, the card over vespr, or Mod+Shift+grave): cover off but used as a monitor at a desk, so
 -- none of that applies: normal tiling, laptop scale, no rotation. The cover
--- returning ends it.
+-- returning ends it. It also starts by itself when the desktop's pointer crosses
+-- over on niri-bridge, and that kind ends when the bridge has been gone a while.
+-- It also keeps the tablet scale: the bridge hands the pointer straight back when
+-- the screen's logical size changes under it.
 --
 -- Windows move with move_to_tag: set_tags changes the tags without a re-layout.
 
@@ -77,6 +80,37 @@ function M.core()
     return c
 end
 
+-- Pure: desk posture, by hand or by the bridge. Turning it off by hand is a no to the
+-- bridge as well, until the cover has been back or it is turned on again.
+function M.posture(desk, auto)
+    local s = { desk = desk == true, auto = desk == true and auto == true }
+    local refused = false
+    function s.covered() s.desk, s.auto, refused = false, false, false end
+    function s.toggle()
+        s.desk, s.auto = not s.desk, false
+        refused = not s.desk
+    end
+    -- these two return whether anything changed
+    function s.arrived()
+        if s.desk or refused then return false end
+        s.desk, s.auto = true, true
+        return true
+    end
+    function s.lost()
+        if not s.auto then return false end
+        s.desk, s.auto = false, false
+        return true
+    end
+    return s
+end
+
+-- niri-bridge's own words for what just happened (its journal)
+function M.bridge_event(line)
+    if line:find("paired computer is controlling this desktop", 1, true) then return "arrived" end
+    if line:find("Sharing paused", 1, true) then return "lost" end
+    if line:find("connection authenticated", 1, true) then return "back" end
+end
+
 -- Pure: the layout tree for n windows.
 function M.tree(n, portrait, gaps)
     local root = { gaps = gaps, layout_dir = portrait and "column" or "row", label = "tablet", children = {} }
@@ -87,18 +121,24 @@ function M.tree(n, portrait, gaps)
 end
 
 local on -- cover off; nil until first read, so a fresh config unparks leftovers
-local desk = false
+local pose = M.posture()
+local BRIDGE_GONE = 30 -- seconds without the bridge; it drops and returns on a Wi-Fi blip
 local listeners = {}
 local core = M.core()
 local recall, toggle_desk
 
 -- handheld tablet: cover off and not at a desk
-function M.on() return on == true and not desk end
-function M.desk() return desk end
+function M.on() return on == true and not pose.desk end
+function M.desk() return pose.desk end
+-- cover off, whichever posture: when there is a posture to choose
+function M.uncovered() return on == true end
 function M.applies(output) return M.on() and output ~= nil and output.name == OUTPUT end
 -- how much bigger the tablet scale makes everything than the desk scale; Horizon sizes
 -- itself by it, so its circles and type stay in proportion
-function M.zoom(output) return M.applies(output) and SCALE.tablet / SCALE.desk or 1 end
+function M.zoom(output)
+    local big = M.applies(output) or (on == true and pose.auto and output ~= nil and output.name == OUTPUT)
+    return big and SCALE.tablet / SCALE.desk or 1
+end
 -- f(handheld) now, if the cover has been read, and on every change
 function M.on_change(f) listeners[#listeners + 1] = f end
 function M.recall() if recall then recall() end end
@@ -132,15 +172,27 @@ function M.setup(requester)
     local deskfile = runtime and runtime .. "/pinnacle-desk"
     local function save_desk()
         if not deskfile then return end
-        if desk then
+        if pose.desk then
             local out = io.open(deskfile, "w")
-            if out then out:close() end
+            if out then out:write(pose.auto and "auto" or "hand"); out:close() end
         else
             os.remove(deskfile)
         end
     end
+    -- Read by lock-sync's holds (hypridle on the Surface): the desktop's pointer has been
+    -- here, so the Surface sleeps only after the desktop does. Handheld keeps its own timers.
+    local followfile = runtime and runtime .. "/bridge-follow"
+    local function follow(yes)
+        if not followfile then return end
+        if yes then
+            local out = io.open(followfile, "w")
+            if out then out:close() end
+        else
+            os.remove(followfile)
+        end
+    end
     local kept = deskfile and io.open(deskfile)
-    if kept then kept:close(); desk = true end
+    if kept then pose = M.posture(true, kept:read("a") == "auto"); kept:close() end
 
     -- added after init.lua's five: a reload replaces old tags in order, keeping their windows
     local output = Output.get_by_name(OUTPUT)
@@ -253,8 +305,9 @@ function M.setup(requester)
         if now == was then return end
         was = now
         local o = Output.get_by_name(OUTPUT)
-        if o then o:set_scale(now and SCALE.tablet or SCALE.desk) end
+        if o then o:set_scale((now or pose.auto) and SCALE.tablet or SCALE.desk) end
         if now then
+            follow(false)
             local focused = Window.get_focused()
             if focused then core.seen(focused.id) end
             later()
@@ -278,15 +331,42 @@ function M.setup(requester)
     local function read_cover()
         local covered = os.execute("grep -qsF 'Type Cover Keyboard' /sys/class/input/*/name") == true
         on = not covered
-        if covered and desk then desk = false; save_desk() end
+        if covered then
+            local was_desk = pose.desk
+            pose.covered()
+            if was_desk then save_desk() end
+        end
         refresh()
     end
 
     toggle_desk = function()
         if on ~= true then return end -- nothing to switch with the cover on
-        desk = not desk
+        pose.toggle()
         save_desk()
         refresh()
+    end
+
+    local gone = 0 -- counts drops, so only the latest one's wait can act
+    local function bridge(event)
+        if event == "lost" then
+            gone = gone + 1
+            local this = gone
+            loop:wrap(function()
+                cqueues.sleep(BRIDGE_GONE)
+                if this ~= gone then return end
+                follow(false)
+                if not pose.lost() then return end
+                local ok, err = pcall(function() save_desk(); refresh() end)
+                if not ok then print("tablet: " .. tostring(err)) end
+            end)
+        elseif event then
+            gone = gone + 1
+            if event == "arrived" and on == true and pose.arrived() then
+                save_desk()
+                refresh()
+            end
+            if event == "arrived" and not M.on() then follow(true) end
+        end
     end
 
     Window.connect_signal({
@@ -300,6 +380,9 @@ function M.setup(requester)
         if not line:match("^UDEV ") then return end
         cqueues.sleep(0.3) -- the names under /sys lag the event
         read_cover()
+    end)
+    spawn.follow("tablet-bridge", "exec journalctl --user -u niri-bridge -n 0 -f -o cat", function(line)
+        bridge(M.bridge_event(line))
     end)
     read_cover()
 end

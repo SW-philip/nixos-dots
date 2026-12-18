@@ -188,7 +188,7 @@ function M.press(msg, st, ui)
         ui.confirm = nil
         return { sh = "cliphist wipe && wl-copy --clear" }
     elseif a == "welcome" then
-        return { sh = "setsid -f hrzn-welcome >/dev/null 2>&1", close = true }
+        return { sh = "setsid -f horizn-welcome >/dev/null 2>&1", close = true }
     end
     return nil
 end

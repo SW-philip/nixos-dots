@@ -16,5 +16,5 @@
   # "No traces": nothing keeps clipboard history.
   myConfig.clipboardHistory = false;
   # Its home is a fresh tmpfs per login: nothing worth tracking across them.
-  hrzn.welcome.autostart = false;
+  horizn.welcome.autostart = false;
 }

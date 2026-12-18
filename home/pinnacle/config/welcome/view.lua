@@ -30,7 +30,7 @@ M.FACES = { { "glance", "Digits" }, { "hands", "Hands" }, { "rings", "Rings" }, 
 
 function M.greeting(gecos)
     local first = (gecos or ""):match("^[^%s,]+")
-    return first and ("Welcome, " .. first) or "Welcome to hrzn"
+    return first and ("Welcome, " .. first) or "Welcome to horizn"
 end
 
 function M.title(slug)
@@ -103,7 +103,7 @@ function pages.welcome(W, C, S, st)
             child = W.Image({ handle = { path = st.logo }, width = W.length.Fixed(96), height = W.length.Fixed(96) }) })
     end
     rows[#rows + 1] = text(W, M.greeting(st.name), C.light, 15, W.font.weight.SEMIBOLD)
-    rows[#rows + 1] = text(W, "This is hrzn. It's ready to use, so there's nothing you have to do first. "
+    rows[#rows + 1] = text(W, "This is horizn. It's ready to use, so there's nothing you have to do first. "
         .. "Choose how it looks, or have a look around.", C.text, 13)
     return "Welcome", rows, buttons(W, {
         button(W, C, S, "Not now", { act = "close" }),

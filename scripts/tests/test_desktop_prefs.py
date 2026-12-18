@@ -55,6 +55,13 @@ class Prefs(unittest.TestCase):
         self.assertEqual(t, {"dim": 105, "lock": 120, "off": 600, "quit": 720})
         self.assertIn("before_sleep_cmd=loginctl lock-session", dp.TARGET["hypridle"].read_text())
 
+    def test_surface_hold_follows_its_listener(self):
+        base = listener("if [ -x /p/lock-sync ]; then exec /p/lock-sync hold dim 240 -- /nix/store/x-idle-dim dim;"
+                        " else /nix/store/x-idle-dim dim; fi", 240)
+        out = dp.hypridle_config(base, {"dim": 90})
+        self.assertIn("lock-sync hold dim 90 --", out)
+        self.assertIn("timeout=90", out)
+
     def test_no_lock_listener_means_lock_pref_is_ignored(self):
         base = listener("/x-idle-dim dim", 240)
         self.assertEqual(dp.idle_times(base, {"lock": 60, "dim": 600}), {"dim": 600})

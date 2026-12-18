@@ -1,6 +1,7 @@
 -- What Horizon shows inside its track: Stoic quotes, the news or tips, as the
 -- Look page's "centre" setting says. Each is a list of
--- { kind, glyph, label, text, sub?, keys?, link? }; a tap on the centre moves on.
+-- { kind, glyph, label, text, sub?, keys?, link? }; a tap opens the link
+-- or moves on, and the arrows under it go back and forward.
 
 local M = {}
 

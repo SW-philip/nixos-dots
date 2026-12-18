@@ -13,8 +13,8 @@ SYSTEMCTL = "systemctl"
 EVENT_SIZE = 24  # struct input_event on 64-bit
 WLR_RANDR = "wlr-randr"
 RUNUSER = "runuser"
-# cage always lights an output at its preferred mode (the TV's 4K30) on start and hotplug;
-# hold it at this one instead. Unset: leave cage's choice alone.
+# A compositor can light an output at its preferred mode (the TV's 4K30) on hotplug or
+# when we turn it back on; hold it at this one instead. Unset: leave the mode alone.
 MODE = os.environ.get("RETRO_MODE")
 
 fds = {}
@@ -26,9 +26,14 @@ blank_tried = False
 
 def randr(*args):
     uid = pwd.getpwnam("retro").pw_uid
+    runtime = f"/run/user/{uid}"
+    # The socket number is whatever the compositor got; no compositor, nothing to do.
+    sockets = sorted(s for s in glob.glob(f"{runtime}/wayland-*") if not s.endswith(".lock"))
+    if not sockets:
+        return subprocess.CompletedProcess(args, 1, "", "")
     return subprocess.run(
         [RUNUSER, "-u", "retro", "--", "env",
-         f"XDG_RUNTIME_DIR=/run/user/{uid}", "WAYLAND_DISPLAY=wayland-0",
+         f"XDG_RUNTIME_DIR={runtime}", f"WAYLAND_DISPLAY={os.path.basename(sockets[0])}",
          WLR_RANDR, *args],
         capture_output=True, text=True,
     )
@@ -46,7 +51,7 @@ def set_output(on):
 
 
 def enforce_mode():
-    """Put every enabled output back on MODE if cage reset it."""
+    """Put every enabled output back on MODE if something reset it."""
     want_res, _, want_hz = MODE.partition("@")
     name = None
     for ln in randr().stdout.splitlines():

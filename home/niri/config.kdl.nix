@@ -554,6 +554,7 @@ binds {
     Mod+E      hotkey-overlay-title="Files" { spawn "nemo"; }
     Mod+V      hotkey-overlay-title="Clipboard history" { spawn "bash" "-c" "cliphist list | menu --dmenu | cliphist decode | wl-copy"; }
     Mod+B      hotkey-overlay-title="Toggle sidebar" { spawn "${sidebarToggleBin}"; }
+    Mod+W      hotkey-overlay-title="Write" { spawn "vespr"; }
     Mod+S hotkey-overlay-title="Settings" { spawn "settings"; }
     ${if hasTouch then ''Mod+Shift+W hotkey-overlay-title="On-screen keyboard" { spawn "${toggleOskBin}"; }'' else ""}
     // Triple-finger tap on the touchpad = middle-click by niri's default

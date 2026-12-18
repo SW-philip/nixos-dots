@@ -1,0 +1,154 @@
+/* Christmas for the Jellyfin web client: Dashboard → Branding → Custom CSS
+   (scripts/jellyfin-css.py puts this there). Night sky, a red top bar with
+   lights, festive titles and ribboned cards everywhere but video playback,
+   plus a full makeover of the Live TV guide. Selectors match the React client
+   in jellyfin-web 12.4, not the legacy classes in its CSS. Images are data:
+   URIs because the browser, not the server, fetches them. Jellyfin keeps a few
+   recent pages in the DOM with .hide, hence :not(.hide) on #videoOsdPage. */
+
+/* ---- night sky and snow behind every page ------------------------------ */
+
+/* pages are transparent; Jellyfin paints this fixed layer behind them */
+.backgroundContainer {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 37% 62%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 68% 34%, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 84% 76%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 23% 88%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 56% 12%, #fff 50%, transparent 51%),
+    linear-gradient(180deg, #0a1630 0%, #10284a 55%, #163a3a 100%) !important;
+  background-size: 260px 260px, 340px 340px, 300px 300px, 420px 420px, 380px 380px, 280px 280px, 100% 100% !important;
+}
+
+/* ---- the top bar, with lights hanging off it (not over a playing video) */
+
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root {
+  background: linear-gradient(180deg, #5c0a14 0%, #8e1424 100%) !important;
+  border-bottom: 5px solid #eef4fc;
+  box-shadow: 0 3px 10px rgba(255, 255, 255, .2);
+}
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -42px;
+  height: 40px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='40'%3E%3Cpath d='M0 6 Q45 26 90 6 T180 6' fill='none' stroke='%23224a2c' stroke-width='2'/%3E%3Cg stroke='%23111' stroke-width='1'%3E%3Cellipse cx='22' cy='22' rx='5' ry='8' fill='%23ff4646'/%3E%3Cellipse cx='58' cy='22' rx='5' ry='8' fill='%23ffd640'/%3E%3Cellipse cx='112' cy='22' rx='5' ry='8' fill='%2350c8ff'/%3E%3Cellipse cx='148' cy='22' rx='5' ry='8' fill='%236edc6e'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
+  filter: drop-shadow(0 0 6px rgba(255, 214, 64, .55));
+  pointer-events: none;
+}
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root,
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root .MuiButtonBase-root {
+  color: #fff6e6 !important;
+}
+/* room for the lights: pages sit absolutely under the bar */
+.mainAnimatedPage:not(#videoOsdPage):not(#liveTvPage) { top: 30px !important; }
+#liveTvPage { padding-top: 30px; }
+#liveTvPage .absolutePageTabContent { top: 30px !important; }
+
+/* ---- section titles and cards on every page ---------------------------- */
+
+.sectionTitle {
+  font-family: "Mountains of Christmas", Georgia, serif;
+  font-weight: bold;
+  color: #fff6e6 !important;
+  text-shadow: 2px 2px 0 #7a0c18, 0 0 12px rgba(255, 210, 90, .5);
+}
+.sectionTitle::before {
+  content: "\2744\FE0E  ";
+  color: #cfe8ff;
+}
+.sectionTitleTextButton,
+.btnFilter {
+  color: #ffd640 !important;
+}
+
+/* a green and red ribbon frame; the Live TV posters bring their own snow (ersatztv-guide) */
+.cardBox:not(.visualCardBox) .cardScalable {
+  border-radius: .4em;
+  box-shadow: 0 0 0 3px #1d5a3a, 0 0 0 5px #c41e2d, 0 4px 14px rgba(0, 0, 0, .5);
+  overflow: hidden;
+}
+.card:focus .cardScalable,
+.card:hover .cardScalable {
+  box-shadow: 0 0 0 3px #ffd640, 0 0 18px rgba(255, 214, 64, .6) !important;
+}
+.cardText { color: #fff6e6; }
+.cardText-secondary { color: #cfe3d4 !important; }
+
+/* ---- the guide -------------------------------------------------------- */
+
+#liveTvPage .tvguide .tvGuideHeader::before {
+  content: "Merry Christmas";
+  display: block;
+  font-family: "Mountains of Christmas", Georgia, serif;
+  font-size: 2em;
+  font-weight: bold;
+  color: #fff6e6;
+  text-shadow: 2px 2px 0 #7a0c18, 0 0 14px rgba(255, 210, 90, .6);
+  padding: .1em 0 .3em 1em;
+}
+
+/* date tabs as little red and gold ornaments */
+#liveTvPage .tvguide .guide-date-tab-button {
+  background: rgba(142, 20, 36, .55) !important;
+  border: 2px solid #ffd640 !important;
+  border-radius: 1em !important;
+  color: #fff6e6 !important;
+  margin: 0 .25em !important;
+}
+#liveTvPage .tvguide .guide-date-tab-button.emby-tab-button-active {
+  background: #ffd640 !important;
+  color: #5c0a14 !important;
+}
+
+#liveTvPage .tvguide .guide-headerTimeslots,
+#liveTvPage .tvguide .guide-channelTimeslotHeader {
+  background: rgba(10, 22, 48, .85);
+  color: #ffe9b0;
+}
+
+/* channels: pine green, a red edge like ribbon */
+#liveTvPage .tvguide .guide-channelHeaderCell {
+  background: linear-gradient(90deg, #14402a, #1d5a3a) !important;
+  border-color: rgba(255, 255, 255, .12) !important;
+  border-left: 4px solid #c41e2d !important;
+}
+#liveTvPage .tvguide .guideChannelNumber { color: #ffd640; font-weight: bold; }
+#liveTvPage .tvguide .guideChannelName { color: #fff6e6; }
+
+/* programmes alternate red and green rows */
+#liveTvPage .tvguide .channelPrograms {
+  border-color: rgba(255, 255, 255, .1) !important;
+}
+#liveTvPage .tvguide .channelPrograms:nth-child(odd) .programCell {
+  background: rgba(196, 30, 45, .28) !important;
+}
+#liveTvPage .tvguide .channelPrograms:nth-child(even) .programCell {
+  background: rgba(29, 90, 58, .34) !important;
+}
+/* what's airing now: brighter, with a gold edge */
+#liveTvPage .tvguide .channelPrograms:nth-child(odd) .programCell-active {
+  background: rgba(196, 30, 45, .55) !important;
+}
+#liveTvPage .tvguide .channelPrograms:nth-child(even) .programCell-active {
+  background: rgba(29, 90, 58, .65) !important;
+}
+#liveTvPage .tvguide .programCell-active { border-left: 3px solid #ffd640 !important; }
+#liveTvPage .tvguide .programCell {
+  border-color: rgba(255, 255, 255, .14) !important;
+  color: #fff6e6;
+}
+#liveTvPage .tvguide .programCell:hover,
+#liveTvPage .tvguide .programCell:focus {
+  background: rgba(255, 214, 64, .3) !important;
+  box-shadow: inset 0 0 0 2px #ffd640;
+}
+#liveTvPage .tvguide .guideProgramSecondaryInfo { color: #cfe3d4; }
+
+/* snow along the top of the grid */
+#liveTvPage .tvguide .guideVerticalScroller {
+  border-top: 6px solid #eef4fc;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 -2px 8px rgba(255, 255, 255, .25);
+}

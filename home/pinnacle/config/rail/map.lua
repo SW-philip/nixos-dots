@@ -6,11 +6,12 @@ local M = {}
 M.BASES = { { "terrain", "Terrain" }, { "lights", "City lights" }, { "infrared", "Cloud tops" }, { "vapor", "Water vapor" } }
 M.OVERLAYS = { { "rain", "Rain radar" }, { "alerts", "Weather alerts" }, { "sea", "Sea temperature" },
     { "planes", "Planes overhead" }, { "quakes", "Earthquakes" }, { "aurora", "Aurora" },
-    { "iss", "Space station" }, { "bigfoot", "Bigfoot sightings" } }
+    { "iss", "Space station" }, { "bigfoot", "Bigfoot sightings" },
+    { "silly", "Silly town names" } }
 M.LIVE = { planes = true, iss = true } -- these move while you watch
 -- what the popover's still map shows, whatever the big one is set to
 M.STILL = { base = "terrain", on = { rain = true, alerts = true } }
--- bottom to top, over the base; place names are always on
+-- bottom to top, over the base; place names are always on ("silly" swaps in for the real ones)
 local STACK = { "sea", "alerts", "aurora", "rain", "labels", "bigfoot", "quakes", "planes", "iss" }
 
 local function known(list, id)
@@ -46,9 +47,9 @@ end
 
 -- The layers radar_layers.py has to keep up to date.
 function M.needs(state)
-    local out = { state.base, "labels" }
+    local out = { state.base, state.on.silly and "silly" or "labels" }
     for _, e in ipairs(M.OVERLAYS) do
-        if e[1] ~= "rain" and state.on[e[1]] then out[#out + 1] = e[1] end
+        if e[1] ~= "rain" and e[1] ~= "silly" and state.on[e[1]] then out[#out + 1] = e[1] end
     end
     return out
 end
@@ -79,7 +80,9 @@ function M.paths(b, o, size)
         if id == "rain" then
             local f = o.state.on.rain and b.frames[M.at(b.frames, o.frame)] or {}
             path = size == "small" and f.path or f.big
-        elseif id == "labels" or o.state.on[id] then
+        elseif id == "labels" then
+            path = layer(b, o, o.state.on.silly and "silly" or "labels")[size]
+        elseif o.state.on[id] then
             path = layer(b, o, id)[size]
         end
         out[#out + 1] = path

@@ -1,9 +1,9 @@
 # Fonts (Google Fonts, OFL/Apache): Bungee, Fredoka (wght 700), Bangers, Luckiest Guy,
-# Righteous, Audiowide, Monoton, Limelight, in <fontdir> as their upstream .ttf names.
+# Righteous, Audiowide, Monoton, Limelight, Mountains of Christmas, Cinzel Decorative, in <fontdir> as their upstream .ttf names.
 # Run: nix-shell -p "python3.withPackages (ps: [ ps.fonttools ])" librsvg --run "python3 gen.py <fontdir> <outdir> [n...]",
 # then rsvg-convert -w 800 each SVG and trim (magick -trim) into ../<n>.png.
 #!/usr/bin/env python3
-"""ErsatzTV channel logos 1-9, 21: one distinct typeface, palette and
+"""ErsatzTV channel logos 1-9, 21-23: one distinct typeface, palette and
 icon each. Text is converted to outlines so the SVGs need no fonts.
 
     gen.py <fontdir> <outdir> [n...]     # only those channels, else all
@@ -79,7 +79,7 @@ def per_letter(fname, s, size, x, base, colors, track=0.0):
     return out, cx - track, top
 
 
-# 1 Kids Movies: theatre marquee with chase lights
+# Kids Movies (channel 1 outside December): theatre marquee with chase lights
 def kids_movies():
     F = "Bungee-Regular.ttf"
     l1 = text(F, "KIDS", 120, 0, 0, 4, "middle")
@@ -293,7 +293,7 @@ def retro():
     return svg(W, 290, "".join(body), defs)
 
 
-# 21 Movie Night: art deco gold + film reel
+# Movie Night (channel 21 outside December): art deco gold + film reel
 def movie_night():
     F = "Limelight-Regular.ttf"
     gold, wine, char = "#e9b949", "#6b1420", "#222226"
@@ -320,9 +320,111 @@ def movie_night():
     return svg(max(a1, a2) + 30, 300, "".join(body))
 
 
+# 1 Kids Christmas Movies: the Kids Movies marquee in red and green, fairy lights, snow caps
+def kids_christmas():
+    F = "MountainsofChristmas-Bold.ttf"
+    w = text(F, "CHRISTMAS", 150, 0, 0, 4, "middle")
+    W, H = w[2] - w[1] + 150, 470
+    cx = W / 2
+    lights = ["#ffd23f", "#ff5a5f", "#4fc3f7", "#8bd450"]
+    body = [f'<rect x="20" y="30" width="{W - 40}" height="{H - 60}" rx="30" fill="#12613a" stroke="#0a2f1d" stroke-width="12"/>',
+            f'<rect x="56" y="66" width="{W - 112}" height="{H - 132}" rx="14" fill="#b3122e"/>']
+    n = 16
+    for i in range(n):
+        x = 45 + i * (W - 90) / (n - 1)
+        for y in (48, H - 48):
+            body.append(f'<circle cx="{x:.1f}" cy="{y}" r="11" fill="{lights[i % 4]}" stroke="#0a2f1d" stroke-width="3"/>')
+    for s, size, base in (("KIDS", 92, 152), ("CHRISTMAS", 150, 288), ("MOVIES", 92, 384)):
+        d, *_ = text(F, s, size, cx, base, 4, "middle")
+        body.append(layered(d, "#fff8ea", shadow="#4a0713", ow=6, dx=5, dy=5))
+    body.append(f'<path d="M34 46 Q34 12 78 14 H{W - 78:.0f} Q{W - 34:.0f} 12 {W - 34:.0f} 46 '
+                + " ".join(f'Q{W - 34 - (i + .5) * (W - 68) / 12:.1f} {20 if i % 2 else 52} {W - 34 - (i + 1) * (W - 68) / 12:.1f} 34' for i in range(12))
+                + ' Z" fill="#ffffff"/>')
+    return svg(W, H, "".join(body))
+
+
+# 21 Christmas Movies: Movie Night's deco lettering, the reel turned into a wreath
+def christmas_movies():
+    F = "Limelight-Regular.ttf"
+    gold, wine, char = "#e9b949", "#6b1420", "#222226"
+    rng = random.Random(21)
+    cx, cy, R = 150, 160, 112
+    body = []
+    for ring, r in ((0, R + 8), (1, R - 14)):
+        for i in range(34):
+            a = i / 34 * 2 * math.pi + ring * .09
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            body.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="26" ry="10" fill="{rng.choice(["#1f7a45", "#2b9457", "#17613a"])}" '
+                        f'transform="rotate({math.degrees(a) + (55 if ring else 120):.0f} {x:.1f} {y:.1f})"/>')
+    for i in range(9):
+        a = i / 9 * 2 * math.pi + .2
+        body.append(f'<circle cx="{cx + R * math.cos(a):.1f}" cy="{cy + R * math.sin(a):.1f}" r="10" fill="#d7263d" stroke="{wine}" stroke-width="2"/>')
+    body.append(f'<circle cx="{cx}" cy="{cy}" r="82" fill="{char}" stroke="{gold}" stroke-width="7"/>')
+    for i in range(5):
+        a = i / 5 * 2 * math.pi - math.pi / 2
+        body.append(f'<circle cx="{cx + 47 * math.cos(a):.1f}" cy="{cy + 47 * math.sin(a):.1f}" r="21" fill="{gold}" fill-opacity="0.18" stroke="{gold}" stroke-width="4"/>')
+    body.append(f'<circle cx="{cx}" cy="{cy}" r="13" fill="{gold}"/>')
+    by = cy + R + 4
+    for s in (-1, 1):
+        body.append(f'<path d="M{cx} {by} q{s * 58} -42 {s * 62} 0 q{s * -4} 40 {s * -62} 0 Z" fill="#d7263d" stroke="{wine}" stroke-width="4"/>')
+    body.append(f'<circle cx="{cx}" cy="{by}" r="13" fill="#d7263d" stroke="{wine}" stroke-width="4"/>')
+    x0 = cx + R + 60
+    d1, _, a1, *_ = text(F, "CHRISTMAS", 112, x0, 142, 4)
+    d2, _, a2, *_ = text(F, "MOVIES", 112, x0, 268, 4)
+    for d in (d1, d2):
+        body.append(layered(d, gold, outline=wine, ow=10))
+    body.append(f'<rect x="{x0}" y="160" width="{a1 - x0:.0f}" height="6" fill="{gold}"/>')
+    return svg(a1 + 30, 320, "".join(body))
+
+
+# 22 Westeros: steel lettering on a longsword, ice one side and fire the other
+def westeros():
+    F = "CinzelDecorative-Bold.ttf"
+    d, x0, x1, top, bot = text(F, "WESTEROS", 150, 60, 190, 6)
+    W, cy = x1 + 60, 250
+    defs = ('<linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#8fd3f4"/><stop offset=".45" stop-color="#eef3f7"/>'
+            '<stop offset=".6" stop-color="#f7d488"/><stop offset="1" stop-color="#e2541b"/></linearGradient>'
+            '<linearGradient id="s" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".5" stop-color="#9aa7b3"/>'
+            '<stop offset="1" stop-color="#dfe6ec"/></linearGradient>')
+    body = [f'<path d="M210 {cy - 12} H{W - 70:.0f} L{W - 20:.0f} {cy} L{W - 70:.0f} {cy + 12} H210 Z" fill="url(#s)" stroke="#20262c" stroke-width="5" stroke-linejoin="round"/>',
+            f'<path d="M214 {cy} H{W - 60:.0f}" stroke="#6d7a86" stroke-width="3"/>',
+            f'<rect x="92" y="{cy - 10}" width="106" height="20" rx="6" fill="#5a3a22" stroke="#20262c" stroke-width="5"/>',
+            *(f'<path d="M{x} {cy - 9} l10 18" stroke="#c99a4a" stroke-width="4"/>' for x in range(102, 190, 18)),
+            f'<rect x="194" y="{cy - 40}" width="20" height="80" rx="8" fill="#c99a4a" stroke="#20262c" stroke-width="5"/>',
+            f'<circle cx="80" cy="{cy}" r="18" fill="#c99a4a" stroke="#20262c" stroke-width="5"/>',
+            layered(d, "url(#b)", outline="#14181c", ow=14)]
+    return svg(W, 310, "".join(body), defs)
+
+
+# 23 Comedy: stand-up club, brick wall, neon sign and a microphone
+def comedy():
+    F = "Bungee-Regular.ttf"
+    d, x0, x1, *_ = text(F, "COMEDY", 150, 190, 218, 4)
+    W, H = x1 + 60, 320
+    rng = random.Random(23)
+    body = ['<clipPath id="c"><rect x="14" y="14" width="%.0f" height="%d" rx="26"/></clipPath>' % (W - 28, H - 28),
+            f'<rect x="14" y="14" width="{W - 28:.0f}" height="{H - 28}" rx="26" fill="#2a1512"/><g clip-path="url(#c)">']
+    for r in range(9):
+        for c in range(-1, int(W / 80) + 1):
+            body.append(f'<rect x="{c * 80 + (40 if r % 2 else 0)}" y="{14 + r * 34}" width="74" height="28" rx="3" '
+                        f'fill="{rng.choice(["#7a2f22", "#86372a", "#6c281d", "#7f3325"])}"/>')
+    body.append("</g>")
+    body.append(f'<rect x="14" y="14" width="{W - 28:.0f}" height="{H - 28}" rx="26" fill="none" stroke="#1a0d0b" stroke-width="10"/>')
+    for w, o in ((34, .16), (22, .28)):
+        body.append(f'<path d="{d}" fill="none" stroke="#ffd23f" stroke-opacity="{o}" stroke-width="{w}" stroke-linejoin="round"/>')
+    body.append(layered(d, "#fff3b8", outline="#f08a00", ow=10))
+    body.append('<g transform="rotate(-18 110 160)"><rect x="97" y="140" width="26" height="130" rx="10" fill="#20242a" stroke="#0d0f12" stroke-width="5"/>'
+                '<rect x="86" y="126" width="48" height="20" rx="6" fill="#59636e" stroke="#0d0f12" stroke-width="5"/>'
+                '<circle cx="110" cy="90" r="42" fill="#c9d2da" stroke="#0d0f12" stroke-width="6"/>'
+                + "".join(f'<path d="M{110 - 36} {90 + k} H{110 + 36} M{110 + k} {90 - 36} V{90 + 36}" stroke="#7d8994" stroke-width="3"/>' for k in (-20, 0, 20))
+                + "</g>")
+    return svg(W, H, "".join(body))
+
+
 OUT.mkdir(parents=True, exist_ok=True)
-LOGOS = {"1": kids_movies, "2": little_kids, "3": cartoons, "4": retro_toons,
-         "5": music_videos, "6": live_action, "7": anime, "8": science, "9": retro, "21": movie_night}
+LOGOS = {"1": kids_christmas, "2": little_kids, "3": cartoons, "4": retro_toons,
+         "5": music_videos, "6": live_action, "7": anime, "8": science, "9": retro, "21": christmas_movies,
+         "22": westeros, "23": comedy}
 for n, fn in LOGOS.items():
     if sys.argv[3:] and n not in sys.argv[3:]:
         continue

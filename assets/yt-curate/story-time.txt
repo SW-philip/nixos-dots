@@ -1,2 +1,2 @@
-# dest: channels/story-time
+# dest: bumpers/story-time
 https://www.youtube.com/playlist?list=PLlfBQqiQC2dk7XPVhAsWi_davoVNB780z  # Vooks Titles

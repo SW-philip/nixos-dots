@@ -77,6 +77,21 @@ let
   # wlr-output-power-management, which both compositors speak.
   wlopm = "${pkgs.wlopm}/bin/wlopm";
   lockSync = "${config.home.profileDirectory}/bin/lock-sync";
+  surface = !config.myConfig.isDesktop;
+  # desktop-prefs.py rewrites these, the listener's and the one inside its hold alike
+  dimAfter = 240;
+  offAfter = 600;
+  quitAfter = 1080;
+  # Surface: once the desktop's pointer has crossed over on niri-bridge, a step waits until
+  # desktop has been idle as long (and, with "locked", has locked). Accounts without lock-sync
+  # (guest, kid) run it straight away.
+  held = name: secs: cmd:
+    if surface
+    then "if [ -x ${lockSync} ]; then exec ${lockSync} hold ${name} ${toString secs} -- ${cmd}; else ${cmd}; fi"
+    else cmd;
+  heldUntilLocked = name: secs: cmd:
+    "if [ -x ${lockSync} ]; then exec ${lockSync} hold ${name} ${toString secs} locked -- ${cmd}; else ${cmd}; fi";
+  release = name: lib.optionalString surface "${lockSync} cancel ${name} 2>/dev/null; ";
 in
 {
   programs.hyprlock.enable = true;
@@ -93,9 +108,9 @@ in
       };
       listener = [
         {
-          timeout = 240;
-          on-timeout = "${idleDim} dim";
-          on-resume = "${idleDim} restore";
+          timeout = dimAfter;
+          on-timeout = held "dim" dimAfter "${idleDim} dim";
+          on-resume = "${release "dim"}${idleDim} restore";
         }
       ] ++ lib.optional config.myConfig.idleLock ({
         timeout = if config.myConfig.isDesktop then 600 else 480;
@@ -109,25 +124,26 @@ in
       }) ++ lib.optional (config.myConfig.idleLock && config.myConfig.isDesktop) {
         # Tells surface's deferred lock that desktop is in use.
         timeout = 60;
-        on-timeout = "${lockSync} mark idle";
+        on-timeout = "${lockSync} mark idle 60";
         on-resume = "${lockSync} mark active";
       } ++ lib.optionals (!config.myConfig.isDesktop) [
         {
-          timeout = 600;
-          on-timeout = "${idleScreenOff}";
-          on-resume = "${wlopm} --on '*'";
+          timeout = offAfter;
+          on-timeout = heldUntilLocked "screen-off" offAfter "${idleScreenOff}";
+          on-resume = "${release "screen-off"}${wlopm} --on '*'";
         }
       ] ++ lib.optional (!config.myConfig.isDesktop) {
         # 10 min after the 8-min lock: end the niri session, dropping back to
-        # the greeter. No on-resume — there's nothing to come back to.
+        # the greeter. on-resume only calls off a hold still waiting on desktop.
         # Guarded so it won't kill a playing music/video session (see
         # hypridleQuitGuard above). Desktop is excluded: greetd auto-logs
         # prepko straight back into niri (initial_session in
         # hosts/desktop/config.nix), so dropping to the greeter there just
         # forces a re-login (and a keyring re-unlock) for no security
         # benefit — desktop locks on idle (10 min) but never logs out.
-        timeout = 1080;
-        on-timeout = "${hypridleQuitGuard}";
+        timeout = quitAfter;
+        on-timeout = heldUntilLocked "quit" quitAfter "${hypridleQuitGuard}";
+        on-resume = "${release "quit"}true";
       };
     };
   };

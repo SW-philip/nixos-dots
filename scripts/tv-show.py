@@ -15,8 +15,8 @@ by playlist position under --season (default 1). Anything left unnumbered
 URLs are saved to assets/yt-curate/show-<slug>.txt (one per line, an optional
 season after the URL), so a bare `tv-show "<Show (Year)>"` refetches them all.
 <show>/.archive tracks downloaded video ids. A video whose SxxEyy slot is
-already on disk is skipped but not archived, since it may be a different video. Finishes by printing the `runtime` line for
-modules/ersatztv.nix.
+already on disk is skipped but not archived, since it may be a different video. `tv show`
+(scripts/tv.py) wraps this and can also put the show on a channel.
 """
 import argparse
 import os
@@ -238,7 +238,7 @@ def main(argv=None):
     if eps and not a.dry_run:
         mins = [m for m in map(minutes, eps) if m]
         avg = f"{sum(mins) / len(mins):.1f}" if mins else "?"
-        print(f'\nmodules/ersatztv.nix runtime: "{bare(a.show)}" = {{ eps = {len(eps)}; mins = {avg}; }};')
+        print(f"\n{bare(a.show)}: {len(eps)} episodes on disk, {avg} min average")
     if skipped:
         print(f"{skipped} unnumbered video(s) skipped; file any you want by hand as SxxEyy")
     return 1 if fail else 0

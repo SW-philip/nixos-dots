@@ -1,0 +1,269 @@
+diff --git a/components/BaseScene.xml b/components/BaseScene.xml
+index 758e8967..381c91ed 100644
+--- a/components/BaseScene.xml
++++ b/components/BaseScene.xml
+@@ -1,6 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <component name="BaseScene" extends="Scene">
+   <children>
++    <Poster id="christmasBackdrop" uri="pkg:/images/christmas/app-bg.jpg" width="1920" height="1080" />
+     <Poster id="imageBackground" uri="" opacity=".2" width="1920" height="1080" />
+     <Group id="content" />
+     <JFOverhang id="overhang" />
+diff --git a/components/liveTv/ChannelInfo.bs b/components/liveTv/ChannelInfo.bs
+index 4d652e4d..9576dde1 100644
+--- a/components/liveTv/ChannelInfo.bs
++++ b/components/liveTv/ChannelInfo.bs
+@@ -7,14 +7,14 @@ sub init()
+     m.channelLogo = m.top.findNode("channelLogo")
+ 
+     m.borderTop = m.top.findNode("borderTop")
+-    m.borderTop.color = ColorPalette.MIDGREY
++    m.borderTop.color = "0xAA1A28FF"
+ 
+     m.backdrop = m.top.findNode("backdrop")
+-    m.backdrop.color = ColorPalette.BLACK90
++    m.backdrop.color = "0x1D5A3AE6"
+ 
+     m.channelTitle = m.top.findNode("channelTitle")
+     m.channelTitle.font.size = 27
+-    m.channelTitle.color = ColorPalette.OFFWHITE
++    m.channelTitle.color = "0xFFF6E6FF"
+ end sub
+ 
+ sub onWidthChanged()
+diff --git a/components/liveTv/ProgramDetails.bs b/components/liveTv/ProgramDetails.bs
+index 6668f994..6706ab0c 100644
+--- a/components/liveTv/ProgramDetails.bs
++++ b/components/liveTv/ProgramDetails.bs
+@@ -10,7 +10,7 @@ import "pkg:/source/utils/misc.bs"
+ sub init()
+ 
+     backdrop = m.top.findNode("backdrop")
+-    backdrop.color = ColorPalette.ELEMENTBACKGROUND
++    backdrop.color = "0x00000000" ' christmas: the guide's background picture shows through
+ 
+     ' Max "Overview" lines to show in Preview and Detail
+     m.maxPreviewLines = 5
+diff --git a/components/liveTv/schedule.bs b/components/liveTv/schedule.bs
+index 5769ad0a..70109602 100644
+--- a/components/liveTv/schedule.bs
++++ b/components/liveTv/schedule.bs
+@@ -49,9 +49,9 @@ sub init()
+     m.scheduleGrid.observeField("leftEdgeTargetTime", "onGridScrolled")
+     m.scheduleGrid.channelInfoWidth = 350
+ 
+-    m.scheduleGrid.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
++    m.scheduleGrid.focusBitmapBlendColor = "0xFFD640FF" ' christmas: gold cursor
+     m.scheduleGrid.programTitleFocusedColor = ColorPalette.WHITE
+-    m.scheduleGrid.timeLabelColor = ColorPalette.LIGHTGREY
++    m.scheduleGrid.timeLabelColor = "0xFFE9B0FF"
+     m.scheduleGrid.timeLabelFont.size = 30
+ 
+     m.gridMoveAnimation = m.top.findNode("gridMoveAnimation")
+diff --git a/components/liveTv/schedule.xml b/components/liveTv/schedule.xml
+index a803dd17..e16eefad 100644
+--- a/components/liveTv/schedule.xml
++++ b/components/liveTv/schedule.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <component name="Schedule" extends="JFGroup">
+   <children>
+-    <rectangle translation="[0,150]" width="1920" height="930" color="#000018" />
++    <Poster uri="pkg:/images/christmas/guide-bg.jpg" width="1920" height="1080" />
+ 
+     <!-- Selected Item Details -->
+     <ProgramDetails id="detailsPane" focusable="true" />
+@@ -14,6 +14,13 @@
+       showLoadingDataFeedback="true"
+       focusBitmapUri="pkg:/images/white.9.png"
+       showPastTimeScreen="true"
++      pastTimeScreenBlendColor="0x0A1630FF"
++      programBackgroundBitmapUri="pkg:/images/christmas/cell.9.png"
++      timeBarBitmapUri="pkg:/images/christmas/timebar.9.png"
++      nowBarBitmapUri="pkg:/images/christmas/nowbar.9.png"
++      overlayBitmapUri="pkg:/images/christmas/drift.png"
++      overlayHeight="60"
++      programTitleColor="0xFFF6E6FF"
+     />
+     <Animation id="gridMoveAnimation" duration="1" repeat="false" easeFunction="outQuad">
+       <Vector2DFieldInterpolator id="gridMoveAnimationPosition" key="[0.0, 0.5]" fieldToInterp="scheduleGrid.translation" />
+diff --git a/settings/settings.json b/settings/settings.json
+index 161acd3f..537729b6 100644
+--- a/settings/settings.json
++++ b/settings/settings.json
+@@ -494,28 +494,28 @@
+                 "description": "The base background color. Background images are layered on top of this color.",
+                 "settingName": "colorBackground",
+                 "type": "colorgrid",
+-                "default": "#000018"
++                "default": "#0A1630"
+               },
+               {
+                 "title": "Cursor",
+                 "description": "The color of the remote control's cursor.",
+                 "settingName": "colorCursor",
+                 "type": "colorgrid",
+-                "default": "#FF6666"
++                "default": "#E0303F"
+               },
+               {
+                 "title": "Primary Text",
+                 "description": "The primary text color.",
+                 "settingName": "colorText",
+                 "type": "colorgrid",
+-                "default": "#FFFFFF"
++                "default": "#FFF6E6"
+               },
+               {
+                 "title": "Secondary Text",
+                 "description": "The secondary text color.",
+                 "settingName": "colorSubText",
+                 "type": "colorgrid",
+-                "default": "#777777FF"
++                "default": "#CFE3D4FF"
+               },
+               {
+                 "title": "Watched Check Mark & Unplayed Count",
+@@ -526,7 +526,7 @@
+                     "description": "The background color of the check mark & unplayed count shown in the top right corner of items.",
+                     "settingName": "colorPlayedCheckmarkBackground",
+                     "type": "colorgrid",
+-                    "default": "#6666FF"
++                    "default": "#2A7A4E"
+                   },
+                   {
+                     "title": "Unplayed Count",
+@@ -555,21 +555,21 @@
+                 "description": "The background color for all dialog popups.",
+                 "settingName": "colorDialogBackground",
+                 "type": "colorgrid",
+-                "default": "#000033"
++                "default": "#14402A"
+               },
+               {
+                 "title": "Bold Text",
+                 "description": "The text color for bold text.",
+                 "settingName": "colorDialogBoldText",
+                 "type": "colorgrid",
+-                "default": "#66FF33"
++                "default": "#FFD640"
+               },
+               {
+                 "title": "Horizontal Border line",
+                 "description": "The color of the thin border line under the header text.",
+                 "settingName": "colorDialogBorderLine",
+                 "type": "colorgrid",
+-                "default": "#CCFFF"
++                "default": "#C41E2D"
+               },
+               {
+                 "title": "Selected Text",
+@@ -590,7 +590,7 @@
+                 "description": "The text color for the author in the What's New popup.",
+                 "settingName": "colorWhatsNewAuthor",
+                 "type": "colorgrid",
+-                "default": "#FF6666"
++                "default": "#FFD640"
+               }
+             ]
+           },
+@@ -610,49 +610,49 @@
+                 "description": "The text color of the headers of each row.",
+                 "settingName": "colorHomeRowHeaders",
+                 "type": "colorgrid",
+-                "default": "#FFFFFF"
++                "default": "#FFD640"
+               },
+               {
+                 "title": "Row Item Background",
+                 "description": "The background color of items. Only seen if no image loads on top of it.",
+                 "settingName": "colorHomeRowItemBackground",
+                 "type": "colorgrid",
+-                "default": "#000033"
++                "default": "#14402A"
+               },
+               {
+                 "title": "Row Item Progress",
+                 "description": "The color of the watched portion of the progress bar.",
+                 "settingName": "colorHomeRowItemProgress",
+                 "type": "colorgrid",
+-                "default": "#6867ff"
++                "default": "#FFD640"
+               },
+               {
+                 "title": "Row Item Progress Background",
+                 "description": "The background color of the progress bar.",
+                 "settingName": "colorHomeRowItemProgressBackground",
+                 "type": "colorgrid",
+-                "default": "#000000"
++                "default": "#0A1630"
+               },
+               {
+                 "title": "Row Item Subtitle",
+                 "description": "The text color of the second line displayed under items.",
+                 "settingName": "colorHomeRowItemSubtitle",
+                 "type": "colorgrid",
+-                "default": "#777777"
++                "default": "#CFE3D4"
+               },
+               {
+                 "title": "Row Item Title",
+                 "description": "The text color of the first line displayed under items.",
+                 "settingName": "colorHomeRowItemTitle",
+                 "type": "colorgrid",
+-                "default": "#FFFFFF"
++                "default": "#FFF6E6"
+               },
+               {
+                 "title": "Username In Header",
+                 "description": "The text color of the user's name in the header.",
+                 "settingName": "colorHomeUsername",
+                 "type": "colorgrid",
+-                "default": "#FFFFFF"
++                "default": "#FFD640"
+               }
+             ]
+           }
+diff --git a/source/Main.bs b/source/Main.bs
+index ff79c15d..c9361342 100644
+--- a/source/Main.bs
++++ b/source/Main.bs
+@@ -355,7 +355,7 @@ sub setBackgroundImage()
+             width: 1920,
+             fillHeight: 1080,
+             height: 1080,
+-            tag: "splash"
++            tag: "splash-christmas" ' christmas: a new tag, so the Roku drops the splash it cached before ours was uploaded
+         })
+     end if
+ 
+diff --git a/source/enums/ColorPalette.bs b/source/enums/ColorPalette.bs
+index 64f58e11..307904e5 100644
+--- a/source/enums/ColorPalette.bs
++++ b/source/enums/ColorPalette.bs
+@@ -3,18 +3,18 @@ enum ColorPalette
+     BLACK90 = "0x00000090"
+     BLACKDD = "0x000000DD"
+     DARKGREY = "#101010"
+-    ELEMENTBACKGROUND = "#101420"
+-    HIGHLIGHT = "0xff6867FF"
+-    LIGHTBLUE = "#c8fafa"
++    ELEMENTBACKGROUND = "#14402A"
++    HIGHLIGHT = "0xE0303FFF"
++    LIGHTBLUE = "#EEF4FC"
+     LIGHTGREY = "#aaaaaa"
+-    LIGHTHIGHLIGHT = "#ff9a99"
++    LIGHTHIGHLIGHT = "#FFD640"
+     MIDGREY = "#777777"
+     OFFWHITE = "#cccccc"
+     RED = "#FF0000"
+     SMOKE = "#303030"
+     TRANSPARENT = "0x00000000"
+-    TRIADBLUE = "#6867ff"
++    TRIADBLUE = "#2A7A4E"
+     TRIADGREEN = "#67ff68"
+-    VIEWBACKGROUND = "#000018"
++    VIEWBACKGROUND = "#0A1630"
+     WHITE = "#ffffff"
+ end enum

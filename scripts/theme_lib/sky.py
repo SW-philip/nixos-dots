@@ -1,4 +1,4 @@
-"""Translate a derived palette dict into the lean 44-key hrzn palette."""
+"""Translate a derived palette dict into the lean 44-key horizn palette."""
 from theme_lib.colormath import _hex_to_hsl
 
 ACCENTS = ["MARS", "VENUS", "NEPTUNE", "URANUS", "JUPITER", "SATURN"]
@@ -26,7 +26,7 @@ def _rgb(hex_color: str) -> str:
 
 
 def to_sky(p: dict) -> dict:
-    """Derived palette dict -> the 44-key hrzn palette dict."""
+    """Derived palette dict -> the 44-key horizn palette dict."""
     r = rank_accents(p)
     m = {
         # Ground

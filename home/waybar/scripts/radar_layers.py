@@ -4,6 +4,8 @@ A layer is a transparent W×H picture centred on the location, plus a SMALL×SMA
 for the weather popover. The Pinnacle rail stacks them (home/pinnacle/config/rail/radar.lua,
 which lists the same ids), so switching one on never redraws the rest.
 
+The "silly" layer replaces the real place names with SILLY's: real towns, funny names.
+
 Names from radar-places.json (if the account has one) are lettered onto the map:
 [{"name", "lat", "lon", "dx", "dy"}], dx/dy placing the text relative to the town's dot.
 """
@@ -40,6 +42,35 @@ AURORA = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json"
 PLANES = "https://api.adsb.lol/v2/point/{}/{}/250"
 ISS    = "https://api.wheretheiss.at/v1/satellites/25544"
 BFRO   = "https://www.bfro.net/app/AllReportsKMZ.aspx"
+
+# Real places with funny names, over the default view (Mid-Atlantic to New England): (name, lat, lon).
+# The layer drops any that would overlap one before it, so a crowded corner thins itself out.
+SILLY = [
+    ("Intercourse", 40.0376, -76.1058), ("Blue Ball", 40.1187, -76.0455), ("Bald Friar", 39.7057, -76.2127),
+    ("Little Heaven", 39.0418, -75.4566), ("Loveladies", 39.725, -74.1261), ("Cheesequake", 40.4248, -74.2876),
+    ("Punxsutawney", 40.9434, -78.9697), ("Slippery Rock", 41.0637, -80.0553), ("Mars", 40.6954, -80.012),
+    ("Moon Township", 40.5126, -80.2077), ("Accident", 39.629, -79.3194), ("Frackville", 40.7826, -76.2305),
+    ("Throop", 41.4486, -75.6097), ("Wapwallopen", 41.0623, -76.0), ("Shickshinny", 41.1553, -76.1486),
+    ("Boring", 39.5, -76.82),
+    ("Hurlock", 38.6279, -75.8666), ("Accokeek", 38.6648, -77.0), ("Pocomoke City", 38.0757, -75.5671),
+    ("Chincoteague", 37.9335, -75.3718), ("Assawoman", 37.8, -75.4), ("Bumpass", 37.9546, -77.7561),
+    ("Hurt", 37.0834, -79.3067), ("Tall Timbers", 38.1, -76.5), ("Welcome", 38.5, -77.1),
+    ("Ordinary", 37.4, -76.4), ("Accomac", 37.7168, -75.6674), ("Dewey Beach", 38.69, -75.0775),
+    ("Cream Ridge", 40.1273, -74.493), ("Egg Harbor City", 39.5326, -74.6477), ("Ho-Ho-Kus", 40.9984, -74.1043),
+    ("Succasunna", 40.8559, -74.6118), ("Hopatcong", 40.9573, -74.6593), ("Mahwah", 41.0887, -74.1437),
+    ("Secaucus", 40.7895, -74.0565), ("Ong's Hat", 39.8, -74.5), ("Bivalve", 39.2387, -75.0332),
+    ("Manahawkin", 39.695, -74.2584), ("Sea Girt", 40.1332, -74.0307), ("Hicksville", 40.7684, -73.5251),
+    ("Ronkonkoma", 40.8154, -73.1126), ("Quogue", 40.824, -72.6014), ("Yaphank", 40.8362, -72.9187),
+    ("Wyandanch", 40.7494, -73.3776), ("Painted Post", 42.1617, -77.0944), ("Horseheads", 42.1667, -76.8208),
+    ("Skaneateles", 42.9467, -76.4294), ("Cobleskill", 42.6779, -74.4849), ("Kinderhook", 42.3937, -73.7007),
+    ("Wappingers Falls", 41.5967, -73.9115), ("Hoosick Falls", 42.9, -73.35), ("Tully", 42.797, -76.1),
+    ("Moodus", 41.5026, -72.4515), ("Moosup", 41.7137, -71.8795), ("Naugatuck", 41.4856, -73.0509),
+    ("Pawcatuck", 41.3787, -71.8317), ("Cos Cob", 41.0529, -73.597), ("Sandy Hook", 41.417, -73.2807),
+    ("Hazardville", 41.9937, -72.5434), ("Ivoryton", 41.3481, -72.4412), ("Bantam", 41.7224, -73.2999),
+    ("Chicopee", 42.1487, -72.6079), ("Athol", 42.5959, -72.2269), ("Mashpee", 41.6481, -70.4825),
+    ("Assonet", 41.7931, -71.0709), ("Chepachet", 41.9187, -71.6747), ("Quonochontaug", 41.3326, -71.7173),
+    ("Woonsocket", 42.0029, -71.5148), ("Nantucket", 41.2835, -70.0995), ("Scituate", 42.1959, -70.7259),
+]
 
 # ── Geo ───────────────────────────────────────────────────────────────────────
 
@@ -264,6 +295,27 @@ def labels(view):
     out.alpha_composite(pen.done())
     return out, ""
 
+def silly(view):
+    """The real names left off: funny ones on the same ground, then the location's own dot."""
+    pen, ink = Pen(), colour("STAR")
+    given = SILLY
+    boxes = []
+    for name, lat, lon in given:
+        if not view.inside(lat, lon):
+            continue
+        x, y = view.xy(lat, lon)
+        wide = pen.draw.textlength(name, font=font(12)) / AA
+        left = x + 6 + wide > W - 4
+        tx = x - 6 - wide if left else x + 6
+        box = (tx - 3, y - 17, tx + wide + 3, y - 1)
+        if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in boxes):
+            continue
+        boxes.append(box)
+        pen.ring(x, y, 2.5, fill=ink)
+        pen.word(tx, y - 17, name, ink)
+    pen.ring(W / 2, H / 2, 4, fill=colour("LIGHT"), line=colour("UMBRA"))
+    return pen.done(), ""
+
 def sea(view):
     """The daily analysis runs two or three days behind."""
     for ago in (1, 2, 3, 4):
@@ -417,12 +469,12 @@ def bigfoot(view):
 LAYERS = {
     "terrain": (7 * 86400, terrain), "lights": (30 * 86400, lights),
     "infrared": (600, infrared), "vapor": (600, vapor),
-    "labels": (7 * 86400, labels),
+    "labels": (7 * 86400, labels), "silly": (7 * 86400, silly),
     "sea": (12 * 3600, sea), "alerts": (300, alerts),
     "planes": (12, planes), "quakes": (900, quakes), "aurora": (900, aurora), "iss": (8, iss),
     "bigfoot": (30 * 86400, bigfoot),
 }
-THEMED = {"labels", "planes", "quakes", "iss", "bigfoot"}
+THEMED = {"labels", "silly", "planes", "quakes", "iss", "bigfoot"}
 
 # ── Cache ─────────────────────────────────────────────────────────────────────
 

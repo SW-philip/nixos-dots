@@ -1,7 +1,7 @@
 { lib, ... }:
 
 {
-  boot.plymouth.enable = false;
+  imports = [ ../../modules/plymouth.nix ];
   boot.consoleLogLevel = 0;
 
   boot.loader.timeout = 0;

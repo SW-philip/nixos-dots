@@ -41,11 +41,11 @@ case "$(hostname)" in
     )
     ;;
   *)
-    # Made by hrzn-install: one LUKS partition, found by its label.
-    if [[ -e /dev/disk/by-partlabel/hrzn-luks ]]; then
+    # Made by horizn-install: one LUKS partition, found by its label.
+    if [[ -e /dev/disk/by-partlabel/horizn-luks ]]; then
       MACHINE="$(hostname)"
       LUKS_DESCS=(
-        ["$(blkid -s UUID -o value /dev/disk/by-partlabel/hrzn-luks)"]="cryptroot"
+        ["$(blkid -s UUID -o value /dev/disk/by-partlabel/horizn-luks)"]="cryptroot"
       )
     else
       echo "ERROR: Unrecognised hostname '$(hostname)'. Edit this script to add your machine."

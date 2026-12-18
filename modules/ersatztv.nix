@@ -4,14 +4,15 @@
 # Reach it with `ssh -L 8409:127.0.0.1:8409 desktop` from a tailnet host
 # (roles/base.nix lets sshd forward only to this port).
 #
-# Channels play Sequential playouts generated from `channels` below, mounted
-# at /schedules. ErsatzTV's API can't create channels or playouts, so each
-# new number needs a one-time UI pass: Channels → Add (number, name, nvenc
-# profile), then Playouts → Add → Sequential → /schedules/<number>.yaml.
-# 1, 2, 5 and 8 are visible to every Jellyfin user; 3, 4 and 9 are group
+# Channels play Sequential playouts generated from ersatztv-lineup.json (edit it
+# with `tv schedule`), mounted at /schedules. ErsatzTV's API can't create
+# channels or playouts, so each new number needs a one-time UI pass: Channels →
+# Add (number, name, nvenc profile), then Playouts → Add → Sequential →
+# /schedules/<number>.yaml.
+# 1, 2, 5 and 8 are visible to every Jellyfin user; 3 is group
 # `Big`, blocked for Kid under Parental Controls. Channels from mom_and_dad must get their
 # own group, blocked for every kid user.
-# Little Kids, Cartoons, Kids Live Action, Anime, Science! and Retro run by time of day (`dayparts`):
+# Little Kids, Cartoons, Kids Live Action, Anime and Science! run by time of day (`blocks`):
 # calm shows and storybooks mornings and nights, livelier shows and brain
 # breaks by day.
 { config, lib, pkgs, ports, sandbox, ...}:
@@ -24,243 +25,31 @@ let
   # index in an Other Videos library; under a TV library they're skipped.
   folder = t: "tag:${t}";
   anyFolder = lib.concatMapStringsSep " OR " folder;
-  # a Music Videos library, so no folder tags
-  musicVideos = "type:music_video";
 
-  # break pools, one item per step
-  pools = {
-    # Danny Go (assets/yt-curate/brain-breaks.txt) and the short songs.
-    # Music videos air only on channel 5, never as a break.
-    brainBreaks = anyFolder [ "brain-breaks" "brain-break-tv" "ms-rachel" "kid-shorts" ];
-    msRachel = folder "ms-rachel";
-    # songs, quick facts, home-made spots (scripts/tv-add.sh)
-    kidShorts = folder "kid-shorts";
-    # full kids-movie trailers (assets/yt-curate/previews.txt)
-    previews = folder "previews";
-    monsterJam = folder "monster-jam";
-    # Vooks storybooks: the night-time break
-    stories = folder "story-time";
-    crafts = folder "crafts";
-    # full episodes (~26 min), so a long break
-    spanish = folder "spanish";
-    # science songs and explainers (scripts/yt-curate.sh)
-    science = folder "science";
-    scienceMix = anyFolder [ "science" "crafts" "kid-shorts" ];
-    # VHS-tape preview reels, split
-    vhsTrailers = folder "trailers";
-    songs = anyFolder [ "ms-rachel" "kid-shorts" ];
-  };
+  # The whole schedule: channels, the clip folders in each break pool, and each
+  # show's episode count and average minutes. JSON so `tv schedule`, `tv air` and
+  # `tv off` (scripts/tv.py) can edit it; a pool takes a folder's name, not its path.
+  # A channel has `blocks` (see daypartSchedule), or `shows` or a raw search
+  # `query` played round the clock. `grownups` only stops tv.py putting a
+  # mom_and_dad show on a kids' channel. Library 1 is kid_and_henry/movies.
+  # The two Christmas channels split on cartoon/stop motion (genre animation) against
+  # live action; the kids' one also takes a few live-action family films by title, and
+  # library_id keeps mom_and_dad off it.
+  # Concerts are tagged `concerts` under a library rooted above them, untagged
+  # in a library of their own (tags are folders below the root).
+  lineup = builtins.fromJSON (builtins.readFile ./ersatztv-lineup.json);
+  inherit (lineup) channels runtime;
 
-  # Average minutes per item and episode counts, measured with ffprobe on
-  # 2026-11-09 (Science! and Retro's on 2026-11-10), not counting extras/:
+  # break pools, one item per step. spanish is full episodes (~26 min), so a
+  # long break; music videos air only on channel 5, never as a break.
+  pools = lib.mapAttrs (_: p: anyFolder p.folders) lineup.clips;
+
+  # Average minutes per item (`mins`) and episode counts don't count extras/:
   # ErsatzTV never airs those, and Gravity Falls' 79 shorts made it look
   # 8 minutes long, so Big Kids ran hours late. They only size each
-  # daypart's rounds; a stale number changes how long the top-off clip run
+  # block's rounds; a stale number changes how long the top-off clip run
   # before the next block is, nothing else.
-  poolMins = {
-    brainBreaks = 3.2; msRachel = 2.0; kidShorts = 2.1;
-    previews = 2.5; monsterJam = 1.7; stories = 7.6; songs = 2.1;
-    crafts = 5.7; spanish = 26.4; science = 3.8;
-  };
-  runtime = {
-    "Bluey" = { eps = 141; mins = 7.3; };
-    "Sesame Street" = { eps = 104; mins = 26.0; };
-    "Eureeka's Castle" = { eps = 24; mins = 24.8; };
-    "Frog and Toad" = { eps = 17; mins = 23.2; };
-    "Sago Mini Friends" = { eps = 10; mins = 23.3; };
-    "Toca Life Stories" = { eps = 42; mins = 4.0; };
-    "LEGO Friends: The Next Chapter" = { eps = 51; mins = 16.2; };
-    "Big City Greens" = { eps = 124; mins = 14.3; };
-    "Pokémon" = { eps = 80; mins = 22.4; };
-    "Regular Show" = { eps = 243; mins = 12.0; };
-    "Gravity Falls" = { eps = 20; mins = 23.8; };
-    "Wishbone" = { eps = 49; mins = 27.7; };
-    "Are You Afraid of the Dark?" = { eps = 91; mins = 24.4; };
-    "Bill Nye the Science Guy" = { eps = 100; mins = 23.0; };
-    # TVOKids playlists (tv-show, assets/yt-curate/show-finding-stuff-out.txt)
-    "Finding Stuff Out" = { eps = 29; mins = 21.6; };
-    # tv-show, assets/yt-curate/show-the-magic-school-bus.txt
-    "The Magic School Bus" = { eps = 25; mins = 26.0; };
-    "My Brother and Me" = { eps = 13; mins = 24.5; };
-    # measured 2026-11-24
-    "Mickey Mouse Clubhouse" = { eps = 119; mins = 24.2; };
-    "The Powerpuff Girls" = { eps = 141; mins = 13.1; };
-    "The InBESTigators" = { eps = 20; mins = 29.6; };
-    "Avatar: The Last Airbender" = { eps = 61; mins = 24.0; };
-    "Little Witch Academia" = { eps = 25; mins = 24.0; };
-    "Cardcaptor Sakura" = { eps = 70; mins = 25.0; };
-    "Little Lunch" = { eps = 27; mins = 13.2; };
-  };
-
-  # Energy tiers, a first guess until pacing is measured.
-  little = {
-    calm = [ "Frog and Toad" "Sago Mini Friends" "Eureeka's Castle" ];
-    medium = [ "Sesame Street" "Toca Life Stories" "Mickey Mouse Clubhouse" ];
-    lively = [ "Bluey" "LEGO Friends: The Next Chapter" ];
-  };
-  cartoons = {
-    medium = [ "Gravity Falls" "Regular Show" "Avatar: The Last Airbender" ];
-    lively = [ "Big City Greens" "The Powerpuff Girls" ];
-  };
-  anime = {
-    day = [ "Pokémon" "Little Witch Academia" "Cardcaptor Sakura" ];
-    # from 8 PM: Yu Yu Hakusho once it's on disk (add its `runtime` too).
-    # Until then night repeats the day's shows.
-    night = [ ];
-  };
-  # older kids' live action
-  live = {
-    spooky = [ "Are You Afraid of the Dark?" ];
-    calm = [ "Wishbone" ];
-    comedy = [ "The InBESTigators" "Little Lunch" "My Brother and Me" ];
-  };
-
-  # A daypart plays `pattern` (episodes are "main", anything else a pool)
-  # as many whole rounds as fit, then tops off to `until` with `pad`.
-  # Blocks run 6 AM to 6 AM; the last one pads into tomorrow.
-  dayparts = {
-    little = [
-      { name = "morning"; from = 6; until = 9; shows = little.calm ++ little.medium;
-        pattern = [ "main" "stories" "main" "msRachel" "main" "stories" "main" "kidShorts" ];
-        pad = "songs"; }
-      { name = "day"; from = 9; until = 17; shows = little.calm ++ little.medium ++ little.lively;
-        pattern = [ "main" "brainBreaks" "main" "msRachel" "main" "brainBreaks" "main" "kidShorts"
-                    "main" "brainBreaks" "main" "songs" "main" "msRachel" "main" "previews" ];
-        pad = "brainBreaks"; }
-      { name = "evening"; from = 17; until = 19; shows = little.calm ++ little.medium ++ [ "Bluey" ];
-        pattern = [ "main" "kidShorts" "main" "stories" "main" "songs" "main" "stories" ];
-        pad = "songs"; }
-      { name = "night"; from = 19; until = 30; shows = little.calm;
-        pattern = [ "main" "main" "stories" "stories" ];
-        pad = "stories"; }
-    ];
-    cartoons = [
-      { name = "morning"; from = 6; until = 9; shows = cartoons.medium;
-        pattern = [ "main" "kidShorts" "main" "stories" ];
-        pad = "previews"; }
-      { name = "day"; from = 9; until = 17; shows = cartoons.medium ++ cartoons.lively;
-        pattern = [ "main" "kidShorts" "main" "previews" "main" "monsterJam" "main" "kidShorts"
-                    "main" "previews" "main" "brainBreaks" ];
-        pad = "previews"; }
-      { name = "evening"; from = 17; until = 19; shows = cartoons.medium ++ [ "The Powerpuff Girls" ];
-        pattern = [ "main" "kidShorts" "main" "previews" "main" "stories" ];
-        pad = "previews"; }
-      { name = "night"; from = 19; until = 30; shows = cartoons.medium;
-        pattern = [ "main" "main" "stories" "stories" ];
-        pad = "stories"; }
-    ];
-    # no storybooks at night: the 8 PM block is for older shows
-    anime = [
-      { name = "morning"; from = 6; until = 9; shows = anime.day;
-        pattern = [ "main" "kidShorts" "main" "previews" ];
-        pad = "previews"; }
-      { name = "day"; from = 9; until = 20; shows = anime.day;
-        pattern = [ "main" "previews" "main" "kidShorts" "main" "brainBreaks" ];
-        pad = "previews"; }
-      { name = "night"; from = 20; until = 30;
-        shows = if anime.night == [ ] then anime.day else anime.night;
-        pattern = [ "main" "main" "previews" ];
-        pad = "previews"; }
-    ];
-    # Are You Afraid of the Dark? only after 7
-    live = [
-      { name = "morning"; from = 6; until = 9; shows = live.calm ++ live.comedy;
-        pattern = [ "main" "kidShorts" "main" "stories" ];
-        pad = "previews"; }
-      { name = "day"; from = 9; until = 17; shows = live.calm ++ live.comedy;
-        pattern = [ "main" "kidShorts" "main" "previews" "main" "brainBreaks" "main" "previews" ];
-        pad = "previews"; }
-      { name = "evening"; from = 17; until = 19; shows = live.comedy;
-        pattern = [ "main" "kidShorts" "main" "previews" ];
-        pad = "previews"; }
-      { name = "night"; from = 19; until = 30; shows = live.spooky ++ live.calm;
-        pattern = [ "main" "main" "stories" "stories" ];
-        pad = "stories"; }
-    ];
-    # Bill Nye, Finding Stuff Out and The Magic School Bus are the shows; the
-    # science clips, crafts and Español are breaks
-    science = let nye = [ "Bill Nye the Science Guy" "Finding Stuff Out" "The Magic School Bus" ]; in [
-      { name = "morning"; from = 6; until = 9; shows = nye;
-        pattern = [ "main" "science" "main" "spanish" ];
-        pad = "scienceMix"; }
-      { name = "day"; from = 9; until = 17; shows = nye;
-        pattern = [ "main" "crafts" "main" "science" "main" "spanish" "main" "crafts" ];
-        pad = "scienceMix"; }
-      { name = "evening"; from = 17; until = 19; shows = nye;
-        pattern = [ "main" "crafts" "main" "science" ];
-        pad = "scienceMix"; }
-      { name = "night"; from = 19; until = 30; shows = nye;
-        pattern = [ "main" "main" "stories" "stories" ];
-        pad = "stories"; }
-    ];
-    # Are You Afraid of the Dark? only after 5
-    retro = let light = [ "Wishbone" "My Brother and Me" ]; in [
-      { name = "morning"; from = 6; until = 9; shows = light;
-        pattern = [ "main" "kidShorts" "main" "previews" ];
-        pad = "previews"; }
-      { name = "day"; from = 9; until = 17; shows = light;
-        pattern = [ "main" "kidShorts" "main" "previews" "main" "monsterJam" ];
-        pad = "previews"; }
-      { name = "evening"; from = 17; until = 19; shows = light ++ [ "Are You Afraid of the Dark?" ];
-        pattern = [ "main" "kidShorts" "main" "previews" ];
-        pad = "previews"; }
-      { name = "night"; from = 19; until = 30; shows = [ "Are You Afraid of the Dark?" "Wishbone" ];
-        pattern = [ "main" "main" "stories" "stories" ];
-        pad = "stories"; }
-    ];
-  };
-
-  # patterns for channels without dayparts
-  patterns = {
-    retro = [ "main" "kidShorts" "main" "previews" "main" "monsterJam" ];
-    cinema = [ "main" "vhsTrailers" "vhsTrailers" "vhsTrailers" ];
-    # no bumpers or music for mom_and_dad
-    grown = [ "main" "main" "vhsTrailers" ];
-  };
-
-  channels = {
-    # "coming attractions" to the next :00 or :30, so movies start on the clock
-    "1" = { name = "Kids Movies"; query = "type:movie AND library_id:1"; padTo = { mins = 30; content = "previews"; }; };
-    "2" = { name = "Little Kids"; dayparts = "little"; };
-    "3" = { name = "Cartoons"; dayparts = "cartoons"; };
-    "4" = { name = "Retro Cartoons"; query = show "Aaahh!!! Real Monsters"; pattern = "retro"; };
-    # the whole Music Videos library, back to back
-    "5" = { name = "Music Videos"; query = musicVideos; };
-    "6" = { name = "Kids Live Action"; dayparts = "live"; };
-    "7" = { name = "Anime"; dayparts = "anime"; };
-    # kid_and_henry/channels/science, filled by scripts/yt-curate.sh
-    "8" = { name = "Science!"; dayparts = "science"; };
-    # live-action older shows
-    "9" = { name = "Retro"; dayparts = "retro"; };
-    # mom_and_dad/concerts: tagged `concerts` under a library rooted above it,
-    # untagged in a library of its own (tags are folders below the root).
-    # Placeholder while concerts are still being added: every one, shuffled.
-    "10" = { name = "Concerts"; query = ''${folder "concerts"} OR library_name:"Concerts"''; };
-
-    # grown-ups: library 1 is kid_and_henry/movies
-    "21" = { name = "Movie Night"; query = "type:movie AND NOT library_id:1"; pattern = "cinema"; };
-    "22" = { name = "Community"; query = show "Community"; pattern = "grown"; };
-    "23" = { name = "Letterkenny"; query = show "Letterkenny"; pattern = "grown"; };
-    "26" = { name = "Party Down"; query = show "Party Down"; pattern = "grown"; };
-    "28" = { name = "Firefly"; query = show "Firefly"; order = "chronological"; pattern = "grown"; };
-    # by air date, so Ashes to Ashes picks up where Life on Mars ends
-    "29" = {
-      name = "Life on Mars";
-      query = shows [ "Life on Mars" "Ashes to Ashes" ];
-      order = "chronological";
-      pattern = "grown";
-    };
-    "30" = { name = "Game of Thrones"; query = show "Game of Thrones"; order = "chronological"; pattern = "grown"; };
-    "31" = { name = "House of the Dragon"; query = show "House of the Dragon"; order = "chronological"; pattern = "grown"; };
-    # by air date, so each Untucked follows its episode
-    "33" = {
-      name = "Drag Race";
-      query = shows [ "RuPaul's Drag Race" "RuPaul's Drag Race Untucked" ];
-      order = "chronological";
-      pattern = "grown";
-    };
-    "34" = { name = "New Girl"; query = show "New Girl"; pattern = "grown"; };
-  };
+  poolMins = lib.mapAttrs (_: p: p.mins) lineup.clips;
 
   search = key: query: order: { search = ""; inherit key query order; };
   poolsIn = steps: lib.unique (lib.filter (s: s != "main") steps);
@@ -290,9 +79,12 @@ let
         { used = 0.0; steps = [ ]; full = false; } b.pattern).steps;
     in { inherit n tail; };
 
+  # A block plays `pattern` (episodes are "main", anything else a pool) as many
+  # whole rounds as fit, then tops off to `until` with `pad`. Blocks run 6 AM
+  # to 6 AM (6 to 30); the last one pads into tomorrow.
   daypartSchedule = blocks: {
     content =
-      map (b: search b.name (shows b.shows) "shuffle") blocks
+      map (b: search b.name (shows b.shows) (b.order or "shuffle")) blocks
       ++ map (p: search p pools.${p} "shuffle")
         (lib.unique (lib.concatMap (b: poolsIn b.pattern ++ [ b.pad ]) blocks));
     sequence = map (b: { key = "${b.name}-round"; items = map (step b.name) b.pattern; }) blocks;
@@ -312,10 +104,10 @@ let
 
   plainSchedule = c:
     let
-      steps = if c ? pattern then patterns.${c.pattern} else if c ? padTo then [ "main" ] else [ ];
+      steps = if c ? pattern then c.pattern else if c ? padTo then [ "main" ] else [ ];
       pad = lib.optional (c ? padTo) c.padTo.content;
     in {
-      content = [ (search "main" c.query (c.order or "shuffle")) ]
+      content = [ (search "main" (c.query or (shows c.shows)) (c.order or "shuffle")) ]
         ++ map (p: search p pools.${p} "shuffle") (lib.unique (poolsIn steps ++ pad));
       playout =
         (if steps != [ ] then map (step "main") steps else [ { all = ""; content = "main"; } ])
@@ -337,7 +129,7 @@ let
       lib.mapAttrsToList (n: c: ''
         sed -E 's/\{"repeat":([0-9]+),"sequence":("[^"]*")\}/{"sequence":\2,"repeat":\1}/g' \
           ${pkgs.writeText "ersatztv-${n}.yaml" (builtins.toJSON (
-            if c ? dayparts then daypartSchedule dayparts.${c.dayparts} else plainSchedule c
+            if c ? blocks then daypartSchedule c.blocks else plainSchedule c
           ))} > $out/${n}.yaml
       '') channels
     )
@@ -345,13 +137,20 @@ let
 
   # logos plus wm/<number>.png: each logo in greyscale lifted toward white,
   # for the on-screen bug
-  logos = pkgs.runCommand "ersatztv-logos" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+  # "christmas" swaps in ersatztv-logos/christmas/ (src/christmas.py) and dresses the
+  # guide posters (ersatztv-guide); null after the holidays.
+  season = "christmas";
+  logos = pkgs.runCommand "ersatztv-logos" { nativeBuildInputs = [ pkgs.imagemagick ]; } (''
     mkdir -p $out/wm
     cp ${./ersatztv-logos}/*.png $out/
+    chmod u+w $out/*.png
+  '' + lib.optionalString (season != null) ''
+    cp ${./ersatztv-logos + "/${season}"}/*.png $out/
+  '' + ''
     for f in $out/*.png; do
       magick "$f" -channel RGB -colorspace Gray +level 55%,100% +channel "$out/wm/$(basename "$f")"
     done
-  '';
+  '');
 
   # Store files are all dated 1970, so http.server's Last-Modified let
   # browsers cache a logo for years and never see a redrawn one. Serve
@@ -440,6 +239,32 @@ in
       IPAddressAllow = "localhost";
       IPAddressDeny = "any";
       UMask = "0077";
+    };
+  };
+
+  # Jellyfin's XMLTV source: ErsatzTV's guide, with each programme poster
+  # redrawn for the season (src/christmas_guide.py); --plain passes it
+  # through. Posters are cached by URL, which carries ErsatzTV's artwork version.
+  systemd.services.ersatztv-guide = {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig = sandbox // {
+      ExecStart = lib.concatStringsSep " " ([
+        "${pkgs.python3.withPackages (ps: [ ps.pillow ps.numpy ])}/bin/python3"
+        "${./ersatztv-logos/src}/christmas_guide.py"
+        (toString ports.ersatztv-guide)
+        "http://127.0.0.1:${toString ports.ersatztv}"
+        "/var/cache/ersatztv-guide"
+      ] ++ lib.optional (season != "christmas") "--plain");
+      DynamicUser = true;
+      CacheDirectory = "ersatztv-guide";
+      Restart = "on-failure";
+      RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
+      # numpy's OpenBLAS calls mbind (@resources) on import: SIGSYS without it
+      SystemCallFilter = [ "@system-service" "~@privileged" ];
+      # same podman DNAT as ersatztv-guide-sync below
+      IPAddressAllow = [ "localhost" "10.88.0.0/16" ];
+      IPAddressDeny = "any";
     };
   };
 

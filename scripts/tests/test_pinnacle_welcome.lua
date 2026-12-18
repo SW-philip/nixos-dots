@@ -1,4 +1,4 @@
--- Unit tests for the pure parts of the hrzn welcome card.
+-- Unit tests for the pure parts of the horizn welcome card.
 -- Run: nix shell nixpkgs#lua5_4 -c lua scripts/tests/test_pinnacle_welcome.lua
 local here = arg[0]:match("^(.*)/[^/]+$") or "."
 package.path = here .. "/../../home/pinnacle/config/?.lua;" .. package.path
@@ -18,8 +18,8 @@ local view = require("welcome.view")
 test("greeting: first name, or the OS name without one", function()
     eq(view.greeting("Philip Repko"), "Welcome, Philip")
     eq(view.greeting("Guest,,,"), "Welcome, Guest")
-    eq(view.greeting(""), "Welcome to hrzn")
-    eq(view.greeting(nil), "Welcome to hrzn")
+    eq(view.greeting(""), "Welcome to horizn")
+    eq(view.greeting(nil), "Welcome to horizn")
 end)
 
 test("step: wraps both ways, unknown current starts at an end", function()

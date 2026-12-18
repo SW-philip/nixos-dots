@@ -108,7 +108,7 @@ class EndToEnd(unittest.TestCase):
                          ["Show - S01E01 - Color.mkv", "Show - S01E02 - Insects.mkv"])
         self.assertIn("S01E01 already on disk", out)
         self.assertIn("skipped: Behind the scenes", out)
-        self.assertIn('"Show" = { eps = 2; mins = 21.0; };', out)
+        self.assertIn("Show: 2 episodes on disk, 21.0 min average", out)
         self.assertIn("https://youtube.com/playlist?list=P\n",
                       (tv.LIST_DIR / "show-show.txt").read_text())
 

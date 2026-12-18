@@ -107,6 +107,8 @@ function gather.display(st)
     st.brightness = read.brightness(capture("brightnessctl -m -c backlight 2>/dev/null"))
     st.warmth = require("warmth").enabled()
     st.rot_lock = require("iio").locked()
+    local tablet = require("tablet")
+    st.posture = { choice = tablet.uncovered(), desk = tablet.desk() }
 end
 function gather.theme(st)
     local list = capture("drmis list 2>/dev/null")
@@ -316,6 +318,10 @@ local function program()
                 if act.after then redraw() end
             elseif act.warmth ~= nil then
                 require("warmth").set_enabled(act.warmth)
+            elseif act.desk ~= nil then
+                local tablet = require("tablet")
+                if tablet.desk() ~= act.desk then tablet.toggle_desk() end
+                M.refresh()
             elseif act.rot_lock ~= nil then
                 require("iio").set_lock(act.rot_lock)
                 M.refresh()

@@ -66,6 +66,7 @@ in
     "org.kde.krita"
     "org.kde.gcompris"
     "org.pegasus_frontend.Pegasus"
+    "org.eggclock.MyEggs"
   ];
   myConfig.clipboardHistory = false;
   # Until their ice-cream theme is restored (phase 4).
@@ -75,6 +76,7 @@ in
     tuxpaint             # drawing for young kids
     krita                # drawing / stylus
     gcompris             # activity suite (ages 2–10)
+    (callPackage ../../pkgs/my-eggs { }) # their eggclock's animals and what they say
   ];
   # No terminal, file manager, epiphany or foliate: each was a way around the Firefox
   # allowlist. session.nix carries none of them; base.nix (left out) does.

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""retro-menu: retro's start screen, Pegasus or Jellyfin (hosts/retro/kiosk.nix).
+"""retro-menu: retro's start screen, Play (Pegasus), Watch (Jellyfin) or Desktop (hosts/retro/kiosk.nix).
 
 Driven by the keyboard (GTK's own focus) or any gamepad read straight from evdev.
 Holding the pad's home button (PS) ends whatever app is running and comes back here.
 """
+import json
 import os
 import signal
 import subprocess
@@ -15,15 +16,19 @@ from evdev import ecodes as e
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
+# (label, blurb, command, streamed from desktop)
 APPS = [
-    ("Pegasus", "Games, streamed from desktop", os.environ["RETRO_PEGASUS"]),
-    ("Jellyfin", "Movies, shows and live TV", os.environ["RETRO_JELLYFIN"]),
+    ("Play", "Games, streamed from desktop", os.environ["RETRO_PEGASUS"], True),
+    ("Watch", "Movies, shows and live TV", os.environ["RETRO_JELLYFIN"], False),
+    ("Desktop", "Your PC, on the big screen", os.environ["RETRO_DESKTOP"], True),
 ]
-# Run after Pegasus ends, whatever ended it: a killed Moonlight never tells Sunshine
+# Run after a stream ends, whatever ended it: a killed Moonlight never tells Sunshine
 # to quit, and Sunshine's prep-cmd undo is what puts desktop's monitors back.
 STREAM_QUIT = os.environ["RETRO_STREAM_QUIT"]
+# retro-remote (hosts/retro/remote.nix) forwards the tablet's launch/quit/status here.
+CONTROL_SOCK = os.environ.get("RETRO_MENU_SOCK", "/run/retro-remote/menu.sock")
 HOLD_SECS = 1.0
 STICK_THRESHOLD = 0.6
 # A failed launch (desktop asleep, Sunshine down) exits this fast with an error.
@@ -37,7 +42,7 @@ class Menu(Gtk.Application):
         super().__init__(application_id="retro.menu")
         self.tiles = []
         self.child = None
-        self.child_name = None
+        self.child_app = None
         self.child_started = 0.0
         self.settle_until = 0.0
         self.pads = {}  # path -> (InputDevice, watch id)
@@ -51,9 +56,15 @@ class Menu(Gtk.Application):
             Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.win = Gtk.ApplicationWindow(application=self)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=48)
-        row = Gtk.Box(spacing=64, halign=Gtk.Align.CENTER)
-        for i, (name, blurb, _) in enumerate(APPS):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        if os.environ.get("RETRO_MENU_FESTIVE"):
+            page.append(Gtk.Box(css_classes=["bar"]))
+            page.append(Gtk.Box(css_classes=["lights"]))
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER,
+                       vexpand=True, spacing=48)
+        page.append(root)
+        row = Gtk.Box(spacing=48, halign=Gtk.Align.CENTER)
+        for i, (name, blurb, _, _) in enumerate(APPS):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=12)
             box.append(Gtk.Label(label=name, css_classes=["name"]))
             box.append(Gtk.Label(label=blurb, css_classes=["blurb"]))
@@ -65,34 +76,75 @@ class Menu(Gtk.Application):
         root.append(row)
         root.append(self.status)
         root.append(Gtk.Label(label="Hold the PS button to come back here", css_classes=["hint"]))
-        self.win.set_child(root)
+        self.win.set_child(page)
         self.win.present()
         self.tiles[0].grab_focus()
 
         self.scan_pads()
         GLib.timeout_add_seconds(2, self.scan_pads)
+        self.service = None
+        if self.listen():
+            GLib.timeout_add_seconds(5, self.listen)
+
+    # ── remote control ──────────────────────────────────────────────────
+    def listen(self):
+        # The socket's directory belongs to retro-remote.service, which may start
+        # after the menu: keep retrying until it exists.
+        if not os.path.isdir(os.path.dirname(CONTROL_SOCK)):
+            return GLib.SOURCE_CONTINUE
+        try:
+            os.unlink(CONTROL_SOCK)
+        except FileNotFoundError:
+            pass
+        self.service = Gio.SocketService()
+        self.service.add_address(Gio.UnixSocketAddress.new(CONTROL_SOCK),
+                                 Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None)
+        self.service.connect("incoming", self.on_control)
+        self.service.start()
+        return GLib.SOURCE_REMOVE
+
+    def on_control(self, _svc, conn, _src):
+        conn.get_socket().set_timeout(2)
+        try:
+            line, _ = Gio.DataInputStream.new(conn.get_input_stream()).read_line_utf8(None)
+            reply = self.control(line or "")
+            conn.get_output_stream().write_all((json.dumps(reply) + "\n").encode(), None)
+        except GLib.Error:
+            pass
+        conn.close(None)
+        return True
+
+    def control(self, line):
+        verb, _, arg = line.partition(" ")
+        if verb == "launch" and arg.isdigit() and int(arg) < len(APPS):
+            self.launch(int(arg))
+        elif verb == "quit":
+            if self.child:
+                self.go_home()
+        elif verb != "status":
+            return {"error": f"unknown request {line!r}"}
+        return {"app": self.child_app[0] if self.child_app else None}
 
     # ── apps ────────────────────────────────────────────────────────────
     def launch(self, i):
         if self.child or time.monotonic() < self.settle_until:
             return
-        name, _, cmd = APPS[i]
-        self.status.set_text(f"Starting {name}…")
-        self.child = subprocess.Popen([cmd], start_new_session=True)
-        self.child_name = name
+        self.status.set_text("Starting…")
+        self.child = subprocess.Popen([APPS[i][2]], start_new_session=True)
+        self.child_app = APPS[i]
         self.child_started = time.monotonic()
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self.child.pid, self.on_child_exit)
 
     def on_child_exit(self, _pid, status):
         quick = time.monotonic() - self.child_started < QUICK_EXIT_SECS
         failed = not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0
-        name = self.child_name
-        self.child = self.child_name = None
+        name, _, _, streamed = self.child_app
+        self.child = self.child_app = None
         self.settle_until = time.monotonic() + SETTLE_SECS
-        if name == "Pegasus":
+        if streamed:
             subprocess.Popen([STREAM_QUIT], start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.status.set_text(f"{name} didn't start" if quick and failed else "")
+        self.status.set_text(f"Couldn't start {name}" if quick and failed else "")
         self.win.present()
 
     def go_home(self):

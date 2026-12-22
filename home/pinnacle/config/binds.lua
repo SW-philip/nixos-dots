@@ -191,6 +191,7 @@ function M.setup(opts)
     if can("clipboard") then
         bind({ mod }, "v", "Apps", "Clipboard history", sh("cliphist list | menu --dmenu | cliphist decode | wl-copy"))
     end
+    if can("news") then bind({ mod }, "n", "Apps", "Search the news", function() require("centre").search() end) end
     if installed("vespr") then
         bind({ mod }, "w", "Apps", "Write", function() go_to("io.github.sw_philip.vespr", "exec vespr") end)
     end

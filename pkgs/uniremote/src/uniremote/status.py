@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import requests
 
-from uniremote.api import RokuAPI, SamsungAPI
+from uniremote.api import RetroAPI, RokuAPI, SamsungAPI
 
 NOT_SET_UP = "not set up · ⋯ → Preferences"
 
@@ -58,3 +58,11 @@ def roku_status(api: RokuAPI) -> DeviceStatus:
     if info.get("model-name"):
         parts.append(info["model-name"])
     return DeviceStatus(info.get("user-device-name") or "Roku", " · ".join(parts), True)
+
+
+def retro_status(api: RetroAPI) -> DeviceStatus:
+    try:
+        app = api.status().get("app")
+    except (OSError, ValueError, RuntimeError):
+        return DeviceStatus("Retro", "", False)
+    return DeviceStatus("Retro", f"playing {app}" if app else "menu", True)

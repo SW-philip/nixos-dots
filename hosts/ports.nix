@@ -36,6 +36,7 @@ let
     sunshine = 47989; # base port; the derived ones are below
     kid-dashboard = 47823;
     tether = 5134; # upstream default, opened by programs.tether.wifi.openFirewall
+    retro-remote = 5140; # retro's input/launch daemon, tailnet interface only
     niri-bridge = 42420; # upstream default; desktop<->surface edge hand-off over the tailnet
   };
 

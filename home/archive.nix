@@ -1,6 +1,5 @@
 { pkgs, lib, config, osConfig, ... }:
 let
-  archive = "${config.home.homeDirectory}/archive";
   # sops, not literals: make-public.sh's leak gate rejects any gmail address in the tree.
   secret = name: osConfig.sops.secrets.${name}.path;
 
@@ -95,7 +94,7 @@ let
 in
 {
   home.packages = with pkgs; [
-    isync rclone
+    rclone
     icloud-pull drive-pull drive-prune photo-merge takeout-photos digikam darktable czkawka exiftool
   ];
 
@@ -115,34 +114,4 @@ in
       failMsg = "Drive pull failed — journalctl --user -u drive-pull names the account; it may need drive-pull setup <alias>";
     })
   ];
-
-  # Pull-only archive of the Gmail `Keep-Archive` label. PullNew alone (no Gone/Flags)
-  # plus Expunge/Remove None means deleting or unlabelling mail in Gmail never touches
-  # the local copy — the point is to free Gmail after the pull.
-  xdg.configFile."isyncrc".text = ''
-    IMAPAccount gmail
-    Host imap.gmail.com
-    UserCmd "cat ${secret "gmail_user"}"
-    PassCmd "cat ${secret "gmail_app_password"}"
-    TLSType IMAPS
-    AuthMechs LOGIN
-
-    IMAPStore gmail-far
-    Account gmail
-
-    MaildirStore gmail-near
-    Path ${archive}/mail/gmail/
-    Inbox ${archive}/mail/gmail/INBOX
-    SubFolders Verbatim
-
-    Channel gmail-keep
-    Far :gmail-far:Keep-Archive
-    Near :gmail-near:Keep-Archive
-    Create Near
-    Sync PullNew
-    Expunge None
-    Remove None
-    CopyArrivalDate yes
-    SyncState *
-  '';
 }

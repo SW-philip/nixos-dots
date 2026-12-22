@@ -114,13 +114,13 @@ local defs = {
     eggclock = {
         title = "Egg clock",
         -- eggclock.py (home/waybar/scripts): "🥚 47 min to hatch", or on the hour what
-        -- hatched; the tooltip is the countdown line or the animal's lore
+        -- hatched; the tooltip is the countdown line and last hatch, or the animal's name and lore
         icon = function(f)
             local t = words(f)
             if t[1] == "🥚" and tonumber(t[2]) then return { glyph = t[1], value = t[2], role = "text" } end
             return { glyph = t[1] or "🥚", role = "live" }
         end,
-        buttons = {},
+        buttons = { { label = "Replay", cmd = "eggclock-replay" } },
     },
     mug = {
         title = "Mug",

@@ -55,6 +55,12 @@
 # Overlaps upstream PR 417 (touchpad gestures), whose Lua side is unfinished.
 # drop when: pinnacle handles touch gestures upstream.
 #
+# touch-cursor-follow.patch: gestures.patch warps the pointer to the first finger on
+# touch-down but never again, so dragging leaves the arrow (and the pointer an
+# X11 game sees) at the touch-down point. Warps it on that finger's motion too.
+# Applies after gestures.patch.
+# drop when: upstream moves the pointer with touch.
+#
 # osk-protocols.patch: Pinnacle advertises no virtual-keyboard,
 # input-method or text-input, so squeekboard can neither type nor tell when a
 # text field has focus. Registers Smithay's three.
@@ -139,6 +145,7 @@
       ./pinnacle/snap-groups.patch
       ./pinnacle/snowcap-stack.patch
       ./pinnacle/gestures.patch
+      ./pinnacle/touch-cursor-follow.patch
       ./pinnacle/osk-protocols.patch
       ./pinnacle/snowcap-layer-configure.patch
       ./pinnacle/output-resize-maximized.patch

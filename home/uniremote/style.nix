@@ -83,6 +83,14 @@ in
       -gtk-icon-size: 20px;
   }
 
+  /* Retro touchpad and its scroll strip. */
+  .ur-pad {
+      min-height: 120px;
+      background-color: alpha(${p.MOON}, 0.08);
+      border: 1px solid ${keyline};
+      border-radius: 18px 4px 18px 4px;
+  }
+
   /* Channels pane: attached to the remote's right edge. */
   .ur-pane {
       border-left: 1px solid ${keyline};

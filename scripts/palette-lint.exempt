@@ -12,7 +12,7 @@ home/zsh/default.nix  # zsh-highlight fallback when no palette var is exported
 home/zed/theme.nix  # fully transparent #00000000 is "no color", not a palette entry
 home/openrgb/rgb-reactive.nix  # black = LED off, hardware meaning
 home/nix-mark/mark.nix  # sed targets: the upstream Nix logo's own fill values
-hosts/retro/kiosk.nix  # --replace-fail strings must match Moonlight's source verbatim
+hosts/retro/kiosk.nix  # --replace-fail strings must match Moonlight's source verbatim; seasonal menu CSS copies assets/jellyfin/christmas.css
 pkgs/greeter/greeter/fallback-palette.sh  # greeter's palette when no theme file loads
 pkgs/greeter/greeter/palette.py  # greeter's palette when no theme file loads, plus brand constants
 pkgs/greeter/greeter/mark.py  # Nix logo fills the recolor step matches against
@@ -26,3 +26,4 @@ assets/horizn/horizn-mark-dark.svg  # brand art: the horizn mark's fixed sky/gra
 pkgs/horizn-plymouth/render.py  # brand art: the horizn mark's fixed colours (splash never follows the theme)
 modules/ersatztv-logos/src/christmas.py  # brand art: fixed festive colours for the channel logos and the Jellyfin poster
 assets/jellyfin/christmas.css  # seasonal Christmas red/green/gold for the Jellyfin web client, not the desktop theme
+assets/jellyfin/axolotl.css  # Kid's axolotl pink and pond colours for the Jellyfin web client, not the desktop theme

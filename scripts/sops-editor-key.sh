@@ -87,7 +87,8 @@ editor_identity() {
   [[ -n $pub ]] || die "no &editor in .sops.yaml"
   [[ -e $KEY ]] || die "$KEY missing; copy it from desktop (it's passphrase-encrypted)"
   identity=$($DECRYPT "$KEY")
-  [[ $(printf '%s\n' "$identity" | age-keygen -y) == "$pub" ]] || die "$KEY is not the &editor key"
+  # The file may hold more than one identity (e.g. a classical and a PQ key during a migration).
+  printf '%s\n' "$identity" | age-keygen -y | grep -qxF "$pub" || die "$KEY does not hold the &editor key"
 }
 
 # An empty HOME keeps sops from finding keys.txt or ~/.ssh/id_ed25519: only the editor key counts.

@@ -15,25 +15,20 @@ BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 from eggclock import LORE as DEFAULT_LORE
 from eggclock import LORE_FILE as LORE_JSON
+from eggclock import load_eggs, save_eggs
 
 RARITY_JSON = BASE_DIR / "eggclock-rarity.json"
 
 
 def load_current_sayings():
-    """Loads current sayings from JSON or falls back to defaults."""
-    if LORE_JSON.exists():
-        try:
-            return json.loads(LORE_JSON.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return dict(DEFAULT_LORE)
+    """The line on each of their eggs, changed or not."""
+    return {egg: line for egg, (_, line) in load_eggs(LORE_JSON)[0].items()}
 
 
 def save_sayings(sayings):
-    """Saves the lines that differ from hers; a reset animal drops out of the file."""
-    changed = {em: line for em, line in sayings.items() if line and line != DEFAULT_LORE.get(em)}
-    LORE_JSON.parent.mkdir(parents=True, exist_ok=True)
-    LORE_JSON.write_text(json.dumps(changed, ensure_ascii=False, indent=2), encoding="utf-8")
+    """Saves the lines that differ from hers; swapped and extra animals stay as they are."""
+    eggs, extra = load_eggs(LORE_JSON)
+    save_eggs({egg: (animal, sayings.get(egg, line)) for egg, (animal, line) in eggs.items()}, extra, LORE_JSON)
 
 
 def load_rarities():

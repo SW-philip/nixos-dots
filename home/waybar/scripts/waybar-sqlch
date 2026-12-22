@@ -253,12 +253,12 @@ RAIL = "--rail" in sys.argv[1:]
 
 def _rail_card(glyph: str, title: str, lines=(), cells=(), badges=(), note=None) -> dict:
     hero = {"type": "hero", "glyph": glyph, "title": title, "value": "",
-            "lines": [l for l in lines if l], "mark_line": 1,
+            "lines": [l for l in lines if l], "mark_line": 1, "accent": True,
             "badges": [{"text": b, "key": "SUN"} for b in badges if b]}
     blocks = [hero]
     cells = [c for c in cells if c and c[1]]
     if cells:
-        blocks += [{"type": "rule"}, {"type": "grid", "cells": cells}]
+        blocks += [{"type": "section", "label": "Details"}, {"type": "grid", "cells": cells}]
     if note:
         blocks += [{"type": "rule"}, {"type": "note", "text": note}]
     return {"tabs": [{"name": "Now", "blocks": blocks}]}
@@ -295,7 +295,7 @@ def _item_payload(resp: dict, item: dict, paused: bool) -> dict:
     label = line if len(line) <= 60 else line[:59] + "…"
     pos = _fmt_time(resp.get("position")) or "0:00"
     card = _rail_card(icon, title, lines=[artist, item.get("album")], cells=[
-        ["Status", "Paused" if paused else "Playing", True],
+        ["Status", "Paused" if paused else "Playing", True, "text" if paused else "live"],
         ["Source", str(item.get("source") or "").title()],
         ["Time", f"{pos} / {duration}" if duration else ""],
     ])
@@ -399,12 +399,12 @@ def status_payload() -> dict:
             base = _strip_live_qualifier(track)[0]
             card = _rail_card(icon, base, lines=[artist],
                               badges=([qualifier.title()] if qualifier else []) + genres, cells=[
-                ["Station", name, True], ["Status", "Paused" if paused else "Playing"],
+                ["Station", name, True, "accent"], ["Status", "Paused" if paused else "Playing", False, "text" if paused else "live"],
                 ["Plays", str(play_count)], ["Stream", _stream_host(url)],
             ])
         else:
             card = _rail_card(icon, name, lines=["No track info from this station"], cells=[
-                ["Status", "Paused" if paused else "Playing", True], ["Plays", str(play_count)],
+                ["Status", "Paused" if paused else "Playing", True, "text" if paused else "live"], ["Plays", str(play_count)],
                 ["Stream", _stream_host(url)],
             ])
         return _with_card({

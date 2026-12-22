@@ -149,6 +149,8 @@ in
 
   home.packages = with pkgs; [
     claude-code
+    helix            # modal; the scratch editor
+    micro            # ctrl-s/ctrl-c notepad feel
     telegram-desktop
     sqlch           # prepko only: it has a YouTube source, so never system-wide
     vespr            # writing page; a star comes out every ten minutes

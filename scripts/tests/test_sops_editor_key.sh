@@ -115,7 +115,7 @@ cp "$T/editor.txt" "$T/editor.txt.good"
 cp "$T/editor.txt.bad" "$T/editor.txt"
 run verify "$T/host.txt"
 assert_eq "wrong editor key: exit 1" 1 "$rc"
-assert_has "wrong editor key: says so" "is not the &editor key" "$out"
+assert_has "wrong editor key: says so" "does not hold the &editor key" "$out"
 cp "$T/editor.txt.good" "$T/editor.txt"
 
 # editor key in the anchor but dropped as a file recipient: verify must not fall back to keys.txt

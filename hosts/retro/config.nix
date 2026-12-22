@@ -3,6 +3,7 @@
   imports = [
     ./hardware.nix
     ./kiosk.nix
+    ./remote.nix
     ./idle-blank.nix
     ./dns-querylog.nix
     ../../roles/secure-boot.nix

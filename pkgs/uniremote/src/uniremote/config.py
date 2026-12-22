@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 import tomllib
 from pathlib import Path
 
@@ -30,6 +31,10 @@ class Config:
         self.samsung_ip = ""
         self.samsung_mac = ""
         self.roku_ip = ""
+        # retro's daemon address comes only from the Nix wrapper (the fleet inventory);
+        # save() rewrites the whole file, so a hand-edited [retro] section wouldn't survive
+        self.retro_ip = os.environ.get("UNIREMOTE_RETRO_IP", "")
+        self.retro_port = int(os.environ.get("UNIREMOTE_RETRO_PORT", "0") or 0)
         self.recent_roku_apps: list[str] = []
         self.favorite_roku_apps: list[str] = []
         self._load()

@@ -9,6 +9,7 @@ M.BROWSERS = {
     firefox = true, ["firefox-esr"] = true, librewolf = true, zen = true,
     floorp = true, ["chromium-browser"] = true, ["google-chrome"] = true,
     ["brave-browser"] = true,
+    ["org.eggclock.MyEggs"] = true, -- Kid's egg editor: all it does is take typing
 }
 
 local DIR = (os.getenv("HOME") or "") .. "/.config/squeekboard-gtk/glib-2.0/settings"

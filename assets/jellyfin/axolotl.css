@@ -1,0 +1,332 @@
+/* Axolotl for the Jellyfin web client, made for Kid: dark pond water
+   with kelp and bubbles, a pink-gilled top bar, round friendly titles, and a
+   little axolotl that pops up behind whichever card is selected. Set it the
+   same way as christmas.css: scripts/jellyfin-css.py assets/jellyfin/axolotl.css.
+
+   Written for the TV layout (.layout-tv, retro's Jellyfin Desktop) on
+   jellyfin-web 12.4; desktop and phone get the colours, cards and pond too.
+   The art is generated SVG in data: URIs, the font is inlined by
+   jellyfin-css.py; video playback is left alone. */
+
+@font-face {
+  font-family: "Nunito Black";
+  font-weight: 900;
+  font-display: swap;
+  src: url("./nunito-black.woff2") format("woff2");
+}
+
+/* ---- palette ----------------------------------------------------------- */
+
+:root {
+  --deep: #03111a;
+  --water: #062330;
+  --lagoon: #0a3440;
+  --moss: #0d3a33;
+  --kelp: #2f7d62;
+  --pink: #ff9ec7;
+  --pink-light: #ffd1e3;
+  --pink-deep: #e0548f;
+  --gill: #ff5f99;
+  --plum: #3b0f2c;
+  --plum-dark: #22081a;
+  --bubble: #bdf1f7;
+  --foam: #fff0f6;
+  --title-font: "Nunito Black", "Nunito", "Comfortaa", sans-serif;
+  --axo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 50'%3E %3Cpath d='M17 23 Q9 15 7 5' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M12 15 L7 13' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M10 10 L5 9' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M14 28 Q6 25 1 18' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M9 25 L5 28' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M5 22 L1 24' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M15 33 Q7 35 3 32' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M9 34 L7 38' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M47.0 23.0 Q55.0 15.0 57.0 5.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M52 15 L57 13' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M54 10 L59 9' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M50.0 28.0 Q58.0 25.0 63.0 18.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M55 25 L59 28' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M59 22 L63 24' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M49.0 33.0 Q57.0 35.0 61.0 32.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M55 34 L57 38' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E %3Cellipse cx='32' cy='31' rx='19' ry='15' fill='%23ffb6d3' stroke='%23d94d88' stroke-width='1.6'/%3E %3Cellipse cx='32' cy='25' rx='11' ry='5' fill='%23ffd6e6' opacity='.7'/%3E %3Cellipse cx='19.5' cy='35' rx='3.4' ry='2.2' fill='%23ff7fae' opacity='.65'/%3E %3Cellipse cx='44.5' cy='35' rx='3.4' ry='2.2' fill='%23ff7fae' opacity='.65'/%3E %3Ccircle cx='24' cy='29' r='2.8' fill='%232a0a1f'/%3E%3Ccircle cx='40' cy='29' r='2.8' fill='%232a0a1f'/%3E %3Ccircle cx='25' cy='28' r='.9' fill='%23fff'/%3E%3Ccircle cx='41' cy='28' r='.9' fill='%23fff'/%3E %3Cpath d='M27 36 Q32 40 37 36' fill='none' stroke='%232a0a1f' stroke-width='1.6' stroke-linecap='round'/%3E %3C/svg%3E");
+  --axo-peek: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 50'%3E %3Cpath d='M17 23 Q9 15 7 5' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M12 15 L7 13' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M10 10 L5 9' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M14 28 Q6 25 1 18' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M9 25 L5 28' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M5 22 L1 24' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M15 33 Q7 35 3 32' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M9 34 L7 38' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M47.0 23.0 Q55.0 15.0 57.0 5.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M52 15 L57 13' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M54 10 L59 9' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M50.0 28.0 Q58.0 25.0 63.0 18.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M55 25 L59 28' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M59 22 L63 24' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M49.0 33.0 Q57.0 35.0 61.0 32.0' fill='none' stroke='%23ff5f99' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M55 34 L57 38' stroke='%23ff5f99' stroke-width='2.4' stroke-linecap='round'/%3E %3Cellipse cx='32' cy='31' rx='19' ry='15' fill='%23ffb6d3' stroke='%23d94d88' stroke-width='1.6'/%3E %3Cellipse cx='32' cy='25' rx='11' ry='5' fill='%23ffd6e6' opacity='.7'/%3E %3Cellipse cx='19.5' cy='35' rx='3.4' ry='2.2' fill='%23ff7fae' opacity='.65'/%3E %3Cellipse cx='44.5' cy='35' rx='3.4' ry='2.2' fill='%23ff7fae' opacity='.65'/%3E %3Ccircle cx='24' cy='29' r='2.8' fill='%232a0a1f'/%3E%3Ccircle cx='40' cy='29' r='2.8' fill='%232a0a1f'/%3E %3Ccircle cx='25' cy='28' r='.9' fill='%23fff'/%3E%3Ccircle cx='41' cy='28' r='.9' fill='%23fff'/%3E %3Cpath d='M27 36 Q32 40 37 36' fill='none' stroke='%232a0a1f' stroke-width='1.6' stroke-linecap='round'/%3E %3Cg fill='%23ffb6d3' stroke='%23d94d88' stroke-width='1.4'%3E%3Cellipse cx='17' cy='46' rx='5' ry='3.6'/%3E%3Cellipse cx='47' cy='46' rx='5' ry='3.6'/%3E%3C/g%3E%3C/svg%3E");
+  --kelp-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='300'%3E %3Cg fill='none' stroke-linecap='round'%3E %3Cpath d='M30 310 Q8 240 34 180 Q56 120 30 60 Q22 40 34 22' stroke='%230f3d33' stroke-width='16'/%3E %3Cpath d='M190 310 Q210 250 186 200 Q166 150 192 110' stroke='%2312473a' stroke-width='13'/%3E %3Cpath d='M410 310 Q390 260 414 214 Q436 168 416 130 Q406 110 420 92' stroke='%230d3530' stroke-width='14'/%3E %3C/g%3E %3Cg fill='%230a2a2a'%3E%3Cellipse cx='70' cy='300' rx='46' ry='16'/%3E%3Cellipse cx='300' cy='302' rx='38' ry='12'/%3E%3Cellipse cx='450' cy='300' rx='30' ry='14'/%3E%3C/g%3E %3C/svg%3E");
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='10'%3E%3Cpath d='M0 0 Q10 10 20 5 T40 0 V10 H0 Z' fill='%23ff9ec7'/%3E%3C/svg%3E");
+
+  --jf-palette-primary-main: var(--pink) !important;
+  --jf-palette-primary-light: var(--pink-light) !important;
+  --jf-palette-primary-dark: var(--pink-deep) !important;
+  --jf-palette-primary-mainChannel: 255 158 199 !important;
+  --jf-palette-primary-contrastText: var(--plum) !important;
+  --jf-palette-secondary-main: var(--pink) !important;
+  --jf-palette-secondary-mainChannel: 255 158 199 !important;
+  --jf-palette-secondary-contrastText: var(--plum) !important;
+  --jf-palette-SnackbarContent-bg: var(--lagoon) !important;
+  --jf-palette-SnackbarContent-color: var(--foam) !important;
+}
+
+/* ---- shared looks ------------------------------------------------------ */
+
+.sectionTitle,
+:is(.layout-desktop, .layout-mobile) .detailRibbon .nameContainer > :first-child,
+.layout-tv .nameContainer > :first-child,
+.tvguide .tvGuideHeader::before {
+  font-family: var(--title-font);
+  font-weight: 900;
+  letter-spacing: .01em;
+  color: var(--foam) !important;
+  text-shadow: 0 3px 0 var(--plum), 0 0 14px color-mix(in srgb, var(--pink) 45%, transparent);
+}
+
+/* the play button over a card: a pink bubble */
+.cardOverlayContainer > .cardOverlayFab-primary {
+  background: radial-gradient(circle at 32% 28%, var(--pink-light), var(--pink) 45%, var(--pink-deep)) !important;
+  color: var(--plum) !important;
+  border: 2px solid var(--foam) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .5);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.cardOverlayContainer > .cardOverlayFab-primary:is(:hover, :focus) {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--pink) 75%, transparent), 0 4px 12px rgba(0, 0, 0, .5);
+}
+
+/* ---- pond -------------------------------------------------------------- */
+
+/* Pages are transparent over this fixed layer: light from the surface, a
+   scatter of bubbles, kelp along the bottom. Nothing moves; a repainting
+   full-screen layer would be slow on retro. */
+.backgroundContainer {
+  background:
+    radial-gradient(circle at 8% 70%, transparent 6px, color-mix(in srgb, var(--bubble) 45%, transparent) 7px, transparent 9px) 0 0 / 330px 330px,
+    radial-gradient(circle at 63% 22%, transparent 4px, color-mix(in srgb, var(--bubble) 40%, transparent) 5px, transparent 6.5px) 0 0 / 270px 270px,
+    radial-gradient(circle at 37% 48%, transparent 9px, color-mix(in srgb, var(--bubble) 30%, transparent) 10px, transparent 12px) 0 0 / 460px 460px,
+    radial-gradient(circle at 81% 83%, transparent 3px, color-mix(in srgb, var(--bubble) 50%, transparent) 4px, transparent 5.5px) 0 0 / 210px 210px,
+    var(--kelp-art) repeat-x left bottom / 520px 300px,
+    radial-gradient(ellipse 70% 45% at 50% -10%, color-mix(in srgb, var(--bubble) 16%, transparent), transparent),
+    repeating-linear-gradient(105deg, transparent 0 7%, color-mix(in srgb, var(--bubble) 4%, transparent) 7% 10%, transparent 10% 18%),
+    linear-gradient(var(--lagoon), var(--water) 45%, var(--deep)) !important;
+}
+.backgroundContainer.withBackdrop { opacity: .6 !important; }
+
+/* ---- top bar ----------------------------------------------------------- */
+
+/* TV: plum with a pink ripple along the bottom */
+.layout-tv .skinHeader-withBackground:not(.osdHeader) {
+  background:
+    var(--wave) repeat-x left bottom / 40px 10px,
+    linear-gradient(var(--plum-dark), var(--plum)) !important;
+  padding-bottom: 6px;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--pink) 22%, transparent);
+}
+.layout-tv .headerTabs .emby-tab-button {
+  color: var(--pink-light) !important;
+  font-family: var(--title-font);
+  border-radius: 2em;
+  margin: 0 .2em;
+}
+.layout-tv .headerTabs .emby-tab-button-active { color: var(--pink) !important; }
+.layout-tv .headerTabs .emby-tab-button:focus {
+  background: var(--pink) !important;
+  color: var(--plum) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pink) 60%, transparent);
+  transform: none;
+}
+
+/* desktop and phone: the same plum bar, not over a playing video */
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root {
+  background:
+    var(--wave) repeat-x left bottom / 40px 10px,
+    linear-gradient(var(--plum-dark), var(--plum)) !important;
+  color: var(--foam) !important;
+}
+header.MuiAppBar-root .MuiButtonBase-root:not(.MuiButton-colorPrimary) { color: var(--pink-light) !important; }
+header.MuiAppBar-root .MuiButton-root { border-radius: 2em; padding-inline: .9em; }
+header.MuiAppBar-root .MuiButton-colorPrimary {
+  background: var(--pink) !important;
+  color: var(--plum) !important;
+}
+
+/* ---- section titles ---------------------------------------------------- */
+
+.sectionTitle::before {
+  content: "";
+  display: inline-block;
+  width: 1.55em;
+  height: 1.2em;
+  margin-right: .35em;
+  vertical-align: -.2em;
+  background: var(--axo) no-repeat center / contain;
+}
+.sectionTitleTextButton,
+.btnFilter { color: var(--pink) !important; }
+
+/* ---- cards ------------------------------------------------------------- */
+
+/* Rounded, with a thin pond-green rim; selected: a pink ring, and an axolotl
+   pops up and hooks its hands over the card's top edge (left side, clear of
+   the unwatched-count badge). Cards come with contain: paint, which would
+   clip both. */
+.card { contain: layout style !important; }
+.cardBox { position: relative; }
+.cardBox:not(.visualCardBox) .cardScalable {
+  position: relative;
+  z-index: 1;
+  border-radius: .8em;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--kelp) 70%, transparent),
+    0 6px 16px rgba(0, 0, 0, .55);
+  overflow: hidden;
+  transition: box-shadow .15s ease;
+}
+.card:is(:focus, :hover) .cardScalable {
+  box-shadow:
+    0 0 0 4px var(--pink),
+    0 0 0 7px var(--plum),
+    0 0 18px 4px color-mix(in srgb, var(--pink) 45%, transparent) !important;
+}
+.cardBox:not(.visualCardBox)::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 10%;
+  width: 3.4em;
+  height: 2.65em;
+  background: var(--axo-peek) no-repeat center bottom / contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
+  opacity: 0;
+  transform: translateY(0);
+  transition: opacity .12s ease, transform .2s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+}
+.card:is(:focus, :hover) .cardBox:not(.visualCardBox)::before {
+  opacity: 1;
+  transform: translateY(-78%);
+}
+.cardText { color: var(--foam); }
+.cardText-first {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.cardText-secondary {
+  color: var(--pink-light) !important;
+  font-size: .85em;
+  opacity: .8;
+}
+
+/* TV: room above each row for the axolotl to climb into */
+.layout-tv .itemsContainer-tv { padding-top: 2.2em; }
+
+/* TV: a size down from Jellyfin's, five wide tiles across (as christmas.css) */
+.layout-tv .itemsContainer-tv > :is(.overflowBackdropCard, .overflowSmallBackdropCard) { width: 18.8vw; }
+.layout-tv .itemsContainer-tv > :is(.overflowPortraitCard, .overflowSquareCard) { width: 12.5vw; }
+.layout-tv .itemsContainer-tv > .backdropCard { width: 20%; }
+.layout-tv .itemsContainer-tv > :is(.portraitCard, .squareCard) { width: 14.2857%; }
+
+/* ---- home page --------------------------------------------------------- */
+
+/* Live TV shortcuts (Programs, Guide, ...): shiny pink pebbles */
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]) {
+  background: linear-gradient(var(--pink-light), var(--pink) 35%, var(--pink-deep)) !important;
+  color: var(--plum) !important;
+  font-family: var(--title-font);
+  border: 0 !important;
+  border-radius: 2em !important;
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--plum) 35%, transparent), 0 4px 10px rgba(0, 0, 0, .45) !important;
+  padding: .6em 1.3em !important;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]):is(:hover, :focus) {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 0 0 3px var(--foam), 0 0 18px color-mix(in srgb, var(--pink) 70%, transparent) !important;
+}
+
+/* ---- item pages -------------------------------------------------------- */
+
+.noBackdropTransparency .detailPageWrapperContainer { background: transparent !important; }
+:is(.layout-desktop, .layout-mobile) .detailRibbon {
+  background: linear-gradient(color-mix(in srgb, var(--plum-dark) 92%, transparent),
+                              color-mix(in srgb, var(--plum) 92%, transparent)) !important;
+  border-bottom: 3px solid var(--pink);
+  color: var(--foam);
+}
+:is(.layout-desktop, .layout-mobile) .detailPageSecondaryContainer {
+  background: linear-gradient(color-mix(in srgb, var(--deep) 82%, transparent),
+                              color-mix(in srgb, var(--water) 70%, transparent));
+}
+
+/* TV: the item page's buttons are pink pebbles when selected */
+.layout-tv .detailButton:focus,
+.layout-tv .button-flat:focus {
+  background: var(--pink) !important;
+  color: var(--plum) !important;
+  border-radius: 2em;
+}
+
+/* TV: bring back the title logo the layout hides (.hide when there is none) */
+.layout-tv .detailLogo:not(.hide) {
+  display: block !important;
+  position: absolute;
+  top: 12vh; right: 3%;
+  width: 18vw; height: 14vh;
+  background: no-repeat right center / contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .7));
+}
+
+/* ---- Live TV guide ----------------------------------------------------- */
+
+.tvguide .tvGuideHeader::before {
+  content: "";
+  display: block;
+  height: 2.6em;
+  margin: .8em 0 .2em 1em;
+  background: var(--axo) no-repeat left center / contain;
+}
+.tvguide .guide-date-tab-button {
+  background: color-mix(in srgb, var(--lagoon) 85%, transparent) !important;
+  border: 2px solid color-mix(in srgb, var(--pink) 40%, transparent) !important;
+  border-radius: 1.2em !important;
+  color: var(--pink-light) !important;
+  font-weight: bold;
+  margin: 0 .3em !important;
+}
+.tvguide .guide-date-tab-button:is(.emby-tab-button-active, :focus) {
+  background: var(--pink) !important;
+  border-color: var(--foam) !important;
+  color: var(--plum) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pink) 60%, transparent);
+}
+.tvguide :is(.guide-headerTimeslots, .guide-channelTimeslotHeader) {
+  background: color-mix(in srgb, var(--deep) 85%, transparent);
+  color: var(--foam);
+}
+.tvguide .guide-channelHeaderCell {
+  background: linear-gradient(90deg, var(--plum-dark), var(--plum)) !important;
+  border-color: color-mix(in srgb, var(--foam) 10%, transparent) !important;
+  border-left: 4px solid var(--pink) !important;
+}
+.tvguide .guideChannelNumber { color: var(--pink); font-weight: bold; }
+.tvguide .guideChannelName { color: var(--foam); }
+.tvguide .channelPrograms { border-color: color-mix(in srgb, var(--foam) 8%, transparent) !important; }
+.tvguide .programCell {
+  border-color: color-mix(in srgb, var(--foam) 12%, transparent) !important;
+  color: var(--foam);
+}
+.tvguide .channelPrograms:nth-child(odd) .programCell { background: color-mix(in srgb, var(--lagoon) 70%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(even) .programCell { background: color-mix(in srgb, var(--moss) 70%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(n) .programCell-active { background: color-mix(in srgb, var(--pink-deep) 38%, transparent) !important; }
+.tvguide .programCell-active { border-left: 3px solid var(--pink) !important; }
+.tvguide .channelPrograms:nth-child(n) .programCell:is(:hover, :focus) {
+  background: var(--pink) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pink) 60%, transparent);
+}
+.tvguide .programCell:is(:hover, :focus),
+.tvguide .programCell:is(:hover, :focus) * { color: var(--plum) !important; }
+.tvguide .guideProgramSecondaryInfo { color: var(--bubble); }
+
+/* ---- notifications ----------------------------------------------------- */
+
+:is(.toast, .MuiSnackbarContent-root) {
+  background: linear-gradient(135deg, var(--lagoon), var(--water)) !important;
+  color: var(--foam) !important;
+  border-left: 5px solid var(--pink);
+  border-radius: 1em !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5) !important;
+}
+
+/* ---- TV extras --------------------------------------------------------- */
+
+/* selected buttons and list rows elsewhere (settings, menus): pink */
+.layout-tv :is(.listItem, .actionSheetMenuItem, .emby-button):focus {
+  background: color-mix(in srgb, var(--pink) 85%, transparent) !important;
+  color: var(--plum) !important;
+}
+
+html.layout-tv,
+.layout-tv :is(.scrollY, .smoothScrollY) { scrollbar-width: none; }
+.layout-tv ::-webkit-scrollbar { width: 0; height: 0; }

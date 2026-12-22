@@ -1457,6 +1457,10 @@ local function typed(o, key)
     elseif key >= 0x20 and key < 0x7f then
         -- the Mod+Space that opened Horizon can leave a space behind
         if key == 0x20 and o.query == "" then return end
+        if key == 0x2f and o.query == "" and require("account").can("news") then -- "/"
+            M.close()
+            return require("centre").search()
+        end
         o.query = o.query .. string.char(key)
         find(o)
     end

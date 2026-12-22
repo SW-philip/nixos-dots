@@ -418,7 +418,7 @@ function block.hero(W, C, b, S)
     if glyph then
         table.insert(head, 1, glyph)
     elseif b.glyph then
-        table.insert(head, 1, run(W, str(b.glyph) .. "  ", C.mood_accent or C.light, 16, W.font.weight.NORMAL, MONO))
+        table.insert(head, 1, run(W, str(b.glyph) .. "  ", C.mood_accent or (b.accent and C.accent) or C.light, 16, W.font.weight.NORMAL, MONO))
     end
     local left = { W.row({ item_alignment = W.alignment.CENTER, children = head }) }
     for i, l in ipairs(type(b.lines) == "table" and b.lines or {}) do
@@ -508,7 +508,8 @@ function block.badges(W, C, b, S)
     return W.row({ spacing = 4, padding = { top = 4, right = 0, bottom = 0, left = 0 }, children = items })
 end
 
--- {label, value, marked?} cells, two to a row; the label sits small above the value.
+-- {label, value, marked?, role?} cells, two to a row; the label sits small above the value.
+-- role ("live", "accent", ...) colours the value in that theme colour.
 function block.grid(W, C, b)
     local cells, rows = type(b.cells) == "table" and b.cells or {}, {}
     for i = 1, #cells, 2 do
@@ -520,7 +521,8 @@ function block.grid(W, C, b)
                 spacing = 1,
                 children = c and {
                     run(W, str(c[1]), C.dim, 11, W.font.weight.NORMAL),
-                    run(W, str(c[2]), c[3] and C.light or C.text, 13, c[3] and W.font.weight.SEMIBOLD or W.font.weight.NORMAL),
+                    run(W, str(c[2]), type(c[4]) == "string" and type(C[c[4]]) == "table" and C[c[4]].red and C[c[4]]
+                        or c[3] and C.light or C.text, 13, c[3] and W.font.weight.SEMIBOLD or W.font.weight.NORMAL),
                 } or {},
             })
         end

@@ -1,0 +1,24 @@
+diff --git a/src/input.rs b/src/input.rs
+index b6f5eed..2d918ad 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -1353,6 +1353,19 @@ impl State {
+             return;
+         }
+ 
++        // The cursor went to the first finger on touch-down; keep it there as the
++        // finger drags, or the arrow and the pointer an X11 client sees stay behind.
++        if self.pinnacle.touch_positions.first().is_some_and(|(s, _)| *s == event.slot())
++            && !touch.is_grabbed()
++            && self
++                .pinnacle
++                .seat
++                .get_pointer()
++                .is_some_and(|pointer| !pointer.is_grabbed())
++        {
++            self.warp_cursor_to_global_loc(touch_loc);
++        }
++
+         let focus = self.pinnacle.pointer_contents_under(touch_loc);
+ 
+         touch.motion(

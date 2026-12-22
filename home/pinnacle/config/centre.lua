@@ -18,6 +18,7 @@ M.FEEDS = {
 local NEWS_STALE = 30 * 60
 local NEWS_FRESH = 36 * 3600 -- older stories drop out
 local PER_SOURCE = 6
+local NEWS_KEPT = 30 * 86400 -- how far back the search goes
 
 local function cache_dir()
     return (os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") or "") .. "/.cache") .. "/pinnacle-horizon"
@@ -95,6 +96,7 @@ M.TIPS = {
     { "Horizon", "Start typing while Horizon is open to search every app." },
     { "Horizon", "Tap the middle of the moon for another; a headline's button opens the story." },
     { "Horizon", "Settings › Look › Launcher picks quotes, news or tips for this spot." },
+    { "Horizon", "Find any headline from the last month by keyword; / does it from here too.", bind = "Search the news" },
     { "Rail", "Settings › Look › Icons hides the rail icons you never use." },
     { "Touch", "Swipe in from the left edge to bring a parked window back.", touch = true },
     { "Touch", "Swipe in from the top edge for the control panel.", touch = true },
@@ -172,7 +174,10 @@ function M.tips(chips, can, list)
     return out
 end
 
-local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " " }
+local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ",
+    lsquo = "‘", rsquo = "’", ldquo = "“", rdquo = "”", ndash = "–", mdash = "—", hellip = "…",
+    ntilde = "ñ", aacute = "á", eacute = "é", iacute = "í", oacute = "ó", uacute = "ú", egrave = "è", agrave = "à",
+    ccedil = "ç", atilde = "ã", auml = "ä", ouml = "ö", uuml = "ü", euml = "ë", iuml = "ï", ecirc = "ê", ocirc = "ô" }
 
 local function unescape(s)
     s = s:gsub("^%s*<!%[CDATA%[(.-)%]%]>%s*$", "%1")
@@ -205,7 +210,7 @@ function M.rfc822(s)
     return t
 end
 
--- Pure: an RSS document's items, { title, link, time }.
+-- Pure: an RSS document's items, { title, link, time, about }.
 function M.parse_rss(xml)
     local out = {}
     for item in (xml or ""):gmatch("<item[^>]*>(.-)</item>") do
@@ -213,7 +218,8 @@ function M.parse_rss(xml)
         local link = item:match("<link[^>]*>(.-)</link>")
         if title then
             out[#out + 1] = { title = unescape(title), link = link and unescape(link) or nil,
-                time = M.rfc822(item:match("<pubDate>(.-)</pubDate>")) }
+                time = M.rfc822(item:match("<pubDate>(.-)</pubDate>")),
+                about = unescape(item:match("<description[^>]*>(.-)</description>") or "") }
         end
     end
     return out
@@ -236,6 +242,107 @@ local function file_age(path)
     return m and os.time() - m or nil
 end
 
+local function archive_file() return cache_dir() .. "/news-archive.tsv" end
+
+-- Pure: the archive's text as stories, { time, slug, link, title, about }.
+function M.parse_archive(text)
+    local out = {}
+    for line in (text or ""):gmatch("[^\n]+") do
+        local time, slug, link, title, about = line:match("^(%d+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+        if time then
+            out[#out + 1] = { time = tonumber(time), slug = slug, link = link, title = title, about = about }
+        end
+    end
+    return out
+end
+
+-- Pure: the archive with the feeds' stories ({ slug, items }) added, newest first,
+-- one per link. A story seen again takes the feed's wording; one with no date of
+-- its own keeps the time it was first seen.
+function M.merge(old, feeds, now)
+    local by, out = {}, {}
+    for _, s in ipairs(old) do by[s.link] = s end
+    for _, f in ipairs(feeds) do
+        for _, it in ipairs(f.items) do
+            if it.link and it.link ~= "" then
+                local had = by[it.link]
+                by[it.link] = { time = it.time or had and had.time or now, slug = f.slug, link = it.link,
+                    title = it.title, about = it.about or "" }
+            end
+        end
+    end
+    for _, s in pairs(by) do
+        if now - s.time < NEWS_KEPT then out[#out + 1] = s end
+    end
+    table.sort(out, function(a, b)
+        if a.time ~= b.time then return a.time > b.time end
+        return a.link < b.link
+    end)
+    return out
+end
+
+local function read(path)
+    local f = io.open(path)
+    local text = f and f:read("a")
+    if f then f:close() end
+    return text
+end
+
+local function write(path, text)
+    local f = assert(io.open(path .. ".part", "w"))
+    f:write(text)
+    f:close()
+    assert(os.rename(path .. ".part", path))
+end
+
+-- Every story still kept, the feeds' current ones saved among them.
+function M.archive()
+    local feeds = {}
+    for _, f in ipairs(M.FEEDS) do
+        local xml = read(M.news_file(f[1]))
+        if xml then feeds[#feeds + 1] = { slug = f[1], items = M.parse_rss(xml) } end
+    end
+    if #feeds == 0 then return {} end
+    local all = M.merge(M.parse_archive(read(archive_file())), feeds, os.time())
+    local lines = {}
+    for i, s in ipairs(all) do
+        lines[i] = table.concat({ math.floor(s.time), s.slug, s.link, s.title, s.about }, "\t") .. "\n"
+    end
+    write(archive_file(), table.concat(lines))
+    return all
+end
+
+-- Pure: a story as a rofi row: its age first, where a long headline can't push it
+-- off, and the outlet's icon; the outlet's name and the summary are searched but not
+-- shown (rofi's `meta`).
+function M.row(s, name, logo, now)
+    return M.ago(s.time, now) .. "  ·  " .. s.title .. "\0"
+        .. (logo and "icon\x1f" .. logo .. "\x1f" or "") .. "meta\x1f" .. name .. " " .. s.about .. "\n"
+end
+
+-- Every kept headline in a list that narrows as keywords are typed; picking one
+-- opens the story.
+function M.search()
+    M.refresh_news()
+    local names, logos = {}, {}
+    for _, f in ipairs(M.FEEDS) do names[f[1]], logos[f[1]] = f[2], M.outlet_logo(f[1]) end
+    local rows, links, now = {}, {}, os.time()
+    for i, s in ipairs(M.archive()) do
+        rows[i] = M.row(s, names[s.slug] or s.slug, logos[s.slug], now)
+        links[i] = s.link .. "\n"
+    end
+    local spawn = require("pinnacle.process").spawn
+    if #rows == 0 then
+        return spawn({ "notify-send", "-a", "pinnacle", "-u", "low", "News", "No headlines yet, fetching them now" })
+    end
+    local base = cache_dir() .. "/news-search"
+    write(base .. ".rows", table.concat(rows))
+    write(base .. ".links", table.concat(links))
+    spawn({ "sh", "-c", [[
+        i=$(menu --dmenu --index --words --prompt "News " --placeholder "Keywords" --width 90 --lines 12 < "$1.rows") || exit 0
+        [ "$i" -ge 0 ] && exec xdg-open "$(sed -n "$((i + 1))p" "$1.links")"]], "sh", base })
+end
+
 -- Fetch the stale feeds in the background, one curl each so a dead outlet
 -- doesn't hold up the rest.
 function M.refresh_news()
@@ -249,6 +356,9 @@ function M.refresh_news()
         end
     end
     if #jobs == 0 then return end
+    -- a fetch replaces the feed, and with it the stories that have left it
+    local ok, err = pcall(M.archive)
+    if not ok then print("news archive: " .. tostring(err)) end
     require("pinnacle.process").spawn({ "sh", "-c",
         "mkdir -p '" .. cache_dir() .. "' && " .. table.concat(jobs, " ") .. " wait" })
 end

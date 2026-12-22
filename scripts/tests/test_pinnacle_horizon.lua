@@ -287,6 +287,14 @@ check("their times are UTC", items[1].time == 1796842800 and items[2].time == ni
     tostring(items[1].time))
 check("named zones count", centre.rfc822("Wed, 09 Dec 2026 18:32:09 EST") == centre.rfc822("Wed, 09 Dec 2026 23:32:09 GMT"))
 local now = 1796842800
+local kept = centre.merge({ { time = now - 40 * 86400, slug = "npr", link = "old", title = "Old", about = "" },
+    { time = now - 86400, slug = "npr", link = "https://n.pr/b", title = "Was", about = "" } },
+    { { slug = "npr", items = items } }, now)
+check("the archive adds new stories, updates known ones and drops old ones", #kept == 2
+    and kept[1].link == "https://n.pr/a" and kept[2].title == "A second story" and kept[2].time == now - 86400)
+check("the archive reads back", centre.parse_archive("5\tnpr\tl\tT\t\nbad\n")[1].title == "T")
+check("a row hides its summary", centre.row({ title = "T", time = now, about = "words" }, "NPR", "/i.png", now)
+    == "just now  ·  T\0icon\x1f/i.png\x1fmeta\x1fNPR words\n")
 local mix = centre.interleave({
     { name = "A", items = { { title = "a1", time = now - 60 }, { title = "a2", time = now - 120 }, { title = "a3", time = now - 180 } } },
     { name = "B", logo = "/b.png", items = { { title = "old", time = now - 3 * 86400 }, { title = "b1", time = now - 30 } } },

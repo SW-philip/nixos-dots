@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import socket
 import threading
 import xml.etree.ElementTree as ET
@@ -165,3 +166,78 @@ def discover_roku(timeout: int = 3) -> str | None:
 
 def discover_samsung(timeout: int = 3) -> str | None:
     return _ssdp_discover(SAMSUNG_ST, timeout)
+
+
+class RetroAPI:
+    """retro's tablet-remote daemon (scripts/retro-remote.py): one JSON object per
+    line over a persistent TCP socket shared by the GUI's worker threads."""
+
+    TIMEOUT = 3
+
+    def __init__(self, ip: str, port: int):
+        self.ip = ip
+        self.port = port
+        self._sock: socket.socket | None = None
+        self._file = None
+        self._lock = threading.Lock()
+
+    def _close(self):
+        if self._sock is not None:
+            self._sock.close()
+        self._sock = self._file = None
+
+    def _connect(self):
+        self._sock = socket.create_connection((self.ip, self.port), timeout=self.TIMEOUT)
+        self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self._file = self._sock.makefile("rwb")
+
+    def _exchange(self, request: dict) -> dict:
+        if self._sock is None:
+            self._connect()
+        self._file.write(json.dumps(request).encode() + b"\n")
+        self._file.flush()
+        line = self._file.readline()
+        if not line:
+            raise ConnectionError("retro closed the connection")
+        return json.loads(line)
+
+    def send(self, cmd: str, **args) -> dict:
+        request = {"cmd": cmd, **args}
+        with self._lock:
+            try:
+                reply = self._exchange(request)
+            except (OSError, ValueError):
+                # the daemon restarts on deploys and the tablet sleeps: reconnect once
+                self._close()
+                try:
+                    reply = self._exchange(request)
+                except (OSError, ValueError):
+                    self._close()
+                    raise
+        if not reply.get("ok"):
+            raise RuntimeError(reply.get("error", "request failed"))
+        return reply
+
+    def key(self, name: str):
+        self.send("key", name=name)
+
+    def type_text(self, text: str):
+        self.send("type", text=text)
+
+    def move(self, dx: int, dy: int):
+        self.send("move", dx=dx, dy=dy)
+
+    def click(self, button: str = "l"):
+        self.send("click", button=button)
+
+    def scroll(self, dy: int, dx: int = 0):
+        self.send("scroll", dy=dy, dx=dx)
+
+    def launch(self, app: str):
+        self.send("launch", app=app)
+
+    def quit(self):
+        self.send("quit")
+
+    def status(self) -> dict:
+        return self.send("status")

@@ -112,9 +112,21 @@ in
     # `ember-mug set/get` without -m scans and can grab a stale, unpaired
     # BlueZ device object (from a prior BLE address rotation) instead of the
     # already-bonded 00:00:00:00:00:01 — connects then gets aborted locally.
-    # Pinning -m skips the scan-match and goes straight to the known device.
-    ember-mug = "ember-mug -m 00:00:00:00:00:01";
+    # Pinning -m skips the scan-match and goes straight to the known device
+    # (see the ember-mug function in initContent below).
   };
+
+  # -m is a per-subcommand option (`ember-mug get -m MAC`), so it has to be
+  # spliced in after the subcommand; a plain alias put it before and argparse
+  # rejected the MAC as an unknown command.
+  programs.zsh.initContent = ''
+    ember-mug() {
+      case "$1" in
+        info|poll|get|set) local sub=$1; shift; command ember-mug "$sub" -m 00:00:00:00:00:01 "$@" ;;
+        *) command ember-mug "$@" ;;
+      esac
+    }
+  '';
 
   ########################################
   # Claude settings.json: ~/nixos here is an NFS mount from desktop, and a stale

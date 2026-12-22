@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ports, ... }:
+{ config, pkgs, lib, ports, inventory, ... }:
 {
   imports = [
     ./common.nix
@@ -17,6 +17,18 @@
     ../modules/qbittorrent.nix
     ../modules/syncthing.nix
     ../modules/tailscale.nix
+  ];
+
+  # uniremote reaches retro's tablet-remote daemon at the fleet address; the overlay
+  # is global, so the session toggle and the home packages get the same build.
+  # mkAfter: the flake's own overlay (re)defines uniremote and must run first.
+  nixpkgs.overlays = lib.mkAfter [
+    (_final: prev: {
+      uniremote = prev.uniremote.override {
+        retroIp = inventory.retro.ip;
+        retroPort = ports.retro-remote;
+      };
+    })
   ];
 
   ############################################################

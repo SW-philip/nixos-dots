@@ -74,7 +74,8 @@ in builtins.toJSON {
     { type = "host"; key = "󰋑  Host"; }
     { type = "cpu"; key = "󰻠  CPU"; }
     { type = "gpu"; key = "󰾲  GPU"; }
-    { type = "os"; key = "󱄅  OS"; }
+    { type = "command"; key = "󱄅  OS"; text = "${s.os}"; }
+    { type = "command"; key = "󰖜  horizn"; text = "${s.blend}"; }
     { type = "kernel"; key = "󰻀  Kernel"; }
     { type = "command"; key = "󰜗  Lix"; text = "${s.lix}"; }
     { type = "uptime"; key = "󰔛  Uptime"; }

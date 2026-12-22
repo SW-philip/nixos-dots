@@ -11,6 +11,19 @@ let
       fi
     '';
 
+    # horizn sits on NixOS, it isn't a separate OS: os-release keeps the NixOS
+    # release inside VERSION's parentheses ("2026.12.18 (NixOS 27.05 Axolotl)").
+    os = pkgs.writeShellScript "ff-os" ''
+      . /etc/os-release
+      v=''${VERSION#*\(}; v=''${v%\)}
+      [[ $v == NixOS* ]] && echo "$v" || echo "$PRETTY_NAME"
+    '';
+
+    blend = pkgs.writeShellScript "ff-blend" ''
+      . /etc/os-release
+      echo "$VERSION_ID · A Premium Blend of NixOS"
+    '';
+
     lix = pkgs.writeShellScript "ff-lix" "nix --version 2>&1 | head -1 | awk '{print $NF}'";
 
     rebuild = pkgs.writeShellScript "ff-rebuild" ''

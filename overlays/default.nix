@@ -17,6 +17,7 @@ let
     ./yt-dlp.nix
     ./pinnacle.nix
     ./darktable-ai.nix
+    ./protonmail-bridge.nix
   ];
 in
 prev.lib.composeManyExtensions overlays final prev

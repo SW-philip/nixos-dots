@@ -1,5 +1,5 @@
 # retro and pi: no home-manager, deployed from desktop over ssh.
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, inputs, ... }:
 let
   user = config.myConfig.user;
 in
@@ -23,9 +23,16 @@ in
   environment.systemPackages = [ pkgs.fastfetch pkgs.ghostty.terminfo ];
   environment.shellAliases.ff = "fastfetch";
 
-  sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+  # A post-quantum (age1pq) identity generated on the host; the SSH host key can't be one.
+  # A missing file must fail activation, not mint a key nothing is encrypted to.
+  sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+  sops.age.generateKey = false;
+  sops.age.sshKeyPaths = [ ];
 
   services.tailscale.enable = true;
+  # 26.05's 1.104 has no ML-KEM layer; peers need >= 1.106 for a post-quantum handshake.
+  # drop when: retro and pi move to 26.11.
+  services.tailscale.package = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.tailscale;
   networking.firewall.checkReversePath = "loose";
 
   # Logs in RAM (SD card on the pi, idle fleet-status chatter on retro's SSD);

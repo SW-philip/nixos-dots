@@ -1,15 +1,144 @@
 diff --git a/components/BaseScene.xml b/components/BaseScene.xml
-index 758e8967..381c91ed 100644
+index 758e8967..665fbb2e 100644
 --- a/components/BaseScene.xml
 +++ b/components/BaseScene.xml
-@@ -1,6 +1,7 @@
- <?xml version="1.0" encoding="utf-8"?>
+@@ -2,6 +2,8 @@
  <component name="BaseScene" extends="Scene">
    <children>
-+    <Poster id="christmasBackdrop" uri="pkg:/images/christmas/app-bg.jpg" width="1920" height="1080" />
      <Poster id="imageBackground" uri="" opacity=".2" width="1920" height="1080" />
++    <!-- christmas: over the chosen background image, as the web theme's sky is -->
++    <Poster id="christmasBackdrop" uri="pkg:/images/christmas/app-bg.jpg" width="1920" height="1080" />
      <Group id="content" />
      <JFOverhang id="overhang" />
+     <AudioMiniPlayer id="audioMiniPlayer" translation="[0, 935]" />
+diff --git a/components/JFOverhang.bs b/components/JFOverhang.bs
+index 372b79d8..b7c4beeb 100644
+--- a/components/JFOverhang.bs
++++ b/components/JFOverhang.bs
+@@ -13,6 +13,10 @@ sub init()
+ 
+     ' save node references
+     m.title = m.top.findNode("overlayTitle")
++    titleFont = CreateObject("roSGNode", "Font") ' christmas: the web's title face
++    titleFont.uri = "pkg:/images/christmas/title.ttf"
++    titleFont.size = 56
++    m.title.font = titleFont
+     m.overlayRightGroup = m.top.findNode("overlayRightGroup")
+     m.slideDownAnimation = m.top.findNode("slideDown")
+     m.slideUpAnimation = m.top.findNode("slideUp")
+diff --git a/components/home/Home.xml b/components/home/Home.xml
+index 47d91c39..8d13c473 100644
+--- a/components/home/Home.xml
++++ b/components/home/Home.xml
+@@ -33,7 +33,7 @@
+       rowFocusAnimationStyle="fixedFocusWrap"
+       itemComponentName="HomeItem"
+       numRows="2"
+-      rowLabelOffset="[[0,20]]" />
++      rowLabelOffset="[[20,20]]" />
+     <OptionsSlider id="options" />
+ 
+     <Animation id="toggleButtonsAnimation" duration=".7" repeat="false" easeFunction="linear">
+diff --git a/components/home/HomeItem.bs b/components/home/HomeItem.bs
+index 9c82997e..c9ed4d0e 100644
+--- a/components/home/HomeItem.bs
++++ b/components/home/HomeItem.bs
+@@ -15,9 +15,29 @@ const ITEM_ICON_TOP = 85
+ sub init()
+     findNodes()
+     m.itemPoster.observeField("loadStatus", "onPosterLoadStatusChanged")
++    ' christmas: the ribbon frame and the peppermint ring follow the poster's size
++    m.xmasFrame = m.top.findNode("xmasFrame")
++    m.xmasRing = m.top.findNode("xmasRing")
++    if CreateObject("roDeviceInfo").GetUIResolution().name <> "FHD"
++        ' 9-patch borders don't scale with the layout: HD screens get 2/3-size rings
++        m.xmasFrame.uri = "pkg:/images/christmas/frame-hd.9.png"
++        m.xmasRing.uri = "pkg:/images/christmas/peppermint-hd.9.png"
++    end if
++    m.itemPoster.observeField("width", "sizeXmasFrames")
++    m.itemPoster.observeField("height", "sizeXmasFrames")
++    sizeXmasFrames() ' wide tiles keep the poster's default size, so no change fires for them
+     setColors()
+ end sub
+ 
++sub sizeXmasFrames()
++    w = m.itemPoster.width
++    h = m.itemPoster.height
++    m.xmasFrame.width = w + 58
++    m.xmasFrame.height = h + 58
++    m.xmasRing.width = w + 68
++    m.xmasRing.height = h + 68
++end sub
++
+ sub setColors()
+     if not isAllValid([m.itemProgress, m.itemProgressBackground, m.backdrop]) then findNodes()
+ 
+@@ -124,7 +144,7 @@ sub itemContentChanged()
+ 
+     m.itemText.maxWidth = itemData.imageWidth
+     m.itemText.height = 34
+-    m.itemText.font.size = 25
++    m.itemText.font.size = 28 ' christmas: plain and a little larger, as the web's
+     m.itemText.horizAlign = "left"
+     m.itemText.vertAlign = "bottom"
+ 
+@@ -506,6 +526,7 @@ end sub
+ '
+ ' Enable title scrolling based on item Focus
+ sub focusChanged()
++    m.xmasRing.visible = m.top.itemHasFocus
+     m.itemText.repeatCount = m.top.itemHasFocus ? - 1 : 0
+     m.itemTextExtra.repeatCount = m.top.itemHasFocus ? - 1 : 0
+ end sub
+diff --git a/components/home/HomeItem.xml b/components/home/HomeItem.xml
+index 6ea2fea9..9ede1780 100644
+--- a/components/home/HomeItem.xml
++++ b/components/home/HomeItem.xml
+@@ -1,6 +1,8 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <component name="HomeItem" extends="Group">
+   <children>
++    <Poster id="xmasFrame" uri="pkg:/images/christmas/frame.9.png" translation="[-29,-29]" />
++    <Poster id="xmasRing" uri="pkg:/images/christmas/peppermint.9.png" translation="[-34,-34]" visible="false" />
+     <Rectangle id="backdrop" width="464" height="261" />
+     <Poster id="itemIcon" width="100" height="100" translation="[190,85]" loadDisplayMode="scaleToFit" />
+     <Poster id="itemPoster" width="464" height="261" loadDisplayMode="scaleToZoom">
+diff --git a/components/home/HomeRows.bs b/components/home/HomeRows.bs
+index e42dad79..4538b49c 100644
+--- a/components/home/HomeRows.bs
++++ b/components/home/HomeRows.bs
+@@ -59,11 +59,15 @@ sub loadLibraries()
+ end sub
+ 
+ sub updateSize()
+-    m.top.translation = [111, 180]
++    ' christmas: the rows start 20 px further left and their tiles 20 px in, so
++    ' the first tile's ring isn't clipped by the row's edge; 20 px = the gap
++    ' between tiles, so a wrapping row's last tile stays out of sight
++    m.top.translation = [91, 180]
+     itemHeight = 330
+ 
+     'Set width of Rows to cut off at edge of Safe Zone
+-    m.top.itemSize = [1703, itemHeight]
++    m.top.itemSize = [1723, itemHeight]
++    m.top.focusXOffset = [20]
+ 
+     ' spacing between rows
+     m.top.itemSpacing = [0, 105]
+@@ -74,6 +78,13 @@ sub updateSize()
+     ' Default size to wide poster, the most used size
+     m.top.rowItemSize = homeRowItemSizes.WIDE_POSTER
+ 
++    ' christmas: each tile draws its own peppermint ring; row titles in the web's title face
++    m.top.drawFocusFeedback = false
++    labelFont = CreateObject("roSGNode", "Font")
++    labelFont.uri = "pkg:/images/christmas/title.ttf"
++    labelFont.size = 44
++    m.top.rowLabelFont = labelFont
++
+     m.top.visible = true
+ end sub
+ 
 diff --git a/components/liveTv/ChannelInfo.bs b/components/liveTv/ChannelInfo.bs
 index 4d652e4d..9576dde1 100644
 --- a/components/liveTv/ChannelInfo.bs
@@ -89,7 +218,7 @@ index a803dd17..e16eefad 100644
      <Animation id="gridMoveAnimation" duration="1" repeat="false" easeFunction="outQuad">
        <Vector2DFieldInterpolator id="gridMoveAnimationPosition" key="[0.0, 0.5]" fieldToInterp="scheduleGrid.translation" />
 diff --git a/settings/settings.json b/settings/settings.json
-index 161acd3f..537729b6 100644
+index 161acd3f..a08fdfd7 100644
 --- a/settings/settings.json
 +++ b/settings/settings.json
 @@ -494,28 +494,28 @@
@@ -173,7 +302,7 @@ index 161acd3f..537729b6 100644
                  "settingName": "colorHomeRowHeaders",
                  "type": "colorgrid",
 -                "default": "#FFFFFF"
-+                "default": "#FFD640"
++                "default": "#FFF6E6"
                },
                {
                  "title": "Row Item Background",
@@ -205,7 +334,7 @@ index 161acd3f..537729b6 100644
                  "settingName": "colorHomeRowItemSubtitle",
                  "type": "colorgrid",
 -                "default": "#777777"
-+                "default": "#CFE3D4"
++                "default": "#FFF2A8"
                },
                {
                  "title": "Row Item Title",

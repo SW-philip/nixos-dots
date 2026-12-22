@@ -1,4 +1,4 @@
-{ lib, python3Packages, gtk4, libadwaita, adwaita-icon-theme, gobject-introspection, wrapGAppsHook3
+{ lib, retroIp ? "", retroPort ? 0, python3Packages, gtk4, libadwaita, adwaita-icon-theme, gobject-introspection, wrapGAppsHook3
 , makeDesktopItem, copyDesktopItems }:
 
 python3Packages.buildPythonApplication {
@@ -30,6 +30,9 @@ python3Packages.buildPythonApplication {
   # back to the ambient session theme (or nothing, on a lean session).
   preFixup = ''
     gappsWrapperArgs+=(--prefix XDG_DATA_DIRS : "${adwaita-icon-theme}/share")
+    ${lib.optionalString (retroIp != "") ''
+      gappsWrapperArgs+=(--set UNIREMOTE_RETRO_IP ${retroIp} --set UNIREMOTE_RETRO_PORT ${toString retroPort})
+    ''}
   '';
 
   nativeCheckInputs = with python3Packages; [
@@ -53,6 +56,7 @@ python3Packages.buildPythonApplication {
     "uniremote.widgets"
     "uniremote.views.samsung"
     "uniremote.views.roku"
+    "uniremote.views.retro"
     "uniremote.preferences"
     "uniremote.status"
     "uniremote.tablet"
@@ -62,7 +66,7 @@ python3Packages.buildPythonApplication {
   ];
 
   meta = with lib; {
-    description = "GTK4 + libadwaita Roku/Samsung remote";
+    description = "GTK4 + libadwaita retro/Roku remote";
     platforms = platforms.linux;
   };
 }

@@ -15,16 +15,22 @@ return function(make)
 
     local function add(output)
         local name = output.name
-        if handles[name] or pending[name] or not output:enabled() then return end
+        if handles[name] or pending[name] then return end
+        -- Claim the name before anything yields: re-enabling an output fires
+        -- move and focused together, and a second add() slipping past the
+        -- check above while this one waits on the API places a second layer.
+        local token = {}
+        pending[name] = token
+        if not output:enabled() then pending[name] = nil; return end
         -- make() makes API calls; at startup an error here would abort the whole
         -- config and Pinnacle would fall back to its defaults.
         local ok, args = pcall(make, output)
+        if pending[name] ~= token then return end -- disconnected meanwhile
         if not ok then
+            pending[name] = nil
             print("per_output: " .. name .. ": " .. tostring(args))
             return
         end
-        local token = {}
-        pending[name] = token
         args.output = name
         place(args, function(handle)
             if pending[name] == token then

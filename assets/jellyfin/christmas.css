@@ -1,154 +1,527 @@
-/* Christmas for the Jellyfin web client: Dashboard → Branding → Custom CSS
-   (scripts/jellyfin-css.py puts this there). Night sky, a red top bar with
-   lights, festive titles and ribboned cards everywhere but video playback,
-   plus a full makeover of the Live TV guide. Selectors match the React client
-   in jellyfin-web 12.4, not the legacy classes in its CSS. Images are data:
-   URIs because the browser, not the server, fetches them. Jellyfin keeps a few
-   recent pages in the DOM with .hide, hence :not(.hide) on #videoOsdPage. */
+/* Christmas for the Jellyfin web client, set as Dashboard → Branding → Custom
+   CSS by scripts/jellyfin-css.py. A night sky with snow, a red top bar strung
+   with lights, festive titles, ribbon-framed cards, a tree behind the home
+   page and a made-over Live TV guide; video playback is left alone.
 
-/* ---- night sky and snow behind every page ------------------------------ */
+   Selectors target jellyfin-web 12.4: the React client on desktop and phone
+   (.layout-desktop, .layout-mobile) and the older markup of the TV layout
+   (.layout-tv, retro's Jellyfin Desktop). Images are data: URIs and the font
+   is inlined by jellyfin-css.py, because browsers fetch them, not the server.
+   Jellyfin keeps recent pages in the DOM with .hide, hence the
+   :not(.hide) on #videoOsdPage. */
 
-/* pages are transparent; Jellyfin paints this fixed layer behind them */
+@font-face {
+  font-family: "Mountains of Christmas";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./mountains-of-christmas-700.woff2") format("woff2");
+}
+
+/* ---- palette ----------------------------------------------------------- */
+
+:root {
+  --night-top: #0a1630;
+  --night-mid: #10284a;
+  --night-low: #163a3a;
+  --red-dark: #5c0a14;
+  --red: #8e1424;
+  --red-bright: #c41e2d;
+  --red-shadow: #7a0c18;
+  --gold: #ffd640;
+  --gold-light: #fff2a8;
+  --gold-dark: #c99a1c;
+  --pine-dark: #14402a;
+  --pine: #1d5a3a;
+  --cream: #fff6e6;
+  --snow: #eef4fc;
+  --frost: #cfe8ff;
+  --mint: #cfe3d4;
+  --wrap-blue: #2a5ca8;
+  --title-font: "Mountains of Christmas", Georgia, serif;
+  --bow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cpath d='M22 14 C14 2 2 2 4 10 C6 18 16 16 22 14 Z' fill='%23ffd640' stroke='%23c99a1c' stroke-width='1.5'/%3E%3Cpath d='M22 14 C30 2 42 2 40 10 C38 18 28 16 22 14 Z' fill='%23ffd640' stroke='%23c99a1c' stroke-width='1.5'/%3E%3Cpath d='M20 15 L14 25 M24 15 L30 25' stroke='%23ffd640' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='14' r='4' fill='%23c99a1c'/%3E%3C/svg%3E");
+  --bow-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cpath d='M22 14 C14 2 2 2 4 10 C6 18 16 16 22 14 Z' fill='%23c41e2d' stroke='%237a0c18' stroke-width='1.5'/%3E%3Cpath d='M22 14 C30 2 42 2 40 10 C38 18 28 16 22 14 Z' fill='%23c41e2d' stroke='%237a0c18' stroke-width='1.5'/%3E%3Cpath d='M20 15 L14 25 M24 15 L30 25' stroke='%23c41e2d' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='14' r='4' fill='%237a0c18'/%3E%3C/svg%3E");
+  --tag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='98' height='98' rx='12' ry='16' fill='%23fff6e6' stroke='%23c99a1c' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --lights: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='40'%3E%3Cpath d='M0 6 Q45 26 90 6 T180 6' fill='none' stroke='%23224a2c' stroke-width='2'/%3E%3Cg stroke='%23111' stroke-width='1'%3E%3Cellipse cx='22' cy='22' rx='5' ry='8' fill='%23ff4646'/%3E%3Cellipse cx='58' cy='22' rx='5' ry='8' fill='%23ffd640'/%3E%3Cellipse cx='112' cy='22' rx='5' ry='8' fill='%2350c8ff'/%3E%3Cellipse cx='148' cy='22' rx='5' ry='8' fill='%236edc6e'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Jellyfin's own accent (focus, Play, tabs, checkboxes, played ticks,
+     links): cyan becomes gold. !important because the React client sets
+     these on :root itself; the *Channel values feed its translucent hovers. */
+  --jf-palette-primary-main: var(--gold) !important;
+  --jf-palette-primary-light: var(--gold-light) !important;
+  --jf-palette-primary-dark: var(--gold-dark) !important;
+  --jf-palette-primary-mainChannel: 255 214 64 !important;
+  --jf-palette-primary-contrastText: var(--red-dark) !important;
+  --jf-palette-secondary-main: var(--gold) !important;
+  --jf-palette-secondary-mainChannel: 255 214 64 !important;
+  --jf-palette-secondary-contrastText: var(--red-dark) !important;
+}
+
+/* ---- shared looks ------------------------------------------------------ */
+
+/* festive titles: sections, item names, the guide's greeting */
+.sectionTitle,
+:is(.layout-desktop, .layout-mobile) .detailRibbon .nameContainer > :first-child,
+.layout-tv .nameContainer > :first-child,
+.tvguide .tvGuideHeader::before {
+  font-family: var(--title-font);
+  font-weight: bold;
+  color: var(--cream) !important;
+  text-shadow: 2px 2px 0 var(--red-shadow), 0 0 12px color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+/* baubles: the play button over a card */
+.cardOverlayContainer > .cardOverlayFab-primary {
+  background: radial-gradient(circle at 30% 25%, var(--red-bright), var(--red) 60%, var(--red-dark)) !important;
+  border: 2px solid var(--gold) !important;
+  box-shadow: inset 0 2px 6px color-mix(in srgb, var(--cream) 25%, transparent), 0 4px 12px rgba(0, 0, 0, .5);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.cardOverlayContainer > .cardOverlayFab-primary:is(:hover, :focus) {
+  background: radial-gradient(circle at 30% 25%, var(--gold-light), var(--gold) 55%, var(--gold-dark)) !important;
+  color: var(--red-dark) !important;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 70%, transparent), 0 4px 12px rgba(0, 0, 0, .5);
+}
+
+/* ---- sky --------------------------------------------------------------- */
+
+/* Pages are transparent over this fixed layer. */
 .backgroundContainer {
   background:
-    radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
-    radial-gradient(2px 2px at 37% 62%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 68% 34%, #fff 50%, transparent 51%),
-    radial-gradient(2.5px 2.5px at 84% 76%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 23% 88%, #fff 50%, transparent 51%),
-    radial-gradient(2px 2px at 56% 12%, #fff 50%, transparent 51%),
-    linear-gradient(180deg, #0a1630 0%, #10284a 55%, #163a3a 100%) !important;
-  background-size: 260px 260px, 340px 340px, 300px 300px, 420px 420px, 380px 380px, 280px 280px, 100% 100% !important;
+    radial-gradient(1.5px 1.5px at 12% 18%, var(--snow) 50%, transparent 51%) 0 0 / 260px 260px,
+    radial-gradient(2px 2px at 37% 62%, var(--snow) 50%, transparent 51%) 0 0 / 340px 340px,
+    radial-gradient(1.5px 1.5px at 68% 34%, var(--snow) 50%, transparent 51%) 0 0 / 300px 300px,
+    radial-gradient(2.5px 2.5px at 84% 76%, var(--snow) 50%, transparent 51%) 0 0 / 420px 420px,
+    radial-gradient(1.5px 1.5px at 23% 88%, var(--snow) 50%, transparent 51%) 0 0 / 380px 380px,
+    radial-gradient(2px 2px at 56% 12%, var(--snow) 50%, transparent 51%) 0 0 / 280px 280px,
+    linear-gradient(var(--night-top), var(--night-mid) 55%, var(--night-low)) !important;
 }
+/* With Backdrops on, the fan art sits under this layer, which Jellyfin
+   fades to .86; let more of the picture through. */
+.backgroundContainer.withBackdrop { opacity: .6 !important; }
 
-/* ---- the top bar, with lights hanging off it (not over a playing video) */
+/* ---- top bar ----------------------------------------------------------- */
 
+/* desktop and phone: the lights strung along the bar's bottom edge, as on
+   the TV, so they never cover the page under it; not over a playing video */
 body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root {
-  background: linear-gradient(180deg, #5c0a14 0%, #8e1424 100%) !important;
-  border-bottom: 5px solid #eef4fc;
-  box-shadow: 0 3px 10px rgba(255, 255, 255, .2);
+  background:
+    var(--lights) repeat-x left bottom 5px / 72px 16px,
+    linear-gradient(var(--red-dark), var(--red)) !important;
+  /* the snow line as a shadow: Jellyfin reserves a fixed height for the bar,
+     and a border or padding would push it over the page's first row */
+  box-shadow: inset 0 -5px 0 var(--snow), 0 3px 10px color-mix(in srgb, var(--snow) 20%, transparent);
+  color: var(--cream) !important;
 }
-body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: -42px;
-  height: 40px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='40'%3E%3Cpath d='M0 6 Q45 26 90 6 T180 6' fill='none' stroke='%23224a2c' stroke-width='2'/%3E%3Cg stroke='%23111' stroke-width='1'%3E%3Cellipse cx='22' cy='22' rx='5' ry='8' fill='%23ff4646'/%3E%3Cellipse cx='58' cy='22' rx='5' ry='8' fill='%23ffd640'/%3E%3Cellipse cx='112' cy='22' rx='5' ry='8' fill='%2350c8ff'/%3E%3Cellipse cx='148' cy='22' rx='5' ry='8' fill='%236edc6e'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
-  filter: drop-shadow(0 0 6px rgba(255, 214, 64, .55));
-  pointer-events: none;
+/* its links (Favorites and the libraries): cream with gold icons, a soft glow
+   on hover; the page you're on (Jellyfin's colorPrimary) is a gold pill */
+header.MuiAppBar-root .MuiButtonBase-root:not(.MuiButton-colorPrimary) { color: var(--cream) !important; }
+header.MuiAppBar-root .MuiButton-root { border-radius: 2em; padding-inline: .9em; }
+header.MuiAppBar-root .MuiButton-root:not(.MuiButton-colorPrimary) .MuiButton-startIcon { color: var(--gold); }
+header.MuiAppBar-root .MuiButton-root:not(.MuiButton-colorPrimary):hover {
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
 }
-body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root,
-body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root .MuiButtonBase-root {
-  color: #fff6e6 !important;
+header.MuiAppBar-root .MuiButton-colorPrimary {
+  background: var(--gold) !important;
+  color: var(--red-dark) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 55%, transparent);
 }
-/* room for the lights: pages sit absolutely under the bar */
-.mainAnimatedPage:not(#videoOsdPage):not(#liveTvPage) { top: 30px !important; }
-#liveTvPage { padding-top: 30px; }
-#liveTvPage .absolutePageTabContent { top: 30px !important; }
-
-/* ---- section titles and cards on every page ---------------------------- */
-
-.sectionTitle {
-  font-family: "Mountains of Christmas", Georgia, serif;
+/* the page's own title with a menu (Guide ▾, Shows ▾): festive; the text
+   is a Typography inside the button, which sets its own font */
+header.MuiAppBar-root [aria-controls="library-view-menu"] .MuiTypography-root {
+  font-family: var(--title-font);
   font-weight: bold;
-  color: #fff6e6 !important;
-  text-shadow: 2px 2px 0 #7a0c18, 0 0 12px rgba(255, 210, 90, .5);
+  text-shadow: 2px 2px 0 var(--red-shadow);
 }
+/* TV: the same, smaller */
+.layout-tv .skinHeader-withBackground:not(.osdHeader) {
+  background:
+    var(--lights) repeat-x left bottom / 72px 16px,
+    linear-gradient(var(--red-dark), var(--red)) !important;
+  border-bottom: 5px solid var(--snow);
+}
+.layout-tv .headerTabs .emby-tab-button { color: var(--cream) !important; }
+.layout-tv .headerTabs .emby-tab-button-active {
+  color: var(--gold) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--gold) 60%, transparent);
+}
+
+/* ---- section titles ---------------------------------------------------- */
+
 .sectionTitle::before {
   content: "\2744\FE0E  ";
-  color: #cfe8ff;
+  color: var(--frost);
 }
 .sectionTitleTextButton,
-.btnFilter {
-  color: #ffd640 !important;
-}
+.btnFilter { color: var(--gold) !important; }
 
-/* a green and red ribbon frame; the Live TV posters bring their own snow (ersatztv-guide) */
+/* ---- cards ------------------------------------------------------------- */
+
+/* A ribbon frame (pine, a gold thread, red); a peppermint ring and a soft
+   glow when selected. Cards come with contain: paint, which clipped the
+   frame's left side: the image sits flush with the card's left edge. Live
+   TV posters bring their own snow (ersatztv-guide). */
+.card { contain: layout style !important; }
 .cardBox:not(.visualCardBox) .cardScalable {
-  border-radius: .4em;
-  box-shadow: 0 0 0 3px #1d5a3a, 0 0 0 5px #c41e2d, 0 4px 14px rgba(0, 0, 0, .5);
+  border-radius: .45em;
+  box-shadow:
+    0 0 0 3px var(--pine),
+    0 0 0 4px var(--gold),
+    0 0 0 7px var(--red-bright),
+    0 6px 16px rgba(0, 0, 0, .55);
   overflow: hidden;
+  transition: box-shadow .15s ease;
 }
-.card:focus .cardScalable,
-.card:hover .cardScalable {
-  box-shadow: 0 0 0 3px #ffd640, 0 0 18px rgba(255, 214, 64, .6) !important;
+.card:is(:focus, :hover) .cardScalable {
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--red-bright),
+    0 0 12px 2px color-mix(in srgb, var(--gold) 40%, transparent) !important;
 }
-.cardText { color: #fff6e6; }
-.cardText-secondary { color: #cfe3d4 !important; }
+/* under a card: the title plain and a little larger, the year (and episode)
+   small in pale gold, so the two read as different things */
+.cardText { color: var(--cream); }
+.cardText-first {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+.cardText-secondary {
+  color: var(--gold-light) !important;
+  font-size: .85em;
+  opacity: .85;
+}
 
-/* ---- the guide -------------------------------------------------------- */
+/* TV: everything a size down from Jellyfin's, five wide tiles across instead
+   of four (rows 23.5vw -> 18.8vw, grids 25% -> 20%), posters by the same 0.8 */
+.layout-tv .itemsContainer-tv > :is(.overflowBackdropCard, .overflowSmallBackdropCard) { width: 18.8vw; }
+.layout-tv .itemsContainer-tv > :is(.overflowPortraitCard, .overflowSquareCard) { width: 12.5vw; }
+.layout-tv .itemsContainer-tv > .backdropCard { width: 20%; }
+.layout-tv .itemsContainer-tv > :is(.portraitCard, .squareCard) { width: 14.2857%; }
 
-#liveTvPage .tvguide .tvGuideHeader::before {
+/* ---- home page --------------------------------------------------------- */
+
+/* The idea of a tree rather than a drawing of one, over the full height of
+   the home sections: a glow for a star, soft lights, and misty ellipses that
+   widen to both screen edges at the bottom, so scrolling walks you down it.
+   No blur filter: a blurred layer this tall would be slow on retro. Layers
+   are generated; each covers the whole box. */
+.homeSectionsContainer {
+  background:
+    radial-gradient(circle 110px at 50% 70px, rgba(255, 246, 214, .95) 0, rgba(255, 214, 64, .55) 18px, rgba(255, 214, 64, .18) 50px, transparent 110px),
+    radial-gradient(circle 16px at 64.4% 39.7%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 24px at 25.3% 63.6%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 16px at 30.4% 57.0%, rgba(150,240,150, 0.65) 0, rgba(150,240,150, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 24px at 31.4% 72.1%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 16px at 50.6% 55.5%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 24px at 55.8% 67.4%, rgba(255,246,230, 0.55) 0, rgba(255,246,230, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 30px at 43.5% 22.4%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 20px at 34.6% 42.1%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 20px at 30.3% 54.9%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 30px at 46.2% 84.3%, rgba(150,240,150, 0.65) 0, rgba(150,240,150, 0.26) 14px, transparent 30px),
+    radial-gradient(circle 30px at 46.8% 65.2%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 49.3% 9.4%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 30px at 52.5% 6.7%, rgba(150,240,150, 0.65) 0, rgba(150,240,150, 0.26) 14px, transparent 30px),
+    radial-gradient(circle 20px at 36.2% 37.2%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 20px at 43.0% 26.5%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 20px at 69.0% 86.3%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 9px, transparent 20px),
+    radial-gradient(circle 30px at 55.8% 57.6%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 30px at 49.9% 38.4%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 16px at 44.3% 46.2%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 61.3% 43.4%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 16px at 52.2% 21.2%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 26.4% 59.4%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 24px at 61.2% 29.9%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 20px at 66.9% 42.6%, rgba(150,240,150, 0.55) 0, rgba(150,240,150, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 16px at 56.6% 16.7%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 20px at 51.1% 24.9%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 20px at 24.6% 61.6%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 16px at 55.4% 29.3%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 41.5% 47.4%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 24px at 59.2% 30.2%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 24px at 48.6% 8.6%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 30px at 31.7% 60.4%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 16px at 44.1% 49.9%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 61.9% 33.9%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 16px at 45.6% 11.5%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 20px at 32.9% 41.2%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 24px at 73.6% 70.3%, rgba(140,210,255, 0.65) 0, rgba(140,210,255, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 16px at 82.9% 94.8%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 16px at 18.1% 95.6%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 30px at 75.5% 67.3%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 16px at 29.9% 79.0%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 67.8% 74.7%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 24px at 43.5% 67.2%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 20px at 46.3% 10.5%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 30px at 32.5% 51.2%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 14px, transparent 30px),
+    radial-gradient(circle 30px at 64.4% 64.6%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 40.5% 51.1%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 53.5% 11.0%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 20px at 45.6% 33.7%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 20px at 38.9% 74.3%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 30px at 47.7% 36.3%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 28.8% 84.6%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 16px at 58.3% 52.2%, rgba(150,240,150, 0.55) 0, rgba(150,240,150, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 57.2% 29.0%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 30px at 43.6% 92.0%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 30px at 18.5% 84.8%, rgba(255,246,230, 0.55) 0, rgba(255,246,230, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 24px at 51.4% 28.0%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 20px at 33.8% 44.1%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 16px at 11.4% 91.8%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 29.5% 59.6%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 20px at 52.3% 41.8%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 9px, transparent 20px),
+    radial-gradient(circle 16px at 33.1% 57.9%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 47.4% 39.5%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 30px at 54.1% 18.6%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 30px at 48.7% 6.5%, rgba(150,240,150, 0.55) 0, rgba(150,240,150, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 16px at 60.5% 36.8%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 16px at 74.1% 58.0%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 77.8% 96.5%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 11px, transparent 24px),
+    radial-gradient(circle 24px at 28.7% 53.8%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 24px at 51.5% 58.4%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 30px at 29.4% 63.2%, rgba(150,240,150, 0.65) 0, rgba(150,240,150, 0.26) 14px, transparent 30px),
+    radial-gradient(circle 16px at 34.5% 62.1%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 72.9% 61.2%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 24px at 44.0% 70.8%, rgba(150,240,150, 0.55) 0, rgba(150,240,150, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 16px at 65.0% 95.0%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 20px at 83.3% 84.6%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 16px at 53.5% 87.1%, rgba(150,240,150, 0.65) 0, rgba(150,240,150, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 24px at 66.9% 63.0%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 16px at 12.4% 96.5%, rgba(255,246,230, 0.55) 0, rgba(255,246,230, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 16px at 46.8% 54.3%, rgba(140,210,255, 0.55) 0, rgba(140,210,255, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 24px at 41.3% 44.1%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 11px, transparent 24px),
+    radial-gradient(circle 16px at 27.7% 94.3%, rgba(255,120,110, 0.55) 0, rgba(255,120,110, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 30px at 45.8% 20.7%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 16px at 67.1% 61.0%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 30px at 69.3% 81.2%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 16px at 53.1% 13.1%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 24px at 40.7% 81.8%, rgba(255,120,110, 0.45) 0, rgba(255,120,110, 0.18) 11px, transparent 24px),
+    radial-gradient(circle 20px at 39.0% 82.0%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 30px at 28.7% 94.1%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 16px at 53.3% 24.2%, rgba(140,210,255, 0.45) 0, rgba(140,210,255, 0.18) 7px, transparent 16px),
+    radial-gradient(circle 30px at 46.6% 33.9%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 14px, transparent 30px),
+    radial-gradient(circle 16px at 49.5% 63.1%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 7px, transparent 16px),
+    radial-gradient(circle 20px at 46.7% 82.1%, rgba(255,214,64, 0.45) 0, rgba(255,214,64, 0.18) 9px, transparent 20px),
+    radial-gradient(circle 30px at 46.7% 15.1%, rgba(150,240,150, 0.45) 0, rgba(150,240,150, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 53.3% 18.4%, rgba(255,246,230, 0.45) 0, rgba(255,246,230, 0.18) 14px, transparent 30px),
+    radial-gradient(circle 30px at 51.3% 65.7%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 14px, transparent 30px),
+    radial-gradient(circle 20px at 19.6% 90.8%, rgba(255,214,64, 0.55) 0, rgba(255,214,64, 0.22) 9px, transparent 20px),
+    radial-gradient(circle 16px at 20.5% 92.9%, rgba(255,214,64, 0.65) 0, rgba(255,214,64, 0.26) 7px, transparent 16px),
+    radial-gradient(circle 20px at 50.4% 30.5%, rgba(255,120,110, 0.65) 0, rgba(255,120,110, 0.26) 9px, transparent 20px),
+    radial-gradient(circle 20px at 90.2% 95.8%, rgba(140,210,255, 0.65) 0, rgba(140,210,255, 0.26) 9px, transparent 20px),
+    radial-gradient(ellipse 3.0% 5.5% at 50% 3%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 3.2% 5.5% at 50% 6%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 4.9% 5.5% at 50% 9%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 6.5% 5.5% at 50% 12%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 8.1% 5.5% at 50% 15%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 9.7% 5.5% at 50% 18%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 11.3% 5.5% at 50% 21%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 13.0% 5.5% at 50% 24%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 14.6% 5.5% at 50% 27%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 16.2% 5.5% at 50% 30%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 17.8% 5.5% at 50% 33%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 19.4% 5.5% at 50% 36%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 21.1% 5.5% at 50% 39%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 22.7% 5.5% at 50% 42%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 24.3% 5.5% at 50% 45%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 25.9% 5.5% at 50% 48%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 27.5% 5.5% at 50% 51%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 29.2% 5.5% at 50% 54%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 30.8% 5.5% at 50% 57%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 32.4% 5.5% at 50% 60%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 34.0% 5.5% at 50% 63%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 35.6% 5.5% at 50% 66%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 37.3% 5.5% at 50% 69%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 38.9% 5.5% at 50% 72%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 40.5% 5.5% at 50% 75%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 42.1% 5.5% at 50% 78%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 43.7% 5.5% at 50% 81%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 45.4% 5.5% at 50% 84%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 47.0% 5.5% at 50% 87%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 48.6% 5.5% at 50% 90%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 50.2% 5.5% at 50% 93%, rgba(40,130,80, .30) 0, rgba(40,130,80, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 51.8% 5.5% at 50% 96%, rgba(30,105,70, .30) 0, rgba(30,105,70, .14) 55%, transparent 100%),
+    radial-gradient(ellipse 53.5% 5.5% at 50% 99%, rgba(60,150,95, .30) 0, rgba(60,150,95, .14) 55%, transparent 100%);
+  padding-top: 40px;
+}
+
+/* Live TV shortcuts (Programs, Guide, ...): stockings hung in a row, the
+   label on the cuff, every other toe pointing the other way. The art lives
+   on ::before so mirroring it leaves the label readable; SVG art can't read
+   the palette variables, so its colours are spelled out. */
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]) {
+  position: relative;
+  isolation: isolate;
+  width: 7.6em;
+  height: 9.1em;
+  margin: .4em .5em 0 0;
+  padding: 1.05em 0 0 !important;
+  display: inline-flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--red-dark) !important;
+  font-size: .85em;
+  font-weight: bold;
+  transition: transform .15s ease;
+  transform-origin: 25% 0;
+}
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]) > span { font-size: .9em; }
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M20 8 C20 0 30 0 30 8' fill='none' stroke='%237a0c18' stroke-width='3'/%3E%3Cpath d='M18 36 L18 78 Q18 110 48 111 L82 111 Q98 111 98 97 Q98 84 84 82 L76 81 L76 36 Z' fill='%23c41e2d' stroke='%237a0c18' stroke-width='2'/%3E%3Cpath d='M18 84 Q18 110 46 111 L46 96 Q30 96 28 84 Z' fill='%231d5a3a'/%3E%3Cpath d='M82 111 Q98 111 98 97 Q98 86 86 83 Q80 98 82 111 Z' fill='%231d5a3a'/%3E%3Cpath d='M47 52 l3.5 7 7.5 1 -5.5 5 1.5 7.5 -7 -3.6 -7 3.6 1.5 -7.5 -5.5 -5 7.5 -1 Z' fill='%23ffd640'/%3E%3Crect x='10' y='8' width='74' height='30' rx='9' fill='%23fff6e6'/%3E%3Ccircle cx='14' cy='38' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='24' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='34' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='44' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='54' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='64' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='74' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='81' cy='37' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='14' cy='9' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='30' cy='7' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='48' cy='8' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='66' cy='7' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='80' cy='9' r='4' fill='%23fff6e6'/%3E%3C/svg%3E") no-repeat center / contain;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5));
+}
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]):nth-child(even)::before { transform: scaleX(-1); }
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]):is(:hover, :focus) { transform: rotate(-4deg) scale(1.06); }
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]):is(:hover, :focus)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M20 8 C20 0 30 0 30 8' fill='none' stroke='%23c99a1c' stroke-width='3'/%3E%3Cpath d='M18 36 L18 78 Q18 110 48 111 L82 111 Q98 111 98 97 Q98 84 84 82 L76 81 L76 36 Z' fill='%23ffd640' stroke='%23c99a1c' stroke-width='2'/%3E%3Cpath d='M18 84 Q18 110 46 111 L46 96 Q30 96 28 84 Z' fill='%23c41e2d'/%3E%3Cpath d='M82 111 Q98 111 98 97 Q98 86 86 83 Q80 98 82 111 Z' fill='%23c41e2d'/%3E%3Cpath d='M47 52 l3.5 7 7.5 1 -5.5 5 1.5 7.5 -7 -3.6 -7 3.6 1.5 -7.5 -5.5 -5 7.5 -1 Z' fill='%23c41e2d'/%3E%3Crect x='10' y='8' width='74' height='30' rx='9' fill='%23fff6e6'/%3E%3Ccircle cx='14' cy='38' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='24' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='34' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='44' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='54' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='64' cy='40' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='74' cy='39' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='81' cy='37' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='14' cy='9' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='30' cy='7' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='48' cy='8' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='66' cy='7' r='4' fill='%23fff6e6'/%3E%3Ccircle cx='80' cy='9' r='4' fill='%23fff6e6'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 70%, transparent));
+}
+
+/* ---- item pages -------------------------------------------------------- */
+
+/* Desktop and phone: with Details Banner on and Backdrops off, Jellyfin paints
+   everything under the banner solid black (.noBackdropTransparency), hiding
+   the sky and the fan art it draws anyway. Let both through and give the
+   content something to sit on: a red band for the title row, a night panel
+   for the rest. */
+.noBackdropTransparency .detailPageWrapperContainer { background: transparent !important; }
+:is(.layout-desktop, .layout-mobile) .detailRibbon {
+  background: linear-gradient(color-mix(in srgb, var(--red-dark) 92%, transparent),
+                              color-mix(in srgb, var(--red) 92%, transparent)) !important;
+  border-top: 4px solid var(--snow);
+  border-bottom: 3px solid var(--pine);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  color: var(--cream);
+}
+:is(.layout-desktop, .layout-mobile) .detailPageSecondaryContainer {
+  background: linear-gradient(color-mix(in srgb, var(--night-top) 82%, transparent),
+                              color-mix(in srgb, var(--night-mid) 70%, transparent));
+}
+
+/* TV: the layout hides the title logo; bring it back (.hide when the item
+   has none). Backdrops need Display → Backdrops on and a window at least
+   1000 CSS px wide (retro runs Jellyfin Desktop at 1.9x for that). */
+.layout-tv .detailLogo:not(.hide) {
+  display: block !important;
+  position: absolute;
+  top: 12vh; right: 3%;
+  width: 18vw; height: 14vh;
+  background: no-repeat right center / contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .7));
+}
+
+/* ---- Live TV guide ----------------------------------------------------- */
+
+.tvguide .tvGuideHeader::before {
   content: "Merry Christmas";
   display: block;
-  font-family: "Mountains of Christmas", Georgia, serif;
   font-size: 2em;
-  font-weight: bold;
-  color: #fff6e6;
-  text-shadow: 2px 2px 0 #7a0c18, 0 0 14px rgba(255, 210, 90, .6);
   padding: .1em 0 .3em 1em;
 }
 
-/* date tabs as little red and gold ornaments */
-#liveTvPage .tvguide .guide-date-tab-button {
-  background: rgba(142, 20, 36, .55) !important;
-  border: 2px solid #ffd640 !important;
-  border-radius: 1em !important;
-  color: #fff6e6 !important;
-  margin: 0 .25em !important;
+/* date tabs: presents, wrapped red, green and blue in turn, a gold ribbon
+   cross and a bow; the chosen day is wrapped in gold with a red ribbon. The
+   day and date sit on a cream gift tag, so the wrapping never fights the text. */
+.tvguide .guide-date-tab-button {
+  --wrap: var(--red-bright);
+  --ribbon: var(--gold);
+  --bow-art: var(--bow);
+  background:
+    var(--bow-art) no-repeat center .15em / 2.4em 1.4em,
+    var(--tag) no-repeat center bottom .35em / calc(100% - .8em) calc(100% - 2.1em),
+    linear-gradient(90deg, transparent calc(50% - 4px), var(--ribbon) 0 calc(50% + 4px), transparent 0),
+    linear-gradient(var(--ribbon), var(--ribbon)) no-repeat 0 1.55em / 100% 5px,
+    var(--wrap) !important;
+  border: 0 !important;
+  border-radius: .3em !important;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--red-shadow) 40%, transparent), 0 4px 10px rgba(0, 0, 0, .45);
+  color: var(--red-dark) !important;
+  font-weight: bold;
+  margin: 0 .35em !important;
+  padding: 1.9em .9em .6em !important;
+  transition: transform .15s ease, box-shadow .15s ease;
 }
-#liveTvPage .tvguide .guide-date-tab-button.emby-tab-button-active {
-  background: #ffd640 !important;
-  color: #5c0a14 !important;
+.tvguide .guide-date-tab-button:nth-child(3n+2) { --wrap: var(--pine); }
+.tvguide .guide-date-tab-button:nth-child(3n) { --wrap: var(--wrap-blue); }
+.tvguide .guide-date-tab-button:is(.emby-tab-button-active, :focus) {
+  --wrap: var(--gold);
+  --ribbon: var(--red-bright);
+  --bow-art: var(--bow-red);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 65%, transparent), 0 4px 10px rgba(0, 0, 0, .45);
+  transform: translateY(-2px);
 }
 
-#liveTvPage .tvguide .guide-headerTimeslots,
-#liveTvPage .tvguide .guide-channelTimeslotHeader {
-  background: rgba(10, 22, 48, .85);
-  color: #ffe9b0;
+.tvguide :is(.guide-headerTimeslots, .guide-channelTimeslotHeader) {
+  background: color-mix(in srgb, var(--night-top) 85%, transparent);
+  color: var(--cream);
 }
 
-/* channels: pine green, a red edge like ribbon */
-#liveTvPage .tvguide .guide-channelHeaderCell {
-  background: linear-gradient(90deg, #14402a, #1d5a3a) !important;
-  border-color: rgba(255, 255, 255, .12) !important;
-  border-left: 4px solid #c41e2d !important;
+/* channels: pine green with a red ribbon edge */
+.tvguide .guide-channelHeaderCell {
+  background: linear-gradient(90deg, var(--pine-dark), var(--pine)) !important;
+  border-color: color-mix(in srgb, var(--snow) 12%, transparent) !important;
+  border-left: 4px solid var(--red-bright) !important;
 }
-#liveTvPage .tvguide .guideChannelNumber { color: #ffd640; font-weight: bold; }
-#liveTvPage .tvguide .guideChannelName { color: #fff6e6; }
+.tvguide .guideChannelNumber { color: var(--gold); font-weight: bold; }
+.tvguide .guideChannelName { color: var(--cream); }
 
-/* programmes alternate red and green rows */
-#liveTvPage .tvguide .channelPrograms {
-  border-color: rgba(255, 255, 255, .1) !important;
+/* programmes: rows alternate red and green; what's airing now is brighter
+   with a gold edge */
+.tvguide .channelPrograms { border-color: color-mix(in srgb, var(--snow) 10%, transparent) !important; }
+.tvguide .programCell {
+  border-color: color-mix(in srgb, var(--snow) 14%, transparent) !important;
+  color: var(--cream);
 }
-#liveTvPage .tvguide .channelPrograms:nth-child(odd) .programCell {
-  background: rgba(196, 30, 45, .28) !important;
+.tvguide .channelPrograms:nth-child(odd) .programCell { background: color-mix(in srgb, var(--red-bright) 28%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(even) .programCell { background: color-mix(in srgb, var(--pine) 34%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(odd) .programCell-active { background: color-mix(in srgb, var(--red-bright) 55%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(even) .programCell-active { background: color-mix(in srgb, var(--pine) 65%, transparent) !important; }
+.tvguide .programCell-active { border-left: 3px solid var(--gold) !important; }
+/* the hovered or selected programme: solid gold, so Jellyfin's dark text reads;
+   :nth-child(n) outranks the row colours above, airing-now included */
+.tvguide .channelPrograms:nth-child(n) .programCell:is(:hover, :focus) {
+  background: var(--gold) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 60%, transparent);
 }
-#liveTvPage .tvguide .channelPrograms:nth-child(even) .programCell {
-  background: rgba(29, 90, 58, .34) !important;
-}
-/* what's airing now: brighter, with a gold edge */
-#liveTvPage .tvguide .channelPrograms:nth-child(odd) .programCell-active {
-  background: rgba(196, 30, 45, .55) !important;
-}
-#liveTvPage .tvguide .channelPrograms:nth-child(even) .programCell-active {
-  background: rgba(29, 90, 58, .65) !important;
-}
-#liveTvPage .tvguide .programCell-active { border-left: 3px solid #ffd640 !important; }
-#liveTvPage .tvguide .programCell {
-  border-color: rgba(255, 255, 255, .14) !important;
-  color: #fff6e6;
-}
-#liveTvPage .tvguide .programCell:hover,
-#liveTvPage .tvguide .programCell:focus {
-  background: rgba(255, 214, 64, .3) !important;
-  box-shadow: inset 0 0 0 2px #ffd640;
-}
-#liveTvPage .tvguide .guideProgramSecondaryInfo { color: #cfe3d4; }
+.tvguide .programCell:is(:hover, :focus),
+.tvguide .programCell:is(:hover, :focus) * { color: var(--red-dark) !important; }
+.tvguide .guideProgramSecondaryInfo { color: var(--mint); }
 
 /* snow along the top of the grid */
-#liveTvPage .tvguide .guideVerticalScroller {
-  border-top: 6px solid #eef4fc;
+.tvguide .guideVerticalScroller {
+  border-top: 6px solid var(--snow);
   border-radius: 10px 10px 0 0;
-  box-shadow: 0 -2px 8px rgba(255, 255, 255, .25);
+  box-shadow: 0 -2px 8px color-mix(in srgb, var(--snow) 25%, transparent);
 }
+
+/* ---- notifications ----------------------------------------------------- */
+
+/* bottom-left toasts: .toast on the older pages, MUI's Snackbar on the React
+   ones */
+:root {
+  --jf-palette-SnackbarContent-bg: var(--red) !important;
+  --jf-palette-SnackbarContent-color: var(--cream) !important;
+}
+:is(.toast, .MuiSnackbarContent-root) {
+  background: linear-gradient(135deg, var(--red-bright), var(--red) 60%, var(--red-dark)) !important;
+  color: var(--cream) !important;
+  border-left: 5px solid var(--gold);
+  border-radius: .5em !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent), 0 6px 16px rgba(0, 0, 0, .5) !important;
+}
+:is(.toast, .MuiSnackbarContent-message)::before {
+  content: "\2744\FE0E  ";
+  color: var(--frost);
+}
+
+/* ---- TV extras --------------------------------------------------------- */
+
+/* The D-pad scrolls; on a TV a scrollbar is just a grey stripe. */
+html.layout-tv,
+.layout-tv :is(.scrollY, .smoothScrollY) { scrollbar-width: none; }
+.layout-tv ::-webkit-scrollbar { width: 0; height: 0; }

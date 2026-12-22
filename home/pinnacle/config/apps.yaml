@@ -39,8 +39,12 @@ Media:
 Create:
   icon: "󰏘"
   Drawing:
-    painting: [org.kde.krita, gimp]
+    painting: [org.kde.krita, tuxpaint, gimp]
     notes: [com.github.xournalpp.xournalpp]
+  Learning:
+    activities: [org.kde.gcompris]
+  Eggclock:
+    eggs: [org.eggclock.MyEggs]
   Office:
     suites: [startcenter, onlyoffice-desktopeditors]
   Video:
@@ -115,6 +119,9 @@ _apps:
   karmaviz: "󰥛 KarmaViz"
   uniremote: "󰻅 Remote"
   org.kde.krita: "󰃣 Krita"
+  tuxpaint: "󰏫 Tux Paint"
+  org.kde.gcompris: "󰐱 GCompris"
+  org.eggclock.MyEggs: "󰪯 My Eggs"
   com.github.xournalpp.xournalpp: "󰽉 Notes"
   startcenter: "󰈙 Office"
   org.kde.kdenlive: "󰿎 Kdenlive"

@@ -10,15 +10,16 @@ from gi.repository import Gtk, Gio, GLib, Adw, Gdk
 
 import requests
 from uniremote import __version__
-from uniremote.api import RokuAPI, SamsungAPI
+from uniremote.api import RetroAPI, RokuAPI, SamsungAPI
 from uniremote.config import Config
 from uniremote.header import Header
 from uniremote.icons import IconCache
 from uniremote.niri_window import resize_own_window
 from uniremote.pinnacle_window import place_own_window
 from uniremote.recenter import center_own_window
-from uniremote.status import NOT_SET_UP, DeviceStatus, roku_status, samsung_status
+from uniremote.status import NOT_SET_UP, DeviceStatus, retro_status, roku_status, samsung_status
 from uniremote.tablet import cover_detached, cover_path
+from uniremote.views.retro import RetroView
 from uniremote.views.samsung import SamsungView
 from uniremote.views.roku import RokuView
 from uniremote.views.channels_pane import PANE_WIDTH, ChannelsPane
@@ -26,8 +27,21 @@ from uniremote.preferences import Preferences
 
 APP_ID = "com.prepko.uniremote"
 POLL_SECONDS = 5
+# The Samsung view stays in the tree but is off: the TV is driven through retro.
+SHOW_SAMSUNG = False
 config = Config()
 _samsung: SamsungAPI | None = None
+_retro: RetroAPI | None = None
+
+
+def retro_api() -> RetroAPI | None:
+    """One client per address, so touchpad moves reuse the open socket."""
+    global _retro
+    if not (config.retro_ip and config.retro_port):
+        return None
+    if _retro is None or (_retro.ip, _retro.port) != (config.retro_ip, config.retro_port):
+        _retro = RetroAPI(config.retro_ip, config.retro_port)
+    return _retro
 
 
 def samsung_api() -> SamsungAPI | None:
@@ -113,7 +127,7 @@ class UniremoteApp(Adw.Application):
             version=__version__,
             developer_name="prepko",
             website="https://github.com/SW-philip/nixos",
-            comments="A GTK4 remote for Samsung TVs and Roku devices, over the LAN.",
+            comments="A GTK4 remote for the retro TV box and Roku devices, over the tailnet and LAN.",
         ).present(self._win)
 
 
@@ -141,14 +155,21 @@ class MainWindow(Adw.ApplicationWindow):
                               on_apps=self._channels.set_apps, on_recent=self._channels.refresh)
 
         self._stack = Adw.ViewStack()
-        self._stack.add_titled(SamsungView(config, samsung_api, run_and_poll, notify), "samsung", "Samsung")
+        tabs = []
+        self._stack.add_titled(RetroView(config, retro_api, run_async, notify), "retro", "Retro")
+        tabs.append(("retro", "RETRO"))
+        if SHOW_SAMSUNG:
+            self._stack.add_titled(SamsungView(config, samsung_api, run_and_poll, notify),
+                                   "samsung", "Samsung")
+            tabs.append(("samsung", "SAMSUNG"))
         self._stack.add_titled(self._roku, "roku", "Roku")
+        tabs.append(("roku", "ROKU"))
 
         menu = Gio.Menu()
         menu.append("Preferences", "app.preferences")
         menu.append("About Uniremote", "app.about")
         self._header = Header(self._stack,
-                              [("samsung", "SAMSUNG"), ("roku", "ROKU")],
+                              tabs,
                               menu, self.close,
                               on_channels=self._on_channels_toggled)
 
@@ -196,6 +217,11 @@ class MainWindow(Adw.ApplicationWindow):
                   callback=lambda result, n=name, seq=self._poll_seq: self._on_status(n, result, seq))
 
     def _fetch(self, name: str) -> DeviceStatus:
+        if name == "retro":
+            api = retro_api()
+            if api is None:
+                return DeviceStatus("Retro", NOT_SET_UP, False)
+            return retro_status(api)
         if name == "samsung":
             api = samsung_api()
             if api is None:

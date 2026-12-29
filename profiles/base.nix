@@ -78,7 +78,7 @@ in
     git neovim wget
     jq ripgrep fd bat
     gitleaks unzip resvg
-    ouch
+    ouch unar _7zz
     mame-tools pythonEnv
     grim slurp wl-clipboard
     cliphist

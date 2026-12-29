@@ -236,7 +236,7 @@ let
     echo "$now" > "$stamp"
     exec ${pkgs.pipewire}/bin/pw-play "$1"
   '';
-  noBattery = "^(?!(battery|usb|monitor|Tether)$).*";
+  noBattery = "^(?!(battery|usb|monitor)$).*";
   # Rate-limited: a burst (resume, reconnect) must ring once, not per
   # notification. Stamp is checked under flock so parallel script runs agree.
   playSound = wav: "${notifySoundOnce} ${wav}";
@@ -276,7 +276,6 @@ let
       "script-fail-notify": true,
       "scripts": ${builtins.toJSON notifySoundScripts},
       "notification-visibility": {
-        "tether": { "state": "ignored", "app-name": "^Tether$" }
       },
       "widgets": ${builtins.toJSON (
         [ "title" "notifications" "label#hdr-audio" "volume" ]

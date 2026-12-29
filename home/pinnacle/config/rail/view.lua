@@ -1,6 +1,7 @@
 -- State → Snowcap widget tree for one rail. Pure: takes the widget module (W),
 -- colours (theme.colors) and sizes (theme.sizes) as arguments.
 local ui = require("ui")
+local songs = require("rail.songs")
 local map = require("rail.map")
 local M = {}
 
@@ -50,9 +51,9 @@ function M.tag_chip(W, C, S, tag)
         fg = C.alert
         border = { color = C.alert, width = 1, radius = S.radius }
     end
-    local style = { background_color = bg, text_color = fg, border = border }
+    local style = { background = { color = bg }, text_color = fg, border = border }
     -- under the pointer an idle chip fills; the active one is already lit
-    local hover = tag.active and style or { background_color = C.hover, text_color = C.light, border = border }
+    local hover = tag.active and style or { background = { color = C.hover }, text_color = C.light, border = border }
     return W.button({
         width = W.length.Fixed(S.chip),
         height = W.length.Fixed(height),
@@ -67,8 +68,8 @@ function M.tag_chip(W, C, S, tag)
 end
 
 function M.status_icon(W, C, S, name, icon, open)
-    local style = { background_color = open and C.chip or C.none, border = { radius = S.radius } }
-    local hover = { background_color = C.hover, border = { radius = S.radius } }
+    local style = { background = { color = open and C.chip or C.plate }, border = { radius = S.radius } }
+    local hover = { background = { color = C.hover }, border = { radius = S.radius } }
     local children = {
         text(W, icon.glyph, open and C.accent or C[icon.role] or C.text, S.glyph, MONO, W.font.weight.NORMAL),
     }
@@ -90,7 +91,7 @@ function M.status_icon(W, C, S, name, icon, open)
             halign = W.alignment.END,
             valign = W.alignment.START,
             padding = { top = 0, right = 2, bottom = 0, left = 0 },
-            style = { background_color = C.none },
+            style = { background = { color = C.none } },
             child = run(W, "󰀦", C.alert, 11, W.font.weight.NORMAL, MONO),
         }) } })
     end
@@ -108,13 +109,13 @@ end
 function M.folder_button(W, C, S, entry)
     local style, hover, child
     if entry.open then
-        style = { background_color = C.accent, border = { radius = S.radius } }
+        style = { background = { color = C.accent }, border = { radius = S.radius } }
         hover = style
         child = text(W, utf8.char(0xF0140), C.on_accent, S.glyph, MONO, W.font.weight.NORMAL, -- nf-md-chevron_down
             W.length.Fixed(S.folder))
     else
-        style = { background_color = C.none, border = { radius = S.radius } }
-        hover = { background_color = C.hover, border = { radius = S.radius } }
+        style = { background = { color = C.plate }, border = { radius = S.radius } }
+        hover = { background = { color = C.hover }, border = { radius = S.radius } }
         local line, rows = S.folder // 2 - 2, {}
         for i, icon in ipairs(entry.minis) do
             if i % 2 == 1 then rows[#rows + 1] = {} end
@@ -139,7 +140,7 @@ end
 local function tray(W, C, S, children)
     return W.container({
         width = W.length.Fixed(S.icon),
-        style = { background_color = C.well, border = { color = C.edge, width = 1, radius = S.radius } },
+        style = { background = { color = C.well }, border = { color = C.edge, width = 1, radius = S.radius } },
         child = W.column({ item_alignment = W.alignment.CENTER, width = W.length.Fill, spacing = 4, children = children }),
     })
 end
@@ -188,9 +189,9 @@ function M.rail(W, C, S, model)
         padding = { top = 6, right = 0, bottom = 6, left = 0 },
         on_press = { horizon = true },
         style = {
-            active = { background_color = C.chip, border = { width = 0, radius = S.radius } },
-            hovered = { background_color = C.hover, border = { width = 0, radius = S.radius } },
-            pressed = { background_color = C.hover, border = { width = 0, radius = S.radius } },
+            active = { background = { color = C.chip }, border = { width = 0, radius = S.radius } },
+            hovered = { background = { color = C.hover }, border = { width = 0, radius = S.radius } },
+            pressed = { background = { color = C.hover }, border = { width = 0, radius = S.radius } },
         },
         child = clock(W, C, S, model.clock),
     })
@@ -241,14 +242,14 @@ function M.rail(W, C, S, model)
     local body = W.container({
         width = W.length.Fixed(S.width - 1),
         height = W.length.Fill,
-        style = { background_color = C.rail },
+        style = { background = { color = C.rail } },
         child = column,
     })
     -- Snowcap borders are all-sides, so the inner-edge hairline is its own 1px strip.
     local line = W.container({
         width = W.length.Fixed(1),
         height = W.length.Fill,
-        style = { background_color = C.hairline },
+        style = { background = { color = C.hairline } },
         child = W.column({ children = {} }),
     })
     return W.row({
@@ -319,6 +320,16 @@ end
 
 -- lines: markup.parse output; buttons: { {label, cmd}, ... } (modules.buttons);
 -- head: { glyph, title } (modules.head).
+-- The song list, with the feed's controls under it. Its chips replace the
+-- playlist buttons, which sit last, so the other buttons keep their index.
+function M.songs(W, C, S, frame, picked, buttons, head, overlay)
+    local controls = {}
+    for _, b in ipairs(buttons) do
+        if not b.list then controls[#controls + 1] = b end
+    end
+    return card(W, C, S, head, songs.rows(W, C, S, frame, picked), controls, nil, nil, overlay)
+end
+
 function M.popover(W, C, S, lines, buttons, head, overlay)
     local rows, first, after_rule = {}, true, false
     for _, line in ipairs(lines) do
@@ -369,9 +380,20 @@ end
 function card(W, C, S, head, rows, buttons, tabs, B, overlay)
     local footer
     if buttons and #buttons > 0 then
-        local row = {}
-        for i, b in ipairs(buttons) do row[i] = ui.chip(W, C, S, b.label, { action = i }) end
+        local row, listed = {}, {}
+        for i, b in ipairs(buttons) do
+            local into = b.list and listed or row
+            into[#into + 1] = ui.chip(W, C, S, b.label, { action = i })
+        end
         footer = W.row({ spacing = 6, children = row })
+        -- playlists go two to a line under the controls: one row would run off the screen
+        if #listed > 0 then
+            local lines = { footer }
+            for i = 1, #listed, 2 do
+                lines[#lines + 1] = W.row({ spacing = 6, children = { listed[i], listed[i + 1] } })
+            end
+            footer = W.column({ spacing = 6, children = lines })
+        end
     end
     return ui.card(W, C, S, { glyph = head and head.glyph, title = head and head.title, tabs = tabs, rows = rows,
         footer = footer, box = B, over = function(box) return veil(W, box, overlay, 6) end })
@@ -393,7 +415,7 @@ end
 local function badge(W, C, S, item)
     return W.container({
         padding = { top = 2, right = 8, bottom = 2, left = 8 },
-        style = { background_color = C.chip, border = { radius = S.pill } },
+        style = { background = { color = C.chip }, border = { radius = S.pill } },
         child = run(W, str(item.text), paint(C, item.key, C.light), 11, W.font.weight.SEMIBOLD),
     })
 end
@@ -587,14 +609,14 @@ function M.range_bar(W, C, lo, hi, min, max, lo_key, hi_key)
     local x = math.max(0, math.min(math.floor((lo - min) / span * TRACK + 0.5), TRACK - w))
     local function seg(px, color)
         return W.container({ width = W.length.Fixed(px), height = W.length.Fixed(4),
-            style = { background_color = color, border = { radius = { top_left = 2, top_right = 2,
+            style = { background = { color = color }, border = { radius = { top_left = 2, top_right = 2,
                 bottom_right = 2, bottom_left = 2 } } },
             child = W.column({ children = {} }) })
     end
     local half = math.floor(w / 2)
     return W.container({
         width = W.length.Fixed(TRACK),
-        style = { background_color = C.hairline },
+        style = { background = { color = C.hairline } },
         child = W.row({ children = { seg(x, C.none), seg(half, paint(C, lo_key, C.text)),
             seg(w - half, paint(C, hi_key, C.light)) } }),
     })
@@ -697,7 +719,7 @@ function M.broken(W, C, S)
     return W.container({
         width = W.length.Fixed(S.width),
         height = W.length.Fill,
-        style = { background_color = C.rail },
+        style = { background = { color = C.rail } },
         child = text(W, "!", C.dim, 13, MONO, W.font.weight.NORMAL),
     })
 end

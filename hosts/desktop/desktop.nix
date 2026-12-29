@@ -35,7 +35,6 @@
   hardware.enableAllFirmware = true;
   # btusb autosuspend: the cheap 33fa:0010 "USB2.0-BT" dongle wedges
   # HCI_Reset (0x0c03 -> -12) when its port autosuspends mid-init.
-  # ERTM stays on: tetherd needs it for iPhone Messages/Contacts (MAP/PBAP).
   boot.extraModprobeConfig = ''
     options btusb enable_autosuspend=0
   '';

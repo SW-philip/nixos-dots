@@ -15,6 +15,7 @@ let
     device_type = "computer";
     audio_backend = "pulseaudio"; # PipeWire's pulse socket
     zeroconf_enabled = false;
+    metadata.enabled = cfg.metadata; # /context/tracks, the song list
     credentials.type = "device_auth";
     # sqlch (core/handoff.py) expects this address
     server = {
@@ -29,6 +30,7 @@ in
   options.goLibrespot = {
     port = lib.mkOption { type = lib.types.port; default = ports.go-librespot; };
     deviceName = lib.mkOption { type = lib.types.str; default = "sqlch"; };
+    metadata = lib.mkOption { type = lib.types.bool; default = false; };
     description = lib.mkOption { type = lib.types.str; default = "go-librespot Spotify Connect device for sqlch"; };
   };
 

@@ -27,6 +27,7 @@
   config =
     let
       home = config.users.users.${config.myConfig.user}.home;
+      forecast = "${home}/.cache/weather_forecast_cache.json";
       nvidia = config.hardware.nvidia.enabled;
       # The Surface panel is HiDPI but the greeter's outputs stay at scale 1 (GDK_SCALE
       # only supersamples, it doesn't enlarge). So pass a real UI multiplier that
@@ -35,8 +36,8 @@
       # there sway scales the panel and the greeter draws at 1.
       touch = config.myConfig.hasTouch;
       uiScale = if config.myConfig.hiDpi && !touch then "2" else "1";
-      # --scale sizes the nix mark + cursor; the pills/text/power cluster gets its
-      # own smaller multiplier (--field-scale) so the fields aren't oversized next to it.
+      # --scale sizes the cursor; the pills/text/power cluster gets its own smaller
+      # multiplier (--field-scale). The mark is a share of the screen's height.
       fieldScale = "1";
       # Outputs are scale 1, so the pointer stays at the ~24px default while the
       # rest of the greeter is scaled up — tiny on the HiDPI Surface panel. Enlarge it
@@ -136,19 +137,23 @@
         };
       };
 
-      systemd.services.greeter-wallpaper-seed = {
-        description = "Seed the greeter wallpaper from the last-applied theme";
+      # The bar's saved forecast, for the login screen's weather line. Copied at boot
+      # and whenever it changes; 0600 because it holds the location.
+      systemd.services.greeter-weather = {
+        description = "Copy the saved forecast to the greeter";
         wantedBy = [ "multi-user.target" ];
         before   = [ "greetd.service" ];
         after    = [ "systemd-tmpfiles-setup.service" "local-fs.target" ];
-        unitConfig.ConditionPathExists =
-          "${home}/.local/state/wallpaper-img";
+        unitConfig.ConditionPathExists = forecast;
         serviceConfig = {
           Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.coreutils}/bin/install -m0644 -o greeter -g greeter "
-            + "${home}/.local/state/wallpaper-img /run/greeter/wallpaper-img";
+          ExecStart = "${pkgs.coreutils}/bin/install -m0600 -o greeter -g greeter "
+            + "${forecast} /run/greeter/weather.json";
         };
+      };
+      systemd.paths.greeter-weather = {
+        wantedBy = [ "multi-user.target" ];
+        pathConfig.PathChanged = forecast;
       };
 
       # greetd re-execs its own binary for every session worker, and the greetd

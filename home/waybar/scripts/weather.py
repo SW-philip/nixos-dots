@@ -194,7 +194,7 @@ def sky_overlay(family: str, intensity: str, **tile) -> Optional[str]:
     if not colour:
         return None
     suffix = "-{}x{}-{}".format(*tile["size"], tile["variant"]) if tile else ""
-    out = GLOW_DIR / f"sky-{family}-{intensity}-{colour[1:]}{suffix}.png"
+    out = GLOW_DIR / f"sky3-{family}-{intensity}-{colour[1:]}{suffix}.png"
     try:
         if out.exists():
             os.utime(out)  # save_png prunes day-old files

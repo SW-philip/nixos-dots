@@ -1,4 +1,4 @@
-# dest: television/lego_friends
+# dest: kid_and_henry/television/lego_friends
 # LEGO Friends: The Next Chapter (2023), full episodes from the official LEGO channel
 # yt-curate drops new episodes loose here (dest can't hold spaces); file them into
 # "television/LEGO Friends The Next Chapter (2023)/Season NN/" by hand. The

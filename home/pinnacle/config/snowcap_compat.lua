@@ -40,7 +40,7 @@ end
 -- four: a missing one takes the nearest given, and no style at all is clear.
 local okw, widget = pcall(require, "snowcap.widget")
 if okw and type(widget.button) == "function" then
-    local clear = { background_color = { red = 0, green = 0, blue = 0, alpha = 0 }, border = { width = 0 } }
+    local clear = { background = { color = { red = 0, green = 0, blue = 0, alpha = 0 } }, border = { width = 0 } }
     local button = widget.button
     widget.button = function(b)
         if b then

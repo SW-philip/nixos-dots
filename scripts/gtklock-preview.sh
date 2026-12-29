@@ -18,11 +18,12 @@ tools=$(nix build --no-link --print-out-paths --impure --expr \
 
 mkdir -p "$tmp/.config/gtklock" "$tmp/run"
 chmod 700 "$tmp/run"
-# this host's wallpaper bake and mark, if it has them
-mkdir -p "$tmp/.local/state"
-for f in lock-bg.png nix-mark-img; do
-  [[ -e $HOME/.local/state/$f ]] && cp -L "$HOME/.local/state/$f" "$tmp/.local/state/$f"
-done
+# the theme's picture, and this host's saved forecast for the weather line
+mkdir -p "$tmp/.local/state" "$tmp/.cache"
+picture=$(nix build --no-link --print-out-paths --impure --expr \
+  "$expr in import $repo/home/horizn-mark/mark.nix { inherit pkgs; height = 1824; t = f.nixosConfigurations.surface._module.specialArgs.allThemes.\"${theme##*/}\"; }")
+ln -s "$picture" "$tmp/.local/state/horizn-lock"
+[[ -e $HOME/.cache/weather_forecast_cache.json ]] && cp "$HOME/.cache/weather_forecast_cache.json" "$tmp/.cache/"
 nix eval --raw --impure --expr \
   "import $repo/home/gtklock/style.nix { p = import $repo/$theme/palette-${theme##*/}.nix; home = \"$tmp\"; }" \
   >"$tmp/.config/gtklock/style.css"

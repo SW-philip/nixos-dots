@@ -21,7 +21,7 @@
 set -euo pipefail
 
 LIST_DIR="${LIST_DIR:-$HOME/nixos/assets/yt-curate}"
-DEST_ROOT="${DEST_ROOT:-/srv/Videos/kid_and_henry}"
+DEST_ROOT="${DEST_ROOT:-/srv/Videos}"
 
 collection="${1:?usage: yt-curate.sh <collection> [--dry-run] [url...]}"
 shift

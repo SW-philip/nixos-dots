@@ -16,6 +16,10 @@ OWNER=$RUN/lock-sync.owner
 # timeout: ConnectTimeout only bounds the connect, not a peer that accepts and then stalls.
 SSH=(timeout 8 ssh -n -F /dev/null -i "$KEY" -o IdentitiesOnly=yes -o IdentityAgent=none
      -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=3)
+# The waiting idle steps each poll every 15 s: they share one connection. Not for push: the watch
+# unit's sandbox can't create the socket. ServerAlive drops a connection that died in suspend.
+POLL_SSH=("${SSH[@]}" -o ControlMaster=auto -o ControlPersist=40 -o "ControlPath=$RUN/lock-sync-%C"
+          -o ServerAliveInterval=5 -o ServerAliveCountMax=2)
 
 log() { logger -t lock-sync -- "$*"; }
 
@@ -95,7 +99,7 @@ peer_report() {
   local mine theirs gw mac rest
   [[ -r $KEY ]] || return 1
   mine=$(gw_id) || return 1
-  theirs=$("${SSH[@]}" "$PEER" idle 2>/dev/null) || return 1
+  theirs=$("${POLL_SSH[@]}" "$PEER" idle 2>/dev/null) || return 1
   read -r gw mac rest <<< "$theirs"
   [[ "$gw $mac" == "$mine" ]] || return 1
   echo "$rest"
@@ -136,12 +140,15 @@ cancel() {
 }
 
 defer_lock() {
+  # Called off is success: hypridle.nix runs `defer-lock || <lock>`, so dying of cancel's TERM
+  # would lock the screen at the very moment someone came back to it.
+  trap 'exit 0' TERM
   claim "$DEFER_PID"
   following && log "defer-lock: desktop's pointer was here, locking after desktop does"
   while ! is_locked; do
     if following; then peer_awake 0 locked || break
     else peer_active || break; fi
-    sleep 15
+    sleep 15 & wait $! # in the background, or bash holds the TERM until it ends
   done
   rm -f "$DEFER_PID"
   is_locked || ${LOCK_SYNC_LOCK_CMD:-hyprlock}
@@ -162,12 +169,27 @@ hold() {
   exec "$@"
 }
 
+# is_locked for the once-a-second loop: no forks, and no function call per process, which is
+# most of the cost. comm is cut at 15 characters, and gtklock runs as its wrapped name.
+find_locker() {
+  local d comm
+  for d in /proc/[0-9]*; do
+    comm=""
+    read -r comm < "$d/comm" || continue
+    case $comm in hyprlock|.hyprlock-wrapp|gtklock|.gtklock-wrappe) return 0 ;; esac
+  done 2>/dev/null
+  return 1
+}
+
 watch_loop() {
-  local prev=unlock cur last=""
-  is_locked && prev=lock
+  local prev=unlock cur last="" tick
+  # a pipe nobody writes to: `read -t` on it is a sleep that doesn't fork
+  exec {tick}<> <(:)
+  find_locker && prev=lock
   log "watching (hyprlock ${prev}ed)"
-  while sleep 1; do
-    is_locked && cur=lock || cur=unlock
+  while true; do
+    read -r -t 1 -u "$tick" || true
+    if find_locker; then cur=lock; else cur=unlock; fi
     [[ $cur == "$prev" ]] && continue
     prev=$cur
     # one push at a time: a quick lock+unlock must reach desktop in that order

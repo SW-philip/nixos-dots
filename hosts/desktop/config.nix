@@ -11,7 +11,6 @@ in
     ../../roles/base.nix
     ./desktop.nix
     ../../modules/virt.nix
-    ../../modules/tether.nix
 
     ./hardware.nix
     ./boot.nix
@@ -20,11 +19,13 @@ in
     ./services.nix
     ./iptv.nix
     ../../modules/jellyfin.nix
+    ../../modules/matrix.nix
     ../../modules/jellyfin-whisper.nix
     ../../modules/ersatztv.nix
     ../../modules/iphone.nix
     ../../modules/immich.nix
     ../../modules/usenet.nix
+    ../../modules/clamav.nix
     ../../modules/sunshine.nix
     ../../modules/retro-tiles.nix
     ../../modules/retro-roms/server.nix
@@ -32,6 +33,7 @@ in
     ../../modules/guest.nix
     ../../modules/ghost.nix
     ../../modules/ghost-vpn.nix
+    ../../modules/couch.nix
     ./myln.nix
     ./impermanence.nix
   ];
@@ -144,20 +146,6 @@ in
     ];
   };
 
-  # A wired DualShock 4 is also a sound card (speaker, headphone jack, mic) and
-  # outranks the S/PDIF sink above. Off entirely, not deprioritised: WirePlumber
-  # keeps past defaults and returns to one whatever its priority. Input is HID,
-  # so the pad itself is unaffected.
-  services.pipewire.wireplumber.extraConfig."99-ds4-no-audio" = { # grade:host-specific
-    "monitor.alsa.rules" = [
-      {
-        matches = [{ "device.name" = "~alsa_card.usb-Sony_Interactive_Entertainment_Wireless_Controller.*"; }];
-        actions.update-props."device.disabled" = true;
-      }
-    ];
-  };
-
-
   # Torrents land on the 2.8 TB /srv disk, not the root SSD. /srv is nofail,
   # so wait for it rather than writing into the bare mountpoint.
   services.qbittorrent.serverConfig.BitTorrent.Session = {
@@ -183,7 +171,10 @@ in
     # as an unsafe path transition, and the PC collection silently vanishes.
     [ "d /srv/roms/pc 0755 prepko users -"
          "L+ /srv/roms/pc/metadata.pegasus.txt - - - - ${pegasusPc}"
-         "d /srv/roms/cloud 0755 prepko users -" ]
+         "d /srv/roms/cloud 0755 prepko users -"
+         # Pegasus entries for the emulators themselves (dolphin-launch in lib/retro-systems.nix)
+         "f /srv/roms/gamecube-wii/Project\\x20Rio.netplay 0644 prepko users -"
+         "f /srv/roms/gamecube-wii/Dolphin\\x20Netplay.netplay 0644 prepko users -" ]
     ++ pegasusCloud;
 
   # Stalls shutdown like nfs-server does (modules/retro-roms/server.nix).
@@ -202,6 +193,8 @@ in
     openssh.authorizedKeys.keys = [
       # surface's lock-sync key: can only run `lock-sync recv lock|unlock|gw` (home/lock-sync.nix), no shell/forwarding.
       ''restrict,from="${inventory.surface.ip}",command="/etc/profiles/per-user/prepko/bin/lock-sync recv-ssh" ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY
+      ''from="10.0.0.0/24" ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY
+      # Cardputer (roro9stack's SSH app); the key has no passphrase, hence home LAN only.
       ''from="10.0.0.0/24" ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY
     ];
   };

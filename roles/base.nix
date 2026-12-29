@@ -11,6 +11,7 @@
     ./sops-shared.nix
     ../modules/greetd.nix
     ../modules/health-root.nix
+    ../modules/cardputer.nix
     ../modules/niri-bridge.nix
     ../modules/port-viewer.nix
     ../modules/protonvpn.nix
@@ -61,7 +62,7 @@
       "video/mp4" "video/x-matroska" "video/webm" "video/quicktime" "video/x-msvideo" "video/mpeg"
       "audio/mpeg" "audio/flac" "audio/ogg" "audio/mp4" "audio/x-wav" "audio/opus" "audio/aac"
     ] (_: "mpv.desktop")
-    // { "text/plain" = "nvim.desktop"; "application/pdf" = "floorp.desktop"; };
+    // { "text/plain" = "org.neovim.nvim.desktop"; "application/pdf" = "floorp.desktop"; };
 
   i18n = {
     extraLocaleSettings.LC_ALL = "en_US.UTF-8";
@@ -146,6 +147,7 @@
     RuntimeMaxUse = "64M";
     MaxFileSec = "1month";
   };
+  systemd.coredump.settings.Coredump.MaxUse = "500M";
 
 
 
@@ -323,9 +325,6 @@
     OnCalendar = [ "" "monthly" ];
     RandomizedDelaySec = "1d";
   };
-
-  # KDE Connect pairs with the S21+; opens TCP+UDP 1714-1764 on every interface.
-  programs.kdeconnect.enable = true;
 
   services.smartd = {
     enable = true;

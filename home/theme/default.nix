@@ -22,6 +22,7 @@ let
   # ── Extracted theme generators ────────────────────────────────────────────
   mkSwayncCss       = import ../niri/swaync/style.nix;
   mkGhosttyConfig   = import ../ghostty/config.nix;
+  mkGhosttyRemote   = import ../ghostty/remote.nix;
   mkGhosttyCss      = import ../ghostty/style.nix;
   mkRofiColors      = import ../rofi/colors.nix;
   mkSqueekboardCss  = import ./squeekboard.nix;
@@ -34,6 +35,7 @@ let
   mkFastfetchConfig = import ../fastfetch/config.nix;
   mkFastfetchLogo   = import ../fastfetch/logo.nix;
   mkNixMark         = import ../nix-mark/mark.nix;
+  mkHoriznMark      = import ../horizn-mark/mark.nix;
 
   # ── Utility scripts ────────────────────────────────────────────────────────
   # surface (8 GB) keeps the still pit
@@ -87,10 +89,11 @@ let
       settingsCss    = pkgs.writeText "settings-window-style-${slug}.css" (mkSettingsCSS { p = t.palette; inherit l; });
       uniremoteCss   = pkgs.writeText "uniremote-style-${slug}.css"     (mkUniremoteCss  { p = t.palette; });
       ghostty        = pkgs.writeText "ghostty-config-${slug}"          (mkGhosttyConfig { p = t.palette; });
+      ghosttyRemote  = pkgs.writeText "ghostty-remote-${slug}"          (mkGhosttyRemote { p = t.palette; });
       ghosttyCss     = pkgs.writeText "ghostty-gtk-${slug}.css"         (mkGhosttyCss    { p = t.palette; });
       tmuxTheme      = pkgs.writeText "tmux-theme-${slug}.conf"         (import ../tmux/theme.nix { p = t.palette; });
       digikamColors  = pkgs.writeText "digikam-${slug}.colors"          (import ../digikam/colors.nix { p = t.palette; });
-      hyprlockConf   = pkgs.writeText "hyprlock-${slug}.conf"           (mkHyprlock      { p = t.palette; inherit l config lib; });
+      hyprlockConf   = pkgs.writeText "hyprlock-${slug}.conf"           (mkHyprlock      { p = t.palette; inherit l config lib; lockInfo = lib.getExe pkgs.lock-info; });
       gtklockCss     = pkgs.writeText "gtklock-${slug}.css"             (mkGtklockCss    { p = t.palette; home = config.home.homeDirectory; });
       firefoxCss     = pkgs.writeText "firefox-chrome-${slug}.css"      (import ../firefox/userChrome.css.nix  t.palette);
       userContentCss = pkgs.writeText "firefox-content-${slug}.css"     (import ../firefox/userContent.css.nix t.palette);
@@ -99,10 +102,12 @@ let
       inherit wallpaperFallback wallpaperLiveDir;
       fastfetchLogo   = mkFastfetchLogo   { inherit t pkgs lib; };
       nixMark         = mkNixMark        { inherit t pkgs lib; };
+      horiznMark      = mkHoriznMark     { inherit t pkgs; height = if config.myConfig.hiDpi then 1824 else 1080; };
       fastfetchConfig = pkgs.writeText "fastfetch-config-${slug}.jsonc" (mkFastfetchConfig { inherit t config pkgs; });
       fastfetchConfigSsh = pkgs.writeText "fastfetch-config-ssh-${slug}.jsonc" (mkFastfetchConfig { inherit t config pkgs; ssh = true; });
       zedTheme        = pkgs.writeText "zed-theme-${slug}.json"         (builtins.toJSON (mkZedTheme { inherit t; }));
       startpageCss   = pkgs.writeText "startpage-palette-${slug}.css" (import ../startpage/palette.css.nix t.palette);
+      fluffychatJson = pkgs.writeText "fluffychat-drmis-${slug}.json"  (import ../fluffychat/palette.nix { inherit t; });
       isLight         = t.isLight;
       pair            = t.palette.PAIR or null;
     }
@@ -148,6 +153,7 @@ let
       settingsCss        = copy ".config/settings-window/style.css";
       uniremoteCss       = copy ".config/uniremote/style.css";
       ghostty            = copy ".config/ghostty/config";
+      ghosttyRemote      = copy ".config/ghostty/remote";
       ghosttyCss         = copy ".config/ghostty/ghostty.css";
       tmuxTheme          = copy ".config/tmux/theme.conf";
       digikamColors      = copy ".local/share/digikam/colorschemes/drmis.colors";
@@ -155,10 +161,12 @@ let
       gtklockCss         = copy ".config/gtklock/style.css";
       fastfetchLogo      = link ".local/share/fastfetch/logo.png";
       nixMark            = link ".local/state/nix-mark-img";
+      horiznMark         = link ".local/state/horizn-lock";
       fastfetchConfig    = copy ".config/fastfetch/config.jsonc";
       fastfetchConfigSsh = copy ".config/fastfetch/config-ssh.jsonc";
       zedTheme           = copy ".config/zed/themes/drmis.json";
       startpageCss       = copy ".local/share/startpage/palette.css";
+      fluffychatJson     = copy ".config/fluffychat/drmis.json";
     };
 
   # themeConfigs keys that are not table-deployed: drmis reads them directly

@@ -5,7 +5,7 @@ set -euo pipefail
 
 DEST=${PI_MIRROR_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pi-git-mirror}
 BASE=${PI_MIRROR_BASE:-ssh://git@pi/srv/git}
-REPOS=${PI_MIRROR_REPOS:-"nixos claude-shared"}
+REPOS=${PI_MIRROR_REPOS:-"nixos claude-shared porchlight"}
 
 mkdir -p "$DEST"
 fail=0

@@ -1,6 +1,6 @@
 # horizn's Plymouth theme: sunrise at boot, sunset at poweroff, on the horizn mark.
 # Design: docs/superpowers/specs/2026-12-14-horizn-splash-design.md
-{ lib, stdenvNoCC, python3, resvg }:
+{ lib, stdenvNoCC, python3, resvg, sunset ? 3.5, hold ? 0 }:
 let
   python = python3.withPackages (ps: [ ps.pytest ]);
 in
@@ -11,6 +11,9 @@ stdenvNoCC.mkDerivation {
     root = ./.;
     fileset = lib.fileset.unions [ ./render.py ./horizn.script ./horizn.plymouth ./tests ];
   };
+  # seconds
+  SUNSET = toString sunset;
+  HOLD = toString hold;
   HORIZN_MARK = ../../assets/horizn/horizn-mark-light.svg;
 
   nativeBuildInputs = [ python resvg ];

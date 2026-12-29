@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""retro-menu: retro's start screen, Play (Pegasus), Watch (Jellyfin) or Desktop (hosts/retro/kiosk.nix).
+"""retro-menu: a gamepad start screen, on retro (hosts/retro/kiosk.nix) and desktop's tty3 (modules/couch.nix).
 
 Driven by the keyboard (GTK's own focus) or any gamepad read straight from evdev.
 Holding the pad's home button (PS) ends whatever app is running and comes back here.
@@ -19,14 +19,15 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 
 # (label, blurb, command, streamed from desktop)
-APPS = [
-    ("Play", "Games, streamed from desktop", os.environ["RETRO_PEGASUS"], True),
-    ("Watch", "Movies, shows and live TV", os.environ["RETRO_JELLYFIN"], False),
-    ("Desktop", "Your PC, on the big screen", os.environ["RETRO_DESKTOP"], True),
-]
+with open(os.environ["RETRO_MENU_APPS"]) as f:
+    APPS = [(a["name"], a["blurb"], a["command"], a.get("streamed", False)) for a in json.load(f)]
 # Run after a stream ends, whatever ended it: a killed Moonlight never tells Sunshine
 # to quit, and Sunshine's prep-cmd undo is what puts desktop's monitors back.
-STREAM_QUIT = os.environ["RETRO_STREAM_QUIT"]
+STREAM_QUIT = os.environ.get("RETRO_STREAM_QUIT")
+# Set when another session shares the seat: pads are read straight from evdev, so
+# without this the menu would react to them while a different VT is on screen.
+MENU_TTY = os.environ.get("RETRO_MENU_TTY")
+ACTIVE_TTY = "/sys/class/tty/tty0/active"
 # retro-remote (hosts/retro/remote.nix) forwards the tablet's launch/quit/status here.
 CONTROL_SOCK = os.environ.get("RETRO_MENU_SOCK", "/run/retro-remote/menu.sock")
 HOLD_SECS = 1.0
@@ -35,6 +36,13 @@ STICK_THRESHOLD = 0.6
 QUICK_EXIT_SECS = 8
 # Swallow the press that ended an app (and its release) so it doesn't land here.
 SETTLE_SECS = 0.6
+
+
+def on_screen():
+    if not MENU_TTY:
+        return True
+    with open(ACTIVE_TTY) as f:
+        return f.read().strip() == MENU_TTY
 
 
 class Menu(Gtk.Application):
@@ -142,14 +150,16 @@ class Menu(Gtk.Application):
         self.child = self.child_app = None
         self.settle_until = time.monotonic() + SETTLE_SECS
         if streamed:
-            subprocess.Popen([STREAM_QUIT], start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            quit_cmd = subprocess.Popen([STREAM_QUIT], start_new_session=True,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # Reaps it; unwatched, it stays a zombie until the next launch.
+            GLib.child_watch_add(GLib.PRIORITY_DEFAULT, quit_cmd.pid, lambda *_: None)
         self.status.set_text(f"Couldn't start {name}" if quick and failed else "")
         self.win.present()
 
     def go_home(self):
         self.home_timer = None
-        if self.child:
+        if self.child and on_screen():
             try:
                 os.killpg(self.child.pid, signal.SIGTERM)
             except ProcessLookupError:
@@ -200,7 +210,7 @@ class Menu(Gtk.Application):
 
     def on_event(self, dev, path, ev):
         if ev.type == e.EV_KEY and ev.code == e.BTN_MODE:
-            if ev.value == 1 and self.home_timer is None:
+            if ev.value == 1 and on_screen() and self.home_timer is None:
                 self.home_timer = GLib.timeout_add(int(HOLD_SECS * 1000), self.go_home)
             elif ev.value == 0 and self.home_timer is not None:
                 GLib.source_remove(self.home_timer)
@@ -208,7 +218,7 @@ class Menu(Gtk.Application):
             return
         # Everything else belongs to the running app (Moonlight and Jellyfin read the
         # pad themselves), or is the tail of the press that just ended one.
-        if self.child or time.monotonic() < self.settle_until:
+        if self.child or time.monotonic() < self.settle_until or not on_screen():
             return
         if ev.type == e.EV_KEY and ev.value == 1 and ev.code == e.BTN_SOUTH:
             focused = self.win.get_focus()

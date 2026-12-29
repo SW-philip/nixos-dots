@@ -1,6 +1,6 @@
 { lib, stdenvNoCC, python3, gtk4, gtk4-layer-shell, gobject-introspection
 , librsvg, wrapGAppsHook4, makeWrapper
-, nixFlakeSvg ? ../../assets/nix/nix-flake.svg }:
+, horiznMark ? ../../assets/horizn/horizn-mark-light.svg }:
 let
   pythonPkgs = ps: with ps; [ pygobject3 pycairo ];
   pythonEnv = python3.withPackages pythonPkgs;
@@ -13,14 +13,14 @@ stdenvNoCC.mkDerivation {
   src = ./.;
 
   nativeBuildInputs = [ wrapGAppsHook4 gobject-introspection makeWrapper ];
-  # librsvg supplies the gdk-pixbuf SVG loader the nix-flake mark needs at
+  # librsvg supplies the gdk-pixbuf SVG loader the horizn mark needs at
   # runtime; wrapGAppsHook4 then wires GDK_PIXBUF_MODULE_FILE.
   buildInputs = [ gtk4 gtk4-layer-shell librsvg pythonEnv ];
 
   doCheck = true;
   checkPhase = ''
     runHook preCheck
-    ${checkEnv}/bin/python -m pytest tests -q -k "not app"
+    HORIZN_MARK=${horiznMark} ${checkEnv}/bin/python -m pytest tests -q -k "not app"
     runHook postCheck
   '';
 
@@ -28,8 +28,8 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/${python3.sitePackages}" "$out/bin"
     cp -r greeter "$out/${python3.sitePackages}/"
-    install -Dm444 ${nixFlakeSvg} \
-      "$out/${python3.sitePackages}/greeter/assets/nix-flake.svg"
+    install -Dm444 ${horiznMark} \
+      "$out/${python3.sitePackages}/greeter/assets/horizn-mark.svg"
     makeWrapper ${pythonEnv}/bin/python3 "$out/bin/greeter" \
       --add-flags "-m greeter" \
       --prefix PYTHONPATH : "$out/${python3.sitePackages}"

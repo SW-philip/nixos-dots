@@ -139,6 +139,12 @@ function M.zoom(output)
     local big = M.applies(output) or (on == true and pose.auto and output ~= nil and output.name == OUTPUT)
     return big and SCALE.tablet / SCALE.desk or 1
 end
+-- every { k, zoom } this output can be at, for pictures drawn ahead of time: the
+-- cover isn't read yet at login, and the scale changes under it
+function M.looks(output)
+    if output.name ~= OUTPUT then return { { k = output:scale() or 1, zoom = 1 } } end
+    return { { k = SCALE.desk, zoom = 1 }, { k = SCALE.tablet, zoom = SCALE.tablet / SCALE.desk } }
+end
 -- f(handheld) now, if the cover has been read, and on every change
 function M.on_change(f) listeners[#listeners + 1] = f end
 function M.recall() if recall then recall() end end

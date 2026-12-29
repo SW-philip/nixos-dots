@@ -24,6 +24,36 @@ let
         'g_signal_connect(w->input_field, "button-press-event", G_CALLBACK(entry_button_press), NULL);' \
         'g_signal_connect(w->input_field, "button-press-event", G_CALLBACK(entry_button_press), NULL);
          g_signal_connect_swapped(w->input_field, "changed", G_CALLBACK(gtklock_idle_show), gtklock);'
+
+      # Weather and battery labels, filled from lock-info once a minute.
+      substituteInPlace src/window.c --replace-fail \
+        'void window_update_clock(struct Window *ctx) {' \
+        'static void window_update_info(struct Window *ctx) {
+           static const char *names[] = { "weather", "battery" };
+           static char *text[2];
+           static gint64 next = 0;
+           gint64 now = g_get_monotonic_time();
+           if(now >= next) {
+             next = now + 60 * G_USEC_PER_SEC;
+             for(int i = 0; i < 2; i++) {
+               char *argv[] = { "${pkgs.coreutils}/bin/timeout", "2", "${pkgs.lib.getExe pkgs.lock-info}", (char *)names[i], NULL };
+               g_clear_pointer(&text[i], g_free);
+               g_spawn_sync(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, &text[i], NULL, NULL, NULL);
+               if(text[i]) g_strchomp(text[i]);
+             }
+           }
+           for(int i = 0; i < 2; i++) {
+             GtkWidget *label = g_object_get_data(G_OBJECT(ctx->window), names[i]);
+             if(label) gtk_label_set_text(GTK_LABEL(label), text[i] ? text[i] : "");
+           }
+         }
+
+         void window_update_clock(struct Window *ctx) {
+           window_update_info(ctx);'
+      substituteInPlace src/window.c --replace-fail 'window_update_clock(w);' \
+        'g_object_set_data(G_OBJECT(w->window), "weather", gtk_builder_get_object(builder, "weather-label"));
+         g_object_set_data(G_OBJECT(w->window), "battery", gtk_builder_get_object(builder, "battery-label"));
+         window_update_clock(w);'
     '';
   });
   keyboard = pkgs.gtklock-virtkb-module.overrideAttrs (old: {
@@ -73,7 +103,19 @@ let
          gtk_container_add(GTK_CONTAINER(VIRTUAL_KEYBOARD(ctx)->revealer), kbpanel);'
       substituteInPlace source.c --replace-fail 'GTK_REVEALER_TRANSITION_TYPE_SLIDE_UP);' \
         'GTK_REVEALER_TRANSITION_TYPE_SLIDE_UP);
-         gtk_revealer_set_transition_duration(GTK_REVEALER(VIRTUAL_KEYBOARD(ctx)->revealer), 350);'
+         gtk_revealer_set_transition_duration(GTK_REVEALER(VIRTUAL_KEYBOARD(ctx)->revealer), 350);
+         g_signal_connect(VIRTUAL_KEYBOARD(ctx)->revealer, "notify::reveal-child", G_CALLBACK(keys_toggled), ctx);'
+
+      # The stylesheet clears room for the keys by this class.
+      substituteInPlace source.c --replace-fail \
+        'static void setup_virtual_keyboard(struct Window *ctx) {' \
+        'static void keys_toggled(GtkRevealer *revealer, GParamSpec *pspec, gpointer data) {
+           GtkStyleContext *style = gtk_widget_get_style_context(((struct Window *)data)->window);
+           if (gtk_revealer_get_reveal_child(revealer)) gtk_style_context_add_class(style, "keyboard");
+           else gtk_style_context_remove_class(style, "keyboard");
+         }
+
+         static void setup_virtual_keyboard(struct Window *ctx) {'
     '';
   });
 in
@@ -88,14 +130,12 @@ pkgs.writeShellScriptBin "lock-touch" ''
   else
     clock="%-I:%M %p"
   fi
-  background=()
-  [[ -r "$HOME/.local/state/lock-bg.png" ]] && background=(-b "$HOME/.local/state/lock-bg.png")
 
   ${gtklock}/bin/gtklock \
     -m ${keyboard}/lib/gtklock/virtkb-module.so \
     -x ${./layout.ui} \
     -s "$HOME/.config/gtklock/style.css" \
     --start-hidden --idle-hide \
-    -t "$clock" -D '%A, %d %B' "''${background[@]}" "$@" \
+    -t "$clock" -D '%A, %d %B' "$@" \
     || exec ${fallback}
 ''

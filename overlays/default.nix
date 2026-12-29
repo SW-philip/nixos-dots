@@ -11,6 +11,7 @@ let
     ./packages.nix
     ./pegasus-cxx17.nix
     ./emulator-ffmpeg7.nix
+    ./dolphin-2612.nix
     ./niri-session-env.nix
     ./go-librespot.nix
     ./squeekboard.nix
@@ -18,6 +19,9 @@ let
     ./pinnacle.nix
     ./darktable-ai.nix
     ./protonmail-bridge.nix
+    ./fluffychat-drmis.nix
+    ./llama-cpp-shaderc.nix
+    ./easyeffects.nix
   ];
 in
 prev.lib.composeManyExtensions overlays final prev

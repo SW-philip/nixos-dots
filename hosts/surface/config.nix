@@ -1,4 +1,4 @@
-{ inputs, config, options, pkgs, lib, ... }:
+{ inputs, config, options, pkgs, lib, inventory, ... }:
 {
   ############################################################
   # Imports
@@ -12,7 +12,6 @@
     ../../modules/retro-session.nix
     ../../modules/retro-roms/client.nix
     ../../modules/bluetooth-idle-off.nix
-    ../../modules/tether.nix
     ../../modules/ghost.nix
     ../../modules/ghost-vpn.nix
     ./hardware.nix
@@ -47,6 +46,10 @@
   services.openssh.settings.DenyUsers = [ "kid" ];
   # Pinnacle only, with the ways out switched off (home/kid).
   greetd.pinnedSessions.kid = "pinnacle";
+
+  # Lets PipeWire's audio thread run realtime; without it, playing a MIDI
+  # keyboard live (home/daw.nix) crackles as soon as the CPU is busy.
+  security.rtkit.enable = true;
 
   # Black Diamond advertises both A2DP Source and Sink. With WirePlumber's local
   # A2DP *sink* endpoints registered, the headset opens its own source stream
@@ -133,6 +136,9 @@
       }
     '';
   };
+  # Cloudflare can't answer for the tailnet's names, so their apps (FluffyChat ->
+  # modules/matrix.nix) find desktop's serve name here, ahead of DNS.
+  networking.hosts.${inventory.desktop.ip} = [ "${inventory.desktop.ts}.example.ts.net" ];
   # The build-time `nft -c` runs in a sandbox with no kid account.
   networking.nftables.preCheckRuleset = ''
     sed -i 's/skuid kid/skuid nobody/g' ruleset.conf

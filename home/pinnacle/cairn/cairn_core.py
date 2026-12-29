@@ -11,7 +11,7 @@ import re
 CAP = 100
 STACK = 3
 TIMEOUT = {0: 4.0, 1: 6.0}  # by urgency; critical stays until dismissed
-SILENT = re.compile(r"^(battery|usb|monitor|Tether)$")
+SILENT = re.compile(r"^(battery|usb|monitor)$")
 EXPIRED, DISMISSED, CLOSED = 1, 2, 3
 HIDDEN = ("resident", "expires")  # daemon-only fields
 

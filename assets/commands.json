@@ -19,6 +19,7 @@
   {"group": "Fleet", "name": "reaper", "desc": "One pass over the fleet for stale processes"},
   {"group": "Fleet", "name": "theme-sync", "desc": "Keep desktop and surface on the same theme, newest change wins"},
   {"group": "Fleet", "name": "sync-status", "desc": "Summarise Syncthing health into one JSON snapshot"},
+  {"group": "Fleet", "name": "porchlight", "host": "desktop", "desc": "Who visited the plinthmoor.com AI honeypot; add a visit id for everything about it, --all to include our own tests"},
   {"group": "Fleet", "name": "sync-conflicts", "desc": "List, inspect and drop Syncthing conflict copies"},
   {"group": "Fleet", "name": "pi-git-mirror", "desc": "Keep bare mirrors of the pi's git hub on this host"},
   {"group": "Fleet", "name": "nixfetch", "desc": "Flake-side report for a fleet host"},

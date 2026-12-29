@@ -6,6 +6,7 @@ final: prev: {
   pandora                = prev.callPackage ../pkgs/pandora { };
   python-ember-mug       = prev.callPackage ../pkgs/python-ember-mug { };
   greeter                = prev.callPackage ../pkgs/greeter { };
+  lock-info              = prev.callPackage ../pkgs/lock-info { };
   lix-logout             = prev.callPackage ../pkgs/lix-logout { };
   settings-window        = prev.callPackage ../pkgs/settings-window { };
   tv-gui                 = prev.callPackage ../pkgs/tv-gui { };
@@ -14,6 +15,8 @@ final: prev: {
   pit-fall               = prev.callPackage ../pkgs/pit-fall { };
   geforce-now            = prev.callPackage ../pkgs/geforce-now { };
   vespr                  = prev.callPackage ../pkgs/vespr { };
+  wine-box               = prev.callPackage ../pkgs/wine-box { };
+  project-rio            = prev.callPackage ../pkgs/project-rio { };
   karmaviz               = prev.callPackage ../pkgs/karmaviz { };
   horizn-plymouth          = prev.callPackage ../pkgs/horizn-plymouth { };
   # niri-bridge needs rustc >=1.98; nixos-26.05 (the pinned `nixpkgs`

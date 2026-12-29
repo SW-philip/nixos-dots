@@ -38,7 +38,7 @@ function M.hairline(W, C, width, color)
     return W.container({
         width = width,
         height = W.length.Fixed(1),
-        style = { background_color = color or C.hairline },
+        style = { background = { color = color or C.hairline } },
         child = W.column({ children = {} }),
     })
 end
@@ -62,7 +62,7 @@ end
 -- (a toggle that's on) replaces both.
 function M.button_styles(C, S, fg, fill)
     local function style(bg)
-        return { background_color = bg, text_color = fg,
+        return { background = { color = bg }, text_color = fg,
             border = { color = fill or C.edge, width = 1, radius = S.button } }
     end
     return { active = style(fill or C.chip), hovered = style(fill or C.hover), pressed = style(fill or C.hover) }
@@ -88,7 +88,7 @@ function M.segmented(W, C, S, options, fill)
     local segs = {}
     for i, o in ipairs(options or {}) do
         local fg = o.on and C.on_accent or (o.msg and C.text) or C.dim
-        local function style(bg) return { background_color = bg, text_color = fg, border = { radius = S.pill } } end
+        local function style(bg) return { background = { color = bg }, text_color = fg, border = { radius = S.pill } } end
         local weight = o.on and W.font.weight.SEMIBOLD or W.font.weight.NORMAL
         local label = tostring(o.label or "")
         local props = {
@@ -112,7 +112,7 @@ function M.segmented(W, C, S, options, fill)
     return W.container({
         width = fill and W.length.Fill or nil,
         padding = { top = 3, right = 3, bottom = 3, left = 3 },
-        style = { background_color = C.well, border = { color = C.edge, width = 1, radius = S.pill } },
+        style = { background = { color = C.well }, border = { color = C.edge, width = 1, radius = S.pill } },
         child = W.row({ width = fill and W.length.Fill or nil, spacing = 3, children = segs }),
     })
 end
@@ -125,7 +125,7 @@ function M.options(W, C, S, items, row)
         local height = it.tall or row
         total = total + height
         local function style(bg)
-            return { background_color = bg, text_color = C.text, border = { radius = S.button } }
+            return { background = { color = bg }, text_color = C.text, border = { radius = S.button } }
         end
         if it.heading then
             rows[i] = W.container({ width = fill, height = W.length.Fixed(height),
@@ -177,7 +177,7 @@ function M.dropdown(W, C, S, o)
     })
     return W.column({ width = fill, spacing = 4, children = { head, W.container({
         width = fill, padding = { top = 4, right = 4, bottom = 4, left = 4 },
-        style = { background_color = C.rail, border = { color = C.edge, width = 1, radius = S.button } },
+        style = { background = { color = C.rail }, border = { color = C.edge, width = 1, radius = S.button } },
         child = list,
     }) } })
 end
@@ -205,7 +205,7 @@ function M.tray(W, C, S, child, framed, halign)
         width = W.length.Fill,
         halign = halign,
         padding = { top = S.tray_pad, right = S.tray_pad, bottom = S.tray_pad, left = S.tray_pad },
-        style = { background_color = C.well, border = border },
+        style = { background = { color = C.well }, border = border },
         child = child,
     })
 end
@@ -252,11 +252,11 @@ function M.card(W, C, S, o)
     end
     return W.container({
         padding = { top = 8, right = 8, bottom = 8, left = 8 },
-        style = { background_color = C.none },
+        style = { background = { color = C.none } },
         child = W.container({
             width = W.length.Fixed(S.popover_width),
             padding = { top = 14, right = 14, bottom = 14, left = 14 },
-            style = { background_color = C.rail, border = { color = C.edge, width = 1, radius = S.leaf } },
+            style = { background = { color = C.rail }, border = { color = C.edge, width = 1, radius = S.leaf } },
             child = W.column({ width = W.length.Fill, children = blocks }),
         }),
     })

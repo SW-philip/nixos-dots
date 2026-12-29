@@ -108,7 +108,7 @@ end)
 test("active tag chip is tall, accent, and switches on press", function()
     local b = view.tag_chip(W, C, S, tags[2]).button
     eq(b.height.fixed, S.active)
-    eq(b.style.active.background_color, C.accent)
+    eq(b.style.active.background.color, C.accent)
     eq(b.on_press.tag, "2")
 end)
 
@@ -116,7 +116,7 @@ test("occupied and empty chips", function()
     eq(view.tag_chip(W, C, S, tags[1]).button.height.fixed, S.occupied)
     local e = view.tag_chip(W, C, S, tags[3]).button
     eq(e.height.fixed, S.empty)
-    eq(e.style.active.background_color, C.none)
+    eq(e.style.active.background.color, C.none)
 end)
 
 test("chip label fills the chip so it centres", function()
@@ -172,7 +172,7 @@ end)
 test("broken view is a full-width rail", function()
     local b = view.broken(W, C, S).container
     eq(b.width.fixed, S.width)
-    eq(b.style.background_color, C.rail)
+    eq(b.style.background.color, C.rail)
     eq(b.child.text.text, "!")
 end)
 
@@ -228,6 +228,22 @@ test("modules: side order", function()
     eq(table.concat(modules.order.right, ","), "eggclock,weather,notification,mug,battery,power")
 end)
 
+test("modules: their folder's playlists replace the built-in ones", function()
+    local def = { play = "km play", playlists = { { label = "Built in", cmd = "b" } } }
+    local b = modules.buttons("music", def, { playlists = {
+        { label = "Trolls", uri = "spotify:playlist:abc123" },
+        { label = "Sneaky", uri = "spotify:playlist:x; rm -rf ~" },
+        { label = "A very long playlist name that goes on and on", uri = "spotify:playlist:d4" },
+    } })
+    eq(#b, 2)
+    eq(b[1].label, "Trolls")
+    eq(b[1].cmd, "km play spotify:playlist:abc123")
+    eq(b[1].list, true)
+    eq(utf8.len(b[2].label), 24)
+    eq(modules.buttons("music", def, {})[1].label, "Built in")
+    eq(modules.buttons("music", def, { playlists = {} })[1].label, "Built in")
+end)
+
 test("modules: music shows its state and offers the feed's playlists", function()
     eq(modules.icon("music", { class = "playing" }).role, "live")
     eq(modules.icon("music", { class = "pair" }).role, "alert")
@@ -238,6 +254,20 @@ test("modules: music shows its state and offers the feed's playlists", function(
     for _, x in ipairs(modules.buttons("volume", { playlists = { { label = "x", cmd = "y" } } })) do
         eq(x.label ~= "x", true)
     end
+end)
+
+test("songs: a press plays from that song, and only plain uris get through", function()
+    local songs = require("rail.songs")
+    local frame = { now = { context = "spotify:playlist:b", track = "spotify:track:t" }, lists = {
+        { label = "A", uri = "spotify:playlist:a", songs = {} },
+        { label = "B", uri = "spotify:playlist:b", songs = { { uri = "spotify:track:t", name = "Song" } } } } }
+    eq(songs.tab(frame), 2); eq(songs.tab(frame, 1), 1); eq(songs.tab(frame, 9), 2)
+    local feed = { play = "km play" }
+    eq(songs.command({ play = "spotify:playlist:b", skip = "spotify:track:t" }, feed),
+        "km play spotify:playlist:b spotify:track:t")
+    eq(songs.command({ play = "spotify:playlist:b", skip = "spotify:track:t; reboot" }, feed), nil)
+    local rows = songs.rows(W, C, S, frame)
+    eq(rows[2].scrollable.child.column.children[1].button.on_press.skip, "spotify:track:t")
 end)
 
 test("modules: eggclock counts down, then shows what hatched", function()
@@ -304,8 +334,9 @@ end)
 test("modules: buttons resolve commands, drop missing ones", function()
     local feed = { click = "c", middle = "m" } -- no right
     local b = modules.buttons("volume", feed)
-    eq(#b, 4) -- −5, +5, Mute, Mixer
-    eq(b[3].label, "Mute"); eq(b[3].cmd, "c")
+    eq(#b, 5) -- −5, +5, Test, Mute, Mixer
+    eq(b[3].cmd, "sfx volume")
+    eq(b[4].label, "Mute"); eq(b[4].cmd, "c")
     eq(#modules.buttons("network", feed), 1)
     eq(modules.buttons("network", {})[1].panel, "network") -- a panel button needs no feed key
     eq(modules.buttons("bluetooth", {})[1].panel, "bluetooth")
@@ -341,7 +372,7 @@ test("folder button: same height open or shut, toggles its folder", function()
     eq(shut.on_press.folder, "media"); eq(open.on_press.folder, "media")
     eq(shut.height.fixed, S.folder); eq(open.height.fixed, S.folder)
     eq(shut.child.column.children[1].row.children[1].text.text, "a")
-    eq(open.style.active.background_color, C.accent)
+    eq(open.style.active.background.color, C.accent)
 end)
 
 test("rail: an open folder's icons share a tray with its button, button last", function()
@@ -397,7 +428,7 @@ test("flagged chip: alert label and border, active never flagged", function()
     eq(b.child.text.style.color, C.alert)
     eq(b.style.active.border.color, C.alert); eq(b.style.active.border.width, 1)
     local a = view.tag_chip(W, C, S, { name = "2", active = true, occupied = true, flagged = true }).button
-    eq(a.style.active.background_color, C.accent)
+    eq(a.style.active.background.color, C.accent)
     eq(a.style.active.border.width, nil)
 end)
 
@@ -407,9 +438,9 @@ test("status icon: glyph in role colour, value below, open gets a chip", functio
     local col = b.child.column
     eq(col.children[1].text.text, "󰕾"); eq(col.children[1].text.style.color, C.text)
     eq(col.children[2].text.text, "42")
-    eq(b.style.active.background_color, C.none)
+    eq(b.style.active.background.color, C.plate)
     local open = view.status_icon(W, C, S, "volume", { glyph = "󰕾", role = "dim" }, true).button
-    eq(open.style.active.background_color, C.chip)
+    eq(open.style.active.background.color, C.chip)
     eq(open.child.column.children[1].text.style.color, C.accent)
     eq(#open.child.column.children, 1)
 end)
@@ -443,9 +474,9 @@ test("popover: header, labels dim, rule becomes hairline, snark dim, buttons", f
     eq(rows[2].row.children[2].text.style.color, C.text)
     eq(rows[3].column.children[1].container.height.fixed, 1)
     eq(rows[4].row.children[1].text.style.color, C.dim)
-    eq(card_blocks(card)[3].container.style.background_color, C.well) -- text and buttons each sit in a tray
+    eq(card_blocks(card)[3].container.style.background.color, C.well) -- text and buttons each sit in a tray
     local tray = footer_tray(card)
-    eq(tray.style.background_color, C.well)
+    eq(tray.style.background.color, C.well)
     local buttons = tray.child.row.children
     eq(buttons[1].button.on_press.action, 1)
 end)
@@ -498,8 +529,8 @@ test("panel: tabs, blocks, unknown types skipped, bad tab falls back", function(
     end
     local card9 = card_rows(9)
     local chips = tab_chips(card9)
-    eq(chips[1].button.on_press.tab, 1); eq(chips[1].button.style.active.background_color, C.accent)
-    eq(chips[2].button.style.active.background_color, C.none)
+    eq(chips[1].button.on_press.tab, 1); eq(chips[1].button.style.active.background.color, C.accent)
+    eq(chips[2].button.style.active.background.color, C.none)
     local panes = tab_panes(card9)
     eq(#panes, 2, "every tab is laid out")
     eq(panes[1].column.width.fixed, S.popover_width - 28 - 2 * S.tray_pad) -- inside the text tray
@@ -583,6 +614,14 @@ test("map: base, rain, names, then markers; fetched pictures before the feed's",
     eq(table.concat(map.paths(b, o, "big"), " "), "tb r2b lb pb")
     o.state = map.parse("terrain")
     eq(table.concat(map.paths(b, o, "big"), " "), "tb lb")
+end)
+
+test("map: every frame stays drawn under the base, so playback never waits on a load", function()
+    local frames = { { path = "r1s", big = "r1b" }, { path = "r2s", big = "r2b" } }
+    local kids = map.stack(W, { "tb", "r2b" }, 10, 10, map.frames({ frames = frames }, "big")).stack.children
+    local order = {}
+    for i = 2, #kids do order[#order + 1] = kids[i].image.handle.path end
+    eq(table.concat(order, " "), "r1b r2b tb r2b")
 end)
 
 test("panel: the still map opens the big one, with the alerts here under it", function()
@@ -720,6 +759,29 @@ local function item(id, app, summary, extra)
     for k, v in pairs(extra or {}) do it[k] = v end
     return it
 end
+
+test("cairn toasts: newest three with toast set", function()
+    local items = {}
+    for i = 5, 1, -1 do items[#items + 1] = item(i, "A", "t" .. i, { toast = i ~= 4 }) end
+    local t = cairn.toasts({ items = items })
+    eq(#t, 3); eq(t[1].id, 5); eq(t[2].id, 3); eq(t[3].id, 2)
+    eq(#cairn.toasts({ down = true }), 0)
+end)
+
+test("cairn toasts: card shows app, age, three body lines, open on body", function()
+    local it = item(9, "FluffyChat", "Dad", { body = "l1\nl2\nl3\nl4", time = 940,
+        actions = { { "default", "" }, { "reply", "Reply" } } })
+    local tree = cairn.stack(W, C0, theme.sizes, { it }, 1000)
+    assert(has(tree, "FluffyChat · 1m")); assert(has(tree, "Dad"))
+    assert(has(tree, "l1\nl2\nl3")); assert(not has(tree, "l4")); assert(has(tree, "Reply"))
+    local function opens(t)
+        if type(t) ~= "table" then return false end
+        if t.button and t.button.on_press.cairn == "open" then return true end
+        for _, v in pairs(t) do if opens(v) then return true end end
+        return false
+    end
+    assert(opens(tree))
+end)
 
 test("cairn center: empty, down", function()
     local ui = { expanded = {}, max_height = 400 }
@@ -860,8 +922,8 @@ test("sky.card_job: a picture per family, colour and strength; refuses odd input
     local s = { family = "rain", intensity = "heavy", colour = "#9fafe9", dir = "/c/glow",
         python = "/nix/py", script = "/s/weather_mood.py" }
     local job = sky.card_job(s, 55)
-    eq(job.out, "/c/glow/card/rain-heavy-9fafe9-55.png")
-    assert(job.cmd:find("'/nix/py' '/s/weather_mood.py' card rain heavy '#9fafe9' 55 '/c/glow/card/rain-heavy-9fafe9-55.png'", 1, true), job.cmd)
+    eq(job.out, "/c/glow/card3/rain-heavy-9fafe9-55.png")
+    assert(job.cmd:find("'/nix/py' '/s/weather_mood.py' card rain heavy '#9fafe9' 55 '/c/glow/card3/rain-heavy-9fafe9-55.png'", 1, true), job.cmd)
     eq(sky.card_job(s, 0), nil)
     eq(sky.card_job(nil, 55), nil)
     s.dir = "/c'/glow"
@@ -982,7 +1044,7 @@ test("mood: section label and active tab take the accent", function()
     eq(colors_of(card, "SUN")[1], DRESSED.mood_accent)
     eq(colors_of(card, "Now")[1], DRESSED.on_accent)
     local now = tab_chips(card)[1]
-    eq(now.button.style.active.background_color, DRESSED.mood_accent)
+    eq(now.button.style.active.background.color, DRESSED.mood_accent)
 end)
 
 test("mood: no mood takes the theme accent", function()
@@ -1039,8 +1101,8 @@ test("days: range bar spans lo..hi on the week's scale, marked day bright", func
     local segs = bar.container.child.row.children
     eq(segs[1].container.width.fixed, 0)                    -- starts at the week's min
     eq(segs[2].container.width.fixed + segs[3].container.width.fixed, 45) -- half the 90px track
-    eq(segs[2].container.style.background_color, CP.palette.STAR)
-    eq(segs[3].container.style.background_color, CP.palette.FLARE)
+    eq(segs[2].container.style.background.color, CP.palette.STAR)
+    eq(segs[3].container.style.background.color, CP.palette.FLARE)
     eq(colors_of(card, "Thu •")[1], DRESSED.light)
     assert(has(card, "30°") and has(card, "50°"))
 end)
@@ -1072,16 +1134,16 @@ test("panel: tab bar on the plain card, the open tab in a box of B's colours", f
     local blocks = card_blocks(card)
     assert(blocks[3].container.child.row, "tab bar under the header, outside the box")
     local box = blocks[5].container
-    eq(box.style.background_color, B.well); eq(box.style.border.color, B.frame)
-    eq(blocks[7].container.style.background_color, framed.well, "footer stays plain")
+    eq(box.style.background.color, B.well); eq(box.style.border.color, B.frame)
+    eq(blocks[7].container.style.background.color, framed.well, "footer stays plain")
     eq(blocks[7].container.style.border.color, framed.rim, "footer keeps the plain rim")
-    eq(card_style(card).background_color, framed.rail); eq(card_style(card).border.color, framed.edge)
+    eq(card_style(card).background.color, framed.rail); eq(card_style(card).border.color, framed.edge)
     eq(colors_of(card, "Town")[1], B.light)
 end)
 
 test("panel: without B the box takes C and the plain rim", function()
     local box = card_blocks(boxed(nil))[5].container
-    eq(box.style.background_color, DRESSED.well); eq(box.style.border.color, DRESSED.rim)
+    eq(box.style.background.color, DRESSED.well); eq(box.style.border.color, DRESSED.rim)
 end)
 
 test("panel: the weather picture covers the first tab only", function()

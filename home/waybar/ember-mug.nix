@@ -28,7 +28,7 @@ in
 {
   options.waybar.emberMug.enable = lib.mkEnableOption "Ember mug poll service/timer";
 
-  config = lib.mkIf (config.waybar.emberMug.enable && config.myConfig.onBattery) {
+  config = lib.mkIf config.waybar.emberMug.enable {
     home.packages = [ pollScript ];
 
     # Same shape as home/waybar/weather.nix's radar-cache: a oneshot poll
@@ -48,10 +48,14 @@ in
     systemd.user.timers.ember-mug-poll = {
       Unit.Description = "Ember mug status poll timer";
       Timer = {
-        OnStartupSec = "10s";
-        OnUnitActiveSec = "60s";
-        AccuracySec = "1min";
-        Persistent = true;
+        # Not OnUnitActiveSec: it counts from the service's last start, so a
+        # timer started mid-session, or a first run skipped by the session
+        # condition, never fires again.
+        OnCalendar = "minutely";
+        # A fixed offset per host, so two hosts rarely reach for the mug at once.
+        RandomizedDelaySec = "50s";
+        FixedRandomDelay = true;
+        AccuracySec = "1s";
       };
       Install.WantedBy = [ "timers.target" ];
     };

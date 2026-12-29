@@ -187,8 +187,8 @@ def resolve_wallpaper(slug, live_dir, fallback):
     return str(p) if p.exists() else fallback
 
 def cache_wallpaper(src, state_dir):
-    """Copy the wallpaper out of the NFS-backed flake tree: swaybg, hyprlock and
-    greeter-wallpaper-seed read it at boot, before (or without) desktop."""
+    """Copy the wallpaper out of the NFS-backed flake tree: swaybg reads
+    it at boot, before (or without) desktop."""
     dest = state_dir / "wallpaper-cache.png"
     tmp = dest.with_suffix(".tmp")
     try:
@@ -261,21 +261,6 @@ def cache_set(live, slug, state_dir):
     os.replace(tmp, dest)
     memo_file.write_text(json.dumps(memo))
 
-def render_lock_bg(src, hall_hex, dest):
-    """Wallpaper with a blurred NIGHT glow behind the clock band: hyprlock's own
-    label/image shadows don't draw, so the greeter's text-shadow is baked in."""
-    from PIL import Image, ImageDraw, ImageFilter
-    img = Image.open(src).convert("RGB")
-    w, h = img.size
-    mask = Image.new("L", (w, h), 0)
-    cx, cy, rx, ry = w / 2, h / 2, 0.36 * h, 0.21 * h
-    ImageDraw.Draw(mask).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=215)
-    mask = mask.filter(ImageFilter.GaussianBlur(0.09 * h))
-    glow = Image.new("RGB", (w, h), hall_hex)
-    tmp = Path(str(dest) + ".tmp")
-    Image.composite(glow, img, mask).save(tmp, "PNG")
-    os.replace(tmp, dest)
-
 def resolve_theme_alias(slug):
     return {"dark": "main", "light": "dawn"}.get(slug, slug)
 
@@ -298,12 +283,6 @@ def do_let(slug, theme_map):
         print(f"drmis: wallpaper set: {e}", file=sys.stderr)
     (state_dir / "wallpaper").write_text(wallpaper)
     deploy_symlink(wallpaper, state_dir / "wallpaper-img")
-    hall = parse_palette(theme_file(cfgs, "waybarSh")).get("NIGHT")
-    try:
-        if hall:
-            render_lock_bg(wallpaper, hall, state_dir / "lock-bg.png")
-    except Exception as e:  # noqa: BLE001 — lock falls back to the plain wallpaper
-        print(f"drmis: lock-bg skipped ({e})", file=sys.stderr)
     for profile_dir, chrome_key in gecko_profiles():
         chrome = profile_dir / "chrome"
         chrome.mkdir(parents=True, exist_ok=True)

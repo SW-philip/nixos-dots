@@ -3,8 +3,7 @@
 # offset). Header (nix mark + host · user) over a hairline, then four plain
 # rows: ink on FADE at rest, MURK + a thin LIGHT bar on the left edge on
 # hover/focus. FLARE (warning) appears only on an armed Reboot/Shutdown row.
-# The nix mark (state/nix-mark-img) is the same drmis-tinted image the
-# greeter and the lock screen carry.
+# The nix mark (state/nix-mark-img) is drmis-tinted per theme.
 # Leaf shape (Josefin J/S/G/K terminals): big round corners on one diagonal, small sharp
 # ones on the other: window 24/6, rows 16/4.
 # See home/niri/swaync/style.nix.

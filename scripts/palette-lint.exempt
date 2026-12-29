@@ -6,7 +6,6 @@ home/waybar/style.nix  # graded volume/network hover scale (the CLAUDE.md semant
 home/waybar/scripts/weather.py  # fallbacks for a missing palette + graded temperature scale
 home/waybar/scripts/waybar-sqlch  # fallbacks for a missing palette
 home/waybar/scripts/battery.sh  # fallbacks for a missing palette
-home/waybar/scripts/kdeconnect-status.sh  # fallbacks for a missing palette
 home/waybar/scripts/protonvpn-status.sh  # fallbacks for a missing palette
 home/zsh/default.nix  # zsh-highlight fallback when no palette var is exported
 home/zed/theme.nix  # fully transparent #00000000 is "no color", not a palette entry
@@ -15,7 +14,7 @@ home/nix-mark/mark.nix  # sed targets: the upstream Nix logo's own fill values
 hosts/retro/kiosk.nix  # --replace-fail strings must match Moonlight's source verbatim; seasonal menu CSS copies assets/jellyfin/christmas.css
 pkgs/greeter/greeter/fallback-palette.sh  # greeter's palette when no theme file loads
 pkgs/greeter/greeter/palette.py  # greeter's palette when no theme file loads, plus brand constants
-pkgs/greeter/greeter/mark.py  # Nix logo fills the recolor step matches against
+pkgs/greeter/greeter/mark.py  # the horizn mark's own fills, which the recolour step matches against
 assets/notify-send.svg  # brand art: swaync fallback icon for notify-send
 modules/ersatztv-logos/src/gen.py  # brand art: fixed TV channel logo colours, not UI
 modules/ersatztv-logos/src/gen-concerts.py  # brand art: fixed TV channel logo colours, not UI
@@ -27,3 +26,4 @@ pkgs/horizn-plymouth/render.py  # brand art: the horizn mark's fixed colours (sp
 modules/ersatztv-logos/src/christmas.py  # brand art: fixed festive colours for the channel logos and the Jellyfin poster
 assets/jellyfin/christmas.css  # seasonal Christmas red/green/gold for the Jellyfin web client, not the desktop theme
 assets/jellyfin/axolotl.css  # Kid's axolotl pink and pond colours for the Jellyfin web client, not the desktop theme
+assets/jellyfin/dusk.css  # dusk-palette (olive-plum snapshot) for the Jellyfin web client, not the live desktop theme

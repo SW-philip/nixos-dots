@@ -13,7 +13,7 @@ let
   # sits in the screen corner.
   pills = {
     "group/pill-conn"  = { orientation = "horizontal"; modules = [ "custom/network" "custom/bluetooth" ]; };
-    "group/pill-sys"   = { orientation = "horizontal"; modules = [ "custom/fleet" "custom/sync" "custom/kdeconnect" ] ++ lib.optional config.waybar.tether.enable "custom/tether"; };
+    "group/pill-sys"   = { orientation = "horizontal"; modules = [ "custom/fleet" "custom/sync" ]; };
     "group/pill-audio" = { orientation = "horizontal"; modules = [ "custom/notification" "custom/volume" ]; };
   };
   pillMods = lib.concatMap (g: g.modules) (lib.attrValues pills);
@@ -81,8 +81,6 @@ in
     ./lix-logout.nix
     ./ember-mug.nix
     ./jbl-speaker.nix
-    ./kdeconnect.nix
-    ./tether.nix
     ./niri-workspace.nix
     ./notification.nix
   ];
@@ -132,7 +130,7 @@ in
         # stays alone in modules-center.
         modules-left   = [ "custom/niri-workspace" "custom/weather" "custom/launch-ghostty" ];
         modules-center = [ "custom/clock" ];
-        # No sys pill: fleet/sync/kdeconnect aren't configured on this bar.
+        # No sys pill: fleet/sync aren't configured on this bar.
         modules-right  = [ "custom/sqlch" "group/pill-conn" "group/pill-audio" ];
         "custom/clock"       = config.programs.waybar.settings.rightBar."custom/clock" or {};
         "custom/weather"     = config.programs.waybar.settings.rightBar."custom/weather" or {};
@@ -310,9 +308,7 @@ in
     weather.enable = true;
     sqlch.enable = true;
     lixLogout.enable = true;
-    emberMug.enable = true;
+    emberMug.enable = lib.mkDefault config.myConfig.onBattery;
     jblSpeaker.enable = true;
-    kdeconnect.enable = true;
-    tether.enable = true;
   };
 }

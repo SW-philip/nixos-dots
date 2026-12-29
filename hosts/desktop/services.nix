@@ -9,9 +9,7 @@ in
   ############################################################
   # Services
   ############################################################
-  # fwupd and kdeconnect: roles/base.nix. Unlike surface, desktop keeps kdeconnect's
-  # /etc/xdg/autostart entry: it's always on, so kdeconnectd should be up to answer
-  # the phone's discovery broadcasts.
+  # fwupd: roles/base.nix.
 
   # acpid is switched on unconditionally by the nvidia driver module and has no
   # handlers here; keep it to its unix socket + acpi netlink events. No

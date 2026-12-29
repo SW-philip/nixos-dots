@@ -9,6 +9,7 @@ stays the one source; mountain, flake and gradients are lifted out of it.
 usage: render.py <horizn-mark-light.svg> <out-dir> <horizn.script template>
 """
 import math
+import os
 import pathlib
 import re
 import subprocess
@@ -31,6 +32,8 @@ SUN_R, GLOW_R, MOON_R = 9, 16, 6.4    # 2 * MOON_R * SCALE is a whole 48 px
 SUN_X, SUN_FROM, SUN_TO = 48, 64 + GLOW_R + 1, 19  # sun's path, mark units: glow wholly below the horizon to behind the peak
 MOON_X, MOON_Y = 80, 16
 FIELD_W, FIELD_H, DOT = 360, 48, 10      # password tile and its bullets, px
+SUNSET = float(os.environ.get("SUNSET", 3.5))    # length of the poweroff animation, s
+HOLD = float(os.environ.get("HOLD", 0))    # wait before it starts, s
 
 CLIP = f'<clipPath id="disc"><circle cx="64" cy="64" r="{DISC[2]:g}"/></clipPath>'
 
@@ -158,7 +161,7 @@ def fill(template):
         "D": D, "PAD": PAD, "SCALE": f"{SCALE:.6f}", "PERIOD": f"{PERIOD:g}", "SPIN_FRAMES": SPIN_FRAMES,
         "SUN_X": SUN_X, "SUN_FROM": SUN_FROM, "SUN_TO": SUN_TO, "SUN_HALF": f"{px(2 * GLOW_R) / 2:g}",
         "MOON_X": MOON_X, "MOON_Y": MOON_Y, "MOON_HALF": f"{px(2 * MOON_R) / 2:g}",
-        "FIELD_W": FIELD_W, "FIELD_H": FIELD_H, "DOT": DOT,
+        "FIELD_W": FIELD_W, "FIELD_H": FIELD_H, "DOT": DOT, "SUNSET": f"{SUNSET:g}", "HOLD": f"{HOLD:g}",
     }
     for key, value in values.items():
         template = template.replace(f"@{key}@", str(value))

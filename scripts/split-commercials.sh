@@ -7,8 +7,8 @@
 # CUTS=silence cuts at audio gaps instead, for uploads that edited the black
 # out and run ads back to back.
 #
-#   split-commercials.sh /srv/Videos/kid_and_henry/commercials-split/spots-kids \
-#     /srv/Videos/kid_and_henry/commercials/nick-cn
+#   split-commercials.sh /srv/Videos/bumpers/kids/spots-nick-cn \
+#     /srv/Videos/bumpers/.raw/kids/nick-cn
 set -euo pipefail
 
 MIN="${MIN:-4}"

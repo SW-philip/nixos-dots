@@ -11,7 +11,7 @@
     ppsspp
     vita3k
     libretro.nestopia
-    libretro.bsnes
+    libretro.snes9x
     libretro.genesis-plus-gx
     libretro.mgba
     libretro.melonds

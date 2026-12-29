@@ -33,6 +33,16 @@ ensure_remote() {
 
 sent=0 current=0 left=0 failed=0
 
+# One file it can't draw a thumbnail for (a HEIC named .jpg) fails the unit every night, so what
+# is still missing after such a failure goes up without thumbnails.
+send() { # log dest path...
+  local log=$1 dest=$2; shift 2
+  proton-drive fs upload -f skip -d merge "$@" "$dest" </dev/null >"$log" 2>&1 && return
+  grep -q 'Failed to generate thumbnails' "$log" || return 1
+  say "retrying without thumbnails: $*"
+  proton-drive fs upload -t -f skip -d merge "$@" "$dest" </dev/null >"$log" 2>&1
+}
+
 # upload <stamp> <remote dir> <local path>...  ($stamp.new already taken)
 upload() {
   local stamp=$1 dest=$2; shift 2
@@ -41,7 +51,7 @@ upload() {
   mkdir -p "${log%/*}"
   if (( $(date +%s) >= deadline )); then rm -f "$stamp.new"; left=$((left + 1)); return; fi
   say "uploading ${#@} item(s) -> $dest"
-  if ensure_remote "$dest" && proton-drive fs upload -f skip -d merge "$@" "$dest" </dev/null >"$log" 2>&1; then
+  if ensure_remote "$dest" && send "$log" "$dest" "$@"; then
     mv "$stamp.new" "$stamp"; sent=$((sent + 1))
     grep -E '^  (Uploaded|Skipped|Failed)' "$log" || true
   else

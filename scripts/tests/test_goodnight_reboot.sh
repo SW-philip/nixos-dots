@@ -28,7 +28,7 @@ facts() { # host uptime kernel mem swap battery blockers
   printf 'uptime_days=%s\nkernel_pending=%s\nmem_avail_pct=%s\nswap_used_pct=%s\nbattery=%s\nac=0\nblockers=%s\n' \
     "$2" "$3" "$4" "$5" "$6" "$7" > "$T/facts/$1"
 }
-plan() { PATH=$T/bin:$PATH GOODNIGHT_STATE=$T/state REAPER_JSON=$T/reaper.json bash "$SCRIPT" plan --json "$@"; }
+plan() { PATH=$T/bin:$PATH GOODNIGHT_STATE=$T/state REAPER_JSON=$T/reaper.json REBOOT_MANUAL=${MANUAL:-} bash "$SCRIPT" plan --json "$@"; }
 field() { jq -r ".[] | select(.host == \"$1\") | $2" <<<"$PLAN"; }
 
 echo '{"checked":1,"hosts":{}}' > "$T/reaper.json"
@@ -83,5 +83,13 @@ assert_eq "default order, driver last" "surface retro pi desktop" "$(jq -r '[.[]
 facts surface 3 1 60 0 37 ""
 PLAN=$(plan surface)
 assert_eq "37% battery no longer blocks surface" reboot "$(field surface .action)"
+
+# a by-hand host is reported, whatever its battery claims, and never planned for a reboot
+facts retro 3 1 60 0 6 ""
+PLAN=$(MANUAL=retro plan retro)
+assert_eq "manual host needs a reboot by hand" "manual 0" "$(field retro '"\(.action) \(.blocks | length)"')"
+facts retro 3 0 60 0 6 ""
+PLAN=$(MANUAL=retro plan retro)
+assert_eq "manual host with nothing pending is fine" fine "$(field retro .action)"
 
 exit $fail

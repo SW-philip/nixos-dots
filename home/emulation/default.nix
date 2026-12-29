@@ -36,9 +36,11 @@ in
 
       # RetroArch cores (each ships its own retroarch-<core> launcher binary)
       libretro.nestopia
-      libretro.bsnes
+      libretro.snes9x
       libretro.genesis-plus-gx
       libretro.mgba
+      libretro.gpsp # GBA netplay rooms only; Pegasus launches mgba
+      libretro.fceumm # NES netplay rooms only; Pegasus launches nestopia
       libretro.melonds
       libretro.beetle-psx
       libretro.mupen64plus

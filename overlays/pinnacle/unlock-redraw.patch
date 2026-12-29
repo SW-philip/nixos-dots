@@ -1,0 +1,16 @@
+diff --git a/src/handlers/session_lock.rs b/src/handlers/session_lock.rs
+--- a/src/handlers/session_lock.rs
++++ b/src/handlers/session_lock.rs
+@@ -103,6 +103,12 @@ impl SessionLockHandler for State {
+         self.pinnacle.lock_state = LockState::Unlocked;
+ 
+         self.pinnacle.lock_surface_focus.take();
++
++        // Nothing else redraws an output whose clients are idle, and clients
++        // hidden behind the lock are waiting on a frame callback to draw.
++        for output in self.pinnacle.space.outputs().cloned().collect::<Vec<_>>() {
++            self.schedule_render(&output);
++        }
+     }
+ 
+     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {

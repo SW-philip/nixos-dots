@@ -1,0 +1,182 @@
+diff --git a/lib/config/drmis_palette.dart b/lib/config/drmis_palette.dart
+new file mode 100644
+index 0000000..79876eb
+--- /dev/null
++++ b/lib/config/drmis_palette.dart
+@@ -0,0 +1,104 @@
++// Local NixOS patch: the desktop theme engine (drmis) writes its palette to
++// $XDG_CONFIG_HOME/fluffychat/drmis.json. When that file exists it replaces
++// the seed-derived surfaces, text and outlines, which the rainbow scheme
++// otherwise leaves neutral grey whatever the seed.
++
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:material_ui/material_ui.dart';
++
++class DrmisPalette {
++  final Brightness brightness;
++  final Map<String, Color> colors;
++
++  const DrmisPalette._(this.brightness, this.colors);
++
++  static File? get _file {
++    if (!Platform.isLinux) return null;
++    final env = Platform.environment;
++    final config = env['XDG_CONFIG_HOME'] ?? '${env['HOME']}/.config';
++    return File('$config/fluffychat/drmis.json');
++  }
++
++  static DrmisPalette? read() {
++    final file = _file;
++    if (file == null || !file.existsSync()) return null;
++    try {
++      final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
++      final colors = (json['colors'] as Map<String, dynamic>).map(
++        (role, hex) => MapEntry(
++          role,
++          Color(0xFF000000 | int.parse((hex as String).substring(1), radix: 16)),
++        ),
++      );
++      return DrmisPalette._(
++        json['light'] == true ? Brightness.light : Brightness.dark,
++        colors,
++      );
++    } catch (_) {
++      return null;
++    }
++  }
++
++  // drmis deletes and recreates the file, so watch the directory. A read
++  // that lands mid-copy falls back to stock until the next event.
++  static StreamSubscription<FileSystemEvent>? watch(void Function() onChange) {
++    final file = _file;
++    if (file == null) return null;
++    file.parent.createSync(recursive: true);
++    bool isPalette(String? path) => path?.endsWith('/drmis.json') ?? false;
++    return file.parent
++        .watch()
++        .where(
++          (event) =>
++              isPalette(event.path) ||
++              (event is FileSystemMoveEvent && isPalette(event.destination)),
++        )
++        .listen((_) => onChange());
++  }
++
++  Color get seed => colors['primary']!;
++
++  // Whichever ink reads on an accent fill: the ground or the text colour.
++  Color _on(Color fill) =>
++      ThemeData.estimateBrightnessForColor(fill) == Brightness.light
++          ? _darker(colors['surface']!, colors['onSurface']!)
++          : _lighter(colors['surface']!, colors['onSurface']!);
++
++  static Color _darker(Color a, Color b) =>
++      a.computeLuminance() < b.computeLuminance() ? a : b;
++  static Color _lighter(Color a, Color b) =>
++      a.computeLuminance() < b.computeLuminance() ? b : a;
++
++  ColorScheme apply(ColorScheme scheme) {
++    final c = colors;
++    return scheme.copyWith(
++      primary: c['primary'],
++      onPrimary: _on(c['primary']!),
++      secondary: c['secondary'],
++      onSecondary: _on(c['secondary']!),
++      tertiary: c['tertiary'],
++      onTertiary: _on(c['tertiary']!),
++      surface: c['surface'],
++      surfaceDim: c['surface'],
++      surfaceBright: c['surfaceBright'],
++      surfaceContainerLowest: c['surfaceContainerLowest'],
++      surfaceContainerLow: c['surfaceContainerLow'],
++      surfaceContainer: c['surfaceContainer'],
++      surfaceContainerHigh: c['surfaceContainerHigh'],
++      surfaceContainerHighest: c['surfaceContainerHighest'],
++      onSurface: c['onSurface'],
++      onSurfaceVariant: c['onSurfaceVariant'],
++      outline: c['outline'],
++      outlineVariant: c['outlineVariant'],
++      inverseSurface: c['onSurface'],
++      onInverseSurface: c['surface'],
++      inversePrimary: c['surface'],
++      shadow: c['shadow'],
++      scrim: c['shadow'],
++      surfaceTint: c['primary'],
++    );
++  }
++}
+diff --git a/lib/config/themes.dart b/lib/config/themes.dart
+index 1c48143..37e5c26 100644
+--- a/lib/config/themes.dart
++++ b/lib/config/themes.dart
+@@ -4,6 +4,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ import 'package:fluffychat/config/app_config.dart';
++import 'package:fluffychat/config/drmis_palette.dart';
+ import 'package:fluffychat/config/setting_keys.dart';
+ import 'package:flutter/services.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -45,11 +46,18 @@ abstract class FluffyThemes {
+     Brightness brightness, [
+     Color? seed,
+   ]) {
+-    final colorScheme = ColorScheme.fromSeed(
++    // A drmis palette sets the mode too, so light and dark themes match it.
++    final drmis = DrmisPalette.read();
++    if (drmis != null) {
++      brightness = drmis.brightness;
++      seed = drmis.seed;
++    }
++    final seeded = ColorScheme.fromSeed(
+       brightness: brightness,
+       seedColor: seed ?? Color(AppSettings.colorSchemeSeedInt.value),
+       dynamicSchemeVariant: DynamicSchemeVariant.rainbow,
+     );
++    final colorScheme = drmis?.apply(seeded) ?? seeded;
+     final isColumnMode = FluffyThemes.isColumnMode(context);
+     final dividerColor = brightness == Brightness.dark
+         ? colorScheme.surfaceContainerHighest
+diff --git a/lib/widgets/theme_builder.dart b/lib/widgets/theme_builder.dart
+index 8628608..8fad081 100644
+--- a/lib/widgets/theme_builder.dart
++++ b/lib/widgets/theme_builder.dart
+@@ -3,8 +3,11 @@
+ //
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
++import 'dart:async';
++
+ import 'package:collection/collection.dart';
+ import 'package:dynamic_color/dynamic_color.dart';
++import 'package:fluffychat/config/drmis_palette.dart';
+ import 'package:fluffychat/utils/color_value.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:provider/provider.dart';
+@@ -84,12 +87,23 @@ class ThemeController extends State<ThemeBuilder> {
+     });
+   }
+ 
++  StreamSubscription? _drmisWatch;
++
+   @override
+   void initState() {
+     WidgetsBinding.instance.addPostFrameCallback(_loadData);
++    _drmisWatch = DrmisPalette.watch(() {
++      if (mounted) setState(() {});
++    });
+     super.initState();
+   }
+ 
++  @override
++  void dispose() {
++    _drmisWatch?.cancel();
++    super.dispose();
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return Provider(

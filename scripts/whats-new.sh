@@ -38,7 +38,16 @@ commits=$(sed -n '/^commits:/,$p' "$OUT" | sed 1d | head -3)
 
 cat "$OUT"
 if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
-  ( act=$(notify-send -a whats-new -A open=Open "Switched to generation $n" "$body" 2>/dev/null || true)
+  # notify-send -A waits until the notification is dismissed, which may be never: retire the
+  # previous switch's waiter first. INT makes it close its notification too.
+  waiter=${XDG_RUNTIME_DIR:-/run/user/$UID}/whats-new.pid
+  old_pid=$(cat "$waiter" 2>/dev/null || true)
+  if [[ -n $old_pid && $(cat "/proc/$old_pid/comm" 2>/dev/null) == notify-send ]]; then
+    kill -INT "$old_pid" || true
+  fi
+  ( exec 3< <(exec notify-send -a whats-new -A open=Open "Switched to generation $n" "$body" 2>/dev/null)
+    echo $! >"$waiter"
+    act=$(cat <&3)
     [[ $act == open ]] && exec ghostty --class=dev.prepko.whats-new -e less -R "$OUT" ) >/dev/null 2>&1 &
   disown
 fi

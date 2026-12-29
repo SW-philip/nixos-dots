@@ -7,29 +7,43 @@
 
   window {
     background-color: ${p.NIGHT};
+    background-image: url("file://${home}/.local/state/horizn-lock/lock.png");
+    background-size: cover;
+    background-position: center;
+    transition: background-image 350ms;
   }
 
-  #mark {
-    min-width: 48px;
-    min-height: 48px;
-    margin-bottom: 14px;
-    background-image: url("file://${home}/.local/state/nix-mark-img");
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
+  #info-box, #battery-label {
+    margin: 46px;
+    text-shadow: 0 0 12px alpha(${p.NIGHT}, 0.6);
   }
 
   #clock-label {
-    font-size: 96px;
+    font-size: 56px;
     font-weight: 600;
     color: ${p.LIGHT};
-    text-shadow: 0 0 24px alpha(${p.NIGHT}, 0.95);
   }
 
-  #date-label {
-    font-size: 32px;
-    color: ${p.HAZE};
-    text-shadow: 0 0 12px alpha(${p.NIGHT}, 0.95);
+  #date-label, #weather-label, #battery-label {
+    font-size: 24px;
+    color: ${p.LIGHT};
+  }
+
+  #body-box {
+    margin-bottom: 76px;
+  }
+
+  /* keys on screen (package.nix sets the class): everything moves above them */
+  window.keyboard {
+    background-image: url("file://${home}/.local/state/horizn-lock/keyboard.png");
+  }
+
+  window.keyboard #info-box {
+    opacity: 0;
+  }
+
+  window.keyboard #body-box {
+    margin-bottom: 320px;
   }
 
   #input-field {

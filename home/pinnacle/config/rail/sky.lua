@@ -184,7 +184,7 @@ function M.card_job(sky, pct)
     if not (ok_path(dir) and ok_path(python) and ok_path(script)) then return nil end
     if not (family and intensity and colour) then return nil end
     pct = math.min(100, math.floor(pct))
-    local out = string.format("%s/card/%s-%s-%s-%d.png", dir, family, intensity, colour:sub(2), pct)
+    local out = string.format("%s/card3/%s-%s-%s-%d.png", dir, family, intensity, colour:sub(2), pct)
     local cmd = string.format("'%s' '%s' card %s %s '%s' %d '%s'", python, script, family, intensity,
         colour, pct, out)
     return { out = out, cmd = cmd }

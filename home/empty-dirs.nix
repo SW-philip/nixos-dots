@@ -18,7 +18,7 @@ in
     "${home}/Videos"
     "/srv/Videos/record" "/srv/Videos/live" "/srv/Videos/rip" "/srv/Videos/tape" "/srv/Videos/burn"
     "/srv/Audios/record" "/srv/Audios/rip" "/srv/Audios/tape"
-    "/srv/Videos/*/commercials" "/srv/Videos/*/retro"
+    "/srv/Videos/bumpers" "/srv/Videos/*/commercials" "/srv/Videos/*/retro"
     "/srv/live" "/srv/Games" "/srv/game-saves" "/srv/roms" "/srv/torrents" "/srv/jellyfin"
   ];
 

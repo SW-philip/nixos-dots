@@ -3,7 +3,7 @@
 # Run: nix-shell -p "python3.withPackages (ps: [ ps.fonttools ])" librsvg --run "python3 gen.py <fontdir> <outdir> [n...]",
 # then rsvg-convert -w 800 each SVG and trim (magick -trim) into ../<n>.png.
 #!/usr/bin/env python3
-"""ErsatzTV channel logos 1-9, 21-23: one distinct typeface, palette and
+"""ErsatzTV channel logos 1-9, 21-24: one distinct typeface, palette and
 icon each. Text is converted to outlines so the SVGs need no fonts.
 
     gen.py <fontdir> <outdir> [n...]     # only those channels, else all
@@ -79,7 +79,7 @@ def per_letter(fname, s, size, x, base, colors, track=0.0):
     return out, cx - track, top
 
 
-# Kids Movies (channel 1 outside December): theatre marquee with chase lights
+# 4 Kids Movies: theatre marquee with chase lights
 def kids_movies():
     F = "Bungee-Regular.ttf"
     l1 = text(F, "KIDS", 120, 0, 0, 4, "middle")
@@ -161,7 +161,7 @@ def cartoons():
     return svg(x2 + 30, 310, "".join(body))
 
 
-# 4 Retro Toons: slime splat
+# Retro Toons (channel 4 until 2026-12): slime splat
 def retro_toons():
     F = "LuckiestGuy-Regular.ttf"
     rng = random.Random(4)
@@ -293,7 +293,7 @@ def retro():
     return svg(W, 290, "".join(body), defs)
 
 
-# Movie Night (channel 21 outside December): art deco gold + film reel
+# 24 Movies: art deco gold + film reel
 def movie_night():
     F = "Limelight-Regular.ttf"
     gold, wine, char = "#e9b949", "#6b1420", "#222226"
@@ -320,11 +320,11 @@ def movie_night():
     return svg(max(a1, a2) + 30, 300, "".join(body))
 
 
-# 1 Kids Christmas Movies: the Kids Movies marquee in red and green, fairy lights, snow caps
+# 1 Kids Christmas: the Kids Movies marquee in red and green, fairy lights, snow caps
 def kids_christmas():
     F = "MountainsofChristmas-Bold.ttf"
     w = text(F, "CHRISTMAS", 150, 0, 0, 4, "middle")
-    W, H = w[2] - w[1] + 150, 470
+    W, H = w[2] - w[1] + 150, 380
     cx = W / 2
     lights = ["#ffd23f", "#ff5a5f", "#4fc3f7", "#8bd450"]
     body = [f'<rect x="20" y="30" width="{W - 40}" height="{H - 60}" rx="30" fill="#12613a" stroke="#0a2f1d" stroke-width="12"/>',
@@ -334,7 +334,7 @@ def kids_christmas():
         x = 45 + i * (W - 90) / (n - 1)
         for y in (48, H - 48):
             body.append(f'<circle cx="{x:.1f}" cy="{y}" r="11" fill="{lights[i % 4]}" stroke="#0a2f1d" stroke-width="3"/>')
-    for s, size, base in (("KIDS", 92, 152), ("CHRISTMAS", 150, 288), ("MOVIES", 92, 384)):
+    for s, size, base in (("KIDS", 92, 160), ("CHRISTMAS", 150, 298)):
         d, *_ = text(F, s, size, cx, base, 4, "middle")
         body.append(layered(d, "#fff8ea", shadow="#4a0713", ow=6, dx=5, dy=5))
     body.append(f'<path d="M34 46 Q34 12 78 14 H{W - 78:.0f} Q{W - 34:.0f} 12 {W - 34:.0f} 46 '
@@ -343,7 +343,7 @@ def kids_christmas():
     return svg(W, H, "".join(body))
 
 
-# 21 Christmas Movies: Movie Night's deco lettering, the reel turned into a wreath
+# 21 Christmas: Movie Night's deco lettering, the reel turned into a wreath
 def christmas_movies():
     F = "Limelight-Regular.ttf"
     gold, wine, char = "#e9b949", "#6b1420", "#222226"
@@ -369,11 +369,10 @@ def christmas_movies():
         body.append(f'<path d="M{cx} {by} q{s * 58} -42 {s * 62} 0 q{s * -4} 40 {s * -62} 0 Z" fill="#d7263d" stroke="{wine}" stroke-width="4"/>')
     body.append(f'<circle cx="{cx}" cy="{by}" r="13" fill="#d7263d" stroke="{wine}" stroke-width="4"/>')
     x0 = cx + R + 60
-    d1, _, a1, *_ = text(F, "CHRISTMAS", 112, x0, 142, 4)
-    d2, _, a2, *_ = text(F, "MOVIES", 112, x0, 268, 4)
-    for d in (d1, d2):
-        body.append(layered(d, gold, outline=wine, ow=10))
-    body.append(f'<rect x="{x0}" y="160" width="{a1 - x0:.0f}" height="6" fill="{gold}"/>')
+    d, _, a1, *_ = text(F, "CHRISTMAS", 130, x0, 192, 4)
+    body.append(layered(d, gold, outline=wine, ow=10))
+    for y in (62, 222):
+        body.append(f'<rect x="{x0}" y="{y}" width="{a1 - x0:.0f}" height="6" fill="{gold}"/>')
     return svg(a1 + 30, 320, "".join(body))
 
 
@@ -396,7 +395,7 @@ def westeros():
     return svg(W, 310, "".join(body), defs)
 
 
-# 23 Comedy: stand-up club, brick wall, neon sign and a microphone
+# Comedy (was 23): stand-up club, brick wall, neon sign and a microphone
 def comedy():
     F = "Bungee-Regular.ttf"
     d, x0, x1, *_ = text(F, "COMEDY", 150, 190, 218, 4)
@@ -421,10 +420,30 @@ def comedy():
     return svg(W, H, "".join(body))
 
 
+# 23 Big Kids: Little Kids' blocks grown up, neon on dark, stacked X Y Z
+def big_kids():
+    F = "Bungee-Regular.ttf"
+    neon = ["#ff4f8b", "#ffb52e", "#2fd6c3", "#5aa2ff", "#b07cff"]
+    ink = "#17132b"
+    body = []
+    for x, y, col, ch in [(40, 150, neon[0], "X"), (150, 150, neon[3], "Y"), (95, 45, neon[1], "Z")]:
+        body.append(f'<rect x="{x}" y="{y}" width="100" height="100" rx="14" fill="{ink}" stroke="{ink}" stroke-width="16"/>'
+                    f'<rect x="{x + 4}" y="{y + 4}" width="92" height="92" rx="11" fill="#2b2450" stroke="{col}" stroke-width="7"/>')
+        d, *_ = text(F, ch, 70, x + 50, y + 75, 0, "middle")
+        body.append(f'<path d="{d}" fill="{col}"/>')
+    g1, x1, _ = per_letter(F, "BIG", 138, 292, 138, neon, 2)
+    g2, x2, _ = per_letter(F, "KIDS", 138, 292, 252, neon[3:] + neon[:3], 2)
+    for d, _ in g1 + g2:
+        body.append(f'<path d="{d}" fill="{ink}" stroke="{ink}" stroke-width="20" stroke-linejoin="round"/>')
+    for d, c in g1 + g2:
+        body.append(f'<path d="{d}" fill="{c}"/>')
+    return svg(max(x1, x2) + 30, 275, "".join(body))
+
+
 OUT.mkdir(parents=True, exist_ok=True)
-LOGOS = {"1": kids_christmas, "2": little_kids, "3": cartoons, "4": retro_toons,
+LOGOS = {"1": kids_christmas, "2": little_kids, "3": cartoons, "4": kids_movies,
          "5": music_videos, "6": live_action, "7": anime, "8": science, "9": retro, "21": christmas_movies,
-         "22": westeros, "23": comedy}
+         "22": westeros, "23": big_kids, "24": movie_night}
 for n, fn in LOGOS.items():
     if sys.argv[3:] and n not in sys.argv[3:]:
         continue

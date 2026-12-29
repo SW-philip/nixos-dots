@@ -1,0 +1,302 @@
+/* Dusk for the Jellyfin web client: a night sky deepening to a warm horizon,
+   a scatter of stars, orchid accents. Matches the system dusk palette (a
+   snapshot of olive-plum; the auto-following version is the parked
+   jellyfin-splash project). Set it like the others:
+   scripts/jellyfin-css.py assets/jellyfin/dusk.css.
+
+   Written for the TV layout (.layout-tv, retro's Jellyfin Desktop) on
+   jellyfin-web 12.4; desktop and phone get it too. Art is generated SVG in
+   data: URIs, the font is inlined by jellyfin-css.py; video playback is left
+   alone. Every colour lives in the :root block below, named for its dusk
+   palette key, so a reskin only touches that block. */
+
+@font-face {
+  font-family: "Nunito Black";
+  font-weight: 900;
+  font-display: swap;
+  src: url("./nunito-black.woff2") format("woff2");
+}
+
+/* ---- palette (the only hex in the file: the dusk keys) ----------------- */
+
+:root {
+  --night: #20240f;
+  --murk: #282d17;
+  --dusk: #2e331b;
+  --gloam: #363b22;
+  --fade: #3b4026;
+  --horizon: #5e6835;
+  --light: #edf0e7;
+  --dawn: #cfd4c1;
+  --haze: #919879;
+  --sun: #e09df5;
+  --corona: #dc9af1;
+  --moon: #65d2d2;
+  --star: #f6c16b;
+  --meteor: #fe9a9d;
+  --aurora: #99b5fe;
+  --umbra: #030400;
+  --sun-rgb: 224, 157, 245;
+  --title-font: "Nunito Black", "Nunito", sans-serif;
+  --spark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 L13.7 10.3 L23 12 L13.7 13.7 L12 23 L10.3 13.7 L1 12 L10.3 10.3 Z' fill='%23e09df5'/%3E%3C/svg%3E");
+
+  --jf-palette-primary-main: var(--sun) !important;
+  --jf-palette-primary-light: var(--corona) !important;
+  --jf-palette-primary-dark: color-mix(in srgb, var(--sun) 68%, var(--night)) !important;
+  --jf-palette-primary-mainChannel: var(--sun-rgb) !important;
+  --jf-palette-primary-contrastText: var(--night) !important;
+  --jf-palette-secondary-main: var(--moon) !important;
+  --jf-palette-secondary-mainChannel: 101 210 210 !important;
+  --jf-palette-secondary-contrastText: var(--night) !important;
+  --jf-palette-SnackbarContent-bg: var(--dusk) !important;
+  --jf-palette-SnackbarContent-color: var(--light) !important;
+}
+
+/* ---- shared looks ------------------------------------------------------ */
+
+.sectionTitle,
+:is(.layout-desktop, .layout-mobile) .detailRibbon .nameContainer > :first-child,
+.layout-tv .nameContainer > :first-child,
+.tvguide .tvGuideHeader::before {
+  font-family: var(--title-font);
+  font-weight: 900;
+  letter-spacing: .01em;
+  color: var(--light) !important;
+  text-shadow: 0 2px 0 var(--umbra), 0 0 16px color-mix(in srgb, var(--sun) 45%, transparent);
+}
+
+/* the play button over a card: a glowing orchid moon */
+.cardOverlayContainer > .cardOverlayFab-primary {
+  background: radial-gradient(circle at 32% 28%, var(--corona), var(--sun) 48%, color-mix(in srgb, var(--sun) 60%, var(--night))) !important;
+  color: var(--night) !important;
+  border: 2px solid var(--light) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .5);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.cardOverlayContainer > .cardOverlayFab-primary:is(:hover, :focus) {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--sun) 75%, transparent), 0 4px 12px rgba(0, 0, 0, .5);
+}
+
+/* ---- dusk sky ---------------------------------------------------------- */
+
+/* Pages are transparent over this fixed layer: deep night at the top, a warm
+   glow low on the horizon, a still scatter of stars. Nothing moves; a
+   repainting full-screen layer would be slow on retro. */
+.backgroundContainer {
+  background:
+    radial-gradient(circle at 12% 18%, var(--light) .8px, transparent 1.6px) 0 0 / 290px 290px,
+    radial-gradient(circle at 68% 26%, var(--star) 1px, transparent 2px) 0 0 / 350px 350px,
+    radial-gradient(circle at 41% 60%, var(--sun) .9px, transparent 1.8px) 0 0 / 240px 240px,
+    radial-gradient(circle at 85% 72%, var(--moon) .8px, transparent 1.6px) 0 0 / 300px 300px,
+    radial-gradient(circle at 24% 84%, var(--light) .7px, transparent 1.5px) 0 0 / 200px 200px,
+    radial-gradient(ellipse 130% 55% at 50% 122%, color-mix(in srgb, var(--star) 24%, transparent), color-mix(in srgb, var(--meteor) 10%, transparent) 42%, transparent 72%),
+    linear-gradient(var(--night), var(--murk) 55%, var(--dusk)) !important;
+}
+.backgroundContainer.withBackdrop { opacity: .6 !important; }
+
+/* ---- top bar ----------------------------------------------------------- */
+
+.layout-tv .skinHeader-withBackground:not(.osdHeader) {
+  background: linear-gradient(color-mix(in srgb, var(--night) 92%, black), var(--dusk)) !important;
+  border-bottom: 2px solid var(--sun);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--sun) 20%, transparent);
+}
+.layout-tv .headerTabs .emby-tab-button {
+  color: var(--dawn) !important;
+  font-family: var(--title-font);
+  border-radius: 2em;
+  margin: 0 .2em;
+}
+.layout-tv .headerTabs .emby-tab-button-active { color: var(--sun) !important; }
+.layout-tv .headerTabs .emby-tab-button:focus {
+  background: var(--sun) !important;
+  color: var(--night) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sun) 60%, transparent);
+  transform: none;
+}
+
+/* desktop and phone: the same night bar, not over a playing video */
+body:not(:has(#videoOsdPage:not(.hide))) header.MuiAppBar-root {
+  background: linear-gradient(color-mix(in srgb, var(--night) 92%, black), var(--dusk)) !important;
+  border-bottom: 2px solid var(--sun);
+  color: var(--light) !important;
+}
+header.MuiAppBar-root .MuiButtonBase-root:not(.MuiButton-colorPrimary) { color: var(--dawn) !important; }
+header.MuiAppBar-root .MuiButton-root { border-radius: 2em; padding-inline: .9em; }
+header.MuiAppBar-root .MuiButton-colorPrimary {
+  background: var(--sun) !important;
+  color: var(--night) !important;
+}
+
+/* ---- section titles ---------------------------------------------------- */
+
+.sectionTitle::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: .4em;
+  vertical-align: -.12em;
+  background: var(--spark) no-repeat center / contain;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sun) 70%, transparent));
+}
+.sectionTitleTextButton,
+.btnFilter { color: var(--sun) !important; }
+
+/* ---- cards ------------------------------------------------------------- */
+
+/* A thin horizon rim; selected: an orchid ring with a soft glow. */
+.cardBox:not(.visualCardBox) .cardScalable {
+  border-radius: .7em;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--horizon) 75%, transparent),
+    0 6px 16px rgba(0, 0, 0, .55);
+  overflow: hidden;
+  transition: box-shadow .15s ease;
+}
+.card:is(:focus, :hover) .cardScalable {
+  box-shadow:
+    0 0 0 4px var(--sun),
+    0 0 0 7px var(--night),
+    0 0 18px 4px color-mix(in srgb, var(--sun) 45%, transparent) !important;
+}
+.cardText { color: var(--light); }
+.cardText-first {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.cardText-secondary {
+  color: var(--dawn) !important;
+  font-size: .85em;
+  opacity: .8;
+}
+
+/* TV: a size down from Jellyfin's, five wide tiles across (as the others) */
+.layout-tv .itemsContainer-tv > :is(.overflowBackdropCard, .overflowSmallBackdropCard) { width: 18.8vw; }
+.layout-tv .itemsContainer-tv > :is(.overflowPortraitCard, .overflowSquareCard) { width: 12.5vw; }
+.layout-tv .itemsContainer-tv > .backdropCard { width: 20%; }
+.layout-tv .itemsContainer-tv > :is(.portraitCard, .squareCard) { width: 14.2857%; }
+
+/* ---- home page --------------------------------------------------------- */
+
+/* Live TV shortcuts (Programs, Guide, ...): orchid pills */
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]) {
+  background: linear-gradient(var(--corona), var(--sun) 40%, color-mix(in srgb, var(--sun) 62%, var(--night))) !important;
+  color: var(--night) !important;
+  font-family: var(--title-font);
+  border: 0 !important;
+  border-radius: 2em !important;
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--night) 35%, transparent), 0 4px 10px rgba(0, 0, 0, .45) !important;
+  padding: .6em 1.3em !important;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.homeSectionsContainer a.raised:is([href*="livetv"], [href*="recordedtv"]):is(:hover, :focus) {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 0 0 3px var(--light), 0 0 18px color-mix(in srgb, var(--sun) 70%, transparent) !important;
+}
+
+/* ---- item pages -------------------------------------------------------- */
+
+.noBackdropTransparency .detailPageWrapperContainer { background: transparent !important; }
+:is(.layout-desktop, .layout-mobile) .detailRibbon {
+  background: linear-gradient(color-mix(in srgb, var(--night) 92%, transparent),
+                              color-mix(in srgb, var(--dusk) 92%, transparent)) !important;
+  border-bottom: 3px solid var(--sun);
+  color: var(--light);
+}
+:is(.layout-desktop, .layout-mobile) .detailPageSecondaryContainer {
+  background: linear-gradient(color-mix(in srgb, var(--dusk) 82%, transparent),
+                              color-mix(in srgb, var(--murk) 70%, transparent));
+}
+
+/* TV: the item page's buttons are orchid when selected */
+.layout-tv .detailButton:focus,
+.layout-tv .button-flat:focus {
+  background: var(--sun) !important;
+  color: var(--night) !important;
+  border-radius: 2em;
+}
+
+/* TV: bring back the title logo the layout hides (.hide when there is none) */
+.layout-tv .detailLogo:not(.hide) {
+  display: block !important;
+  position: absolute;
+  top: 12vh; right: 3%;
+  width: 18vw; height: 14vh;
+  background: no-repeat right center / contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .7));
+}
+
+/* ---- Live TV guide ----------------------------------------------------- */
+
+.tvguide .tvGuideHeader::before {
+  content: "";
+  display: block;
+  height: 2.6em;
+  margin: .8em 0 .2em 1em;
+  background: var(--spark) no-repeat left center / contain;
+}
+.tvguide .guide-date-tab-button {
+  background: color-mix(in srgb, var(--dusk) 85%, transparent) !important;
+  border: 2px solid color-mix(in srgb, var(--sun) 40%, transparent) !important;
+  border-radius: 1.2em !important;
+  color: var(--dawn) !important;
+  font-weight: bold;
+  margin: 0 .3em !important;
+}
+.tvguide .guide-date-tab-button:is(.emby-tab-button-active, :focus) {
+  background: var(--sun) !important;
+  border-color: var(--light) !important;
+  color: var(--night) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sun) 60%, transparent);
+}
+.tvguide :is(.guide-headerTimeslots, .guide-channelTimeslotHeader) {
+  background: color-mix(in srgb, var(--night) 85%, transparent);
+  color: var(--light);
+}
+.tvguide .guide-channelHeaderCell {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--night) 92%, black), var(--dusk)) !important;
+  border-color: color-mix(in srgb, var(--light) 10%, transparent) !important;
+  border-left: 4px solid var(--sun) !important;
+}
+.tvguide .guideChannelNumber { color: var(--sun); font-weight: bold; }
+.tvguide .guideChannelName { color: var(--light); }
+.tvguide .channelPrograms { border-color: color-mix(in srgb, var(--light) 8%, transparent) !important; }
+.tvguide .programCell {
+  border-color: color-mix(in srgb, var(--light) 12%, transparent) !important;
+  color: var(--light);
+}
+.tvguide .channelPrograms:nth-child(odd) .programCell { background: color-mix(in srgb, var(--dusk) 70%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(even) .programCell { background: color-mix(in srgb, var(--gloam) 70%, transparent) !important; }
+.tvguide .channelPrograms:nth-child(n) .programCell-active { background: color-mix(in srgb, var(--sun) 32%, transparent) !important; }
+.tvguide .programCell-active { border-left: 3px solid var(--sun) !important; }
+.tvguide .channelPrograms:nth-child(n) .programCell:is(:hover, :focus) {
+  background: var(--sun) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sun) 60%, transparent);
+}
+.tvguide .programCell:is(:hover, :focus),
+.tvguide .programCell:is(:hover, :focus) * { color: var(--night) !important; }
+.tvguide .guideProgramSecondaryInfo { color: var(--dawn); }
+
+/* ---- notifications ----------------------------------------------------- */
+
+:is(.toast, .MuiSnackbarContent-root) {
+  background: linear-gradient(135deg, var(--dusk), var(--murk)) !important;
+  color: var(--light) !important;
+  border-left: 5px solid var(--sun);
+  border-radius: 1em !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5) !important;
+}
+
+/* ---- TV extras --------------------------------------------------------- */
+
+/* selected buttons and list rows elsewhere (settings, menus): orchid */
+.layout-tv :is(.listItem, .actionSheetMenuItem, .emby-button):focus {
+  background: color-mix(in srgb, var(--sun) 85%, transparent) !important;
+  color: var(--night) !important;
+}
+
+html.layout-tv,
+.layout-tv :is(.scrollY, .smoothScrollY) { scrollbar-width: none; }
+.layout-tv ::-webkit-scrollbar { width: 0; height: 0; }

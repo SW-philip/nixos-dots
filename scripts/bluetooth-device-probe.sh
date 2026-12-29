@@ -78,6 +78,58 @@ announce_in_range() {
   fi
 }
 
+# audio_follow <mac>: move sound (and the mic, if it has one) to a device that just connected.
+# Priority rules can't do this: display-audio picks the desk output by name, and WirePlumber
+# ranks a picked output above any priority. On disconnect it falls back to the previous pick.
+bt_node() { # media.class name-prefix; bluez_input nodes spell the MAC with colons
+  pw-dump 2>/dev/null | jq -r --arg c "$1" --arg p "$2" '
+    first(.[] | select(.info.props?["media.class"]? == $c
+      and (.info.props["node.name"] // "" | gsub(":"; "_") | startswith($p))) | .id) // empty'
+}
+wait_sink() {
+  local id
+  for _ in {1..16}; do
+    id=$(bt_node Audio/Sink "$1") || id=""
+    if [[ -n $id ]]; then echo "$id"; return 0; fi
+    sleep "${BT_POLL:-0.5}"
+  done
+  return 1
+}
+audio_follow() {
+  local mac=$1 under=${1//:/_} run=${XDG_RUNTIME_DIR:-/run/user/$UID} info name sink mic
+  # pinned by hand, or Sunshine owns the output for a stream
+  if [[ -e $run/audio-output-pinned || -e $run/sunshine-streaming ]]; then return 0; fi
+  info=$(bluetoothctl info "$mac" 2>/dev/null) || return 0
+  grep -q 'UUID: Audio Sink' <<<"$info" || return 0
+  name=$(sed -n 's/^[[:space:]]*Name: //p' <<<"$info" | head -n1)
+  if ! sink=$(wait_sink "bluez_output.$under"); then
+    # The link is up without its audio profile; a second connect brings up what's missing.
+    info=$(bluetoothctl info "$mac" 2>/dev/null) || return 0
+    grep -q 'Connected: yes' <<<"$info" || return 0
+    echo "audio: ${name:-$mac} connected without sound, connecting again" >&2
+    timeout 20 bluetoothctl connect "$mac" >/dev/null 2>&1 || true
+    if ! sink=$(wait_sink "bluez_output.$under"); then
+      echo "audio: ${name:-$mac} still has no output" >&2
+      notify-send -a bluetooth "${name:-Bluetooth} has no sound" "It connected, but not for audio. Turn it off and on again." || true
+      return 0
+    fi
+  fi
+  wpctl set-default "$sink" || return 0
+  mic=$(bt_node Audio/Source "bluez_input.$under") || mic=""
+  if [[ -n $mic ]]; then wpctl set-default "$mic" || true; fi
+  echo "audio: -> ${name:-$mac} (sink $sink${mic:+, mic $mic})" >&2
+}
+
+# A speaker that connected before this service started sent its event to nobody. Once per login:
+# a restart after nrs must not override an output picked by hand since.
+login_mark="${XDG_RUNTIME_DIR:-/run/user/$UID}/bt-audio-login"
+if [[ ! -e $login_mark ]]; then
+  touch "$login_mark"
+  { bluetoothctl devices Connected 2>/dev/null \
+      | grep -oE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' \
+      | while IFS= read -r mac; do audio_follow "$mac" & done ; } || true
+fi
+
 # Event source is `gdbus monitor` on org.bluez, NOT a long-lived bare
 # `bluetoothctl` REPL. With
 # BLE discovery running in the session -- blueman-applet keeps the adapter
@@ -94,6 +146,7 @@ gdbus monitor --system --dest org.bluez | while IFS= read -r line; do
       mac=$(mac_from_line "$line")
       [[ "$mac" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || continue
       chime "$BT_CONNECT_WAV" "$mac" &
+      audio_follow "$mac" &
       (
         first=$(bt-device-probe.sh probe "$mac")
         if [[ "$first" == "1" ]]; then

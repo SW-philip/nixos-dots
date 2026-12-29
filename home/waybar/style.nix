@@ -232,26 +232,6 @@ window#waybar {
 #custom-bluetooth:hover { color: ${p.LIGHT}; }
 
 /* -----------------------------------------------------------------
-   KDE Connect — dim when offline/unpaired, state color on hover
-   ----------------------------------------------------------------- */
-#custom-kdeconnect                { color: ${p.HAZE}; }
-#custom-kdeconnect.disconnected   { opacity: 0.45; }
-#custom-kdeconnect.unpaired       { opacity: 0.45; }
-#custom-kdeconnect:hover          { color: ${p.LIGHT}; }
-
-/* -----------------------------------------------------------------
-   tether (iPhone) — dim offline, MOON when fully linked, LIGHT with unread
-   ----------------------------------------------------------------- */
-#custom-tether                { color: ${p.HAZE}; }
-#custom-tether.offline        { opacity: 0.45; }
-#custom-tether.disconnected   { opacity: 0.45; }
-#custom-tether.connected      { color: ${p.MOON}; }
-#custom-tether.partial        { color: ${p.HAZE}; }
-#custom-tether.unread         { color: ${p.LIGHT}; }
-#custom-tether.call           { color: ${p.LIGHT}; }
-#custom-tether:hover          { color: ${p.LIGHT}; }
-
-/* -----------------------------------------------------------------
    lix-logout (power menu) — dim at rest, FLARE on hover
    ----------------------------------------------------------------- */
 #custom-lix-logout       { color: ${p.LIGHT}; }

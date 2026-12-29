@@ -41,4 +41,25 @@ test("force quit refuses an empty or all-symbol app id", function()
     eq(apps.force_quit_cmd("*.?"), nil)
 end)
 
+local function ids(list)
+    local out = {}
+    for i, a in ipairs(list) do out[i] = a.id end
+    return table.concat(out, " ")
+end
+
+test("tiles go most launched first, ties in the file's order", function()
+    local list = { { id = "a" }, { id = "b" }, { id = "c" }, { id = "d" } }
+    eq(ids(apps.by_use(list, { c = 5, d = 1 })), "c d a b")
+    eq(ids(list), "a b c d", "the list itself is left alone")
+end)
+
+test("the half sun takes the four most launched and keeps its own names", function()
+    local half = { { id = "web", label = "Browser" }, { id = "mail", label = "Mail" } }
+    local secs = { { apps = { { id = "web", label = "Floorp" }, { id = "x" }, { id = "y" }, { id = "z" }, { id = "never" } } } }
+    local out = apps.half_by_use(half, secs, { web = 9, x = 3, y = 4, z = 5 })
+    eq(ids(out), "web z y x")
+    eq(out[1].label, "Browser")
+    eq(ids(apps.half_by_use(half, secs, {})), "web mail", "nothing opened yet: just its own")
+end)
+
 if failures > 0 then os.exit(1) end

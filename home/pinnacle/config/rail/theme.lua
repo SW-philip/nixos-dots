@@ -70,6 +70,7 @@ function M.colors(palette)
     for k, v in pairs(palette) do keys[k] = M.rgba(v) end
     return {
         rail = pick("PIT"),
+        plate = pick("PIT", 0.55), -- behind a rail icon, so the weather picture doesn't swallow it
         hairline = pick("LIGHT", 0.12),
         edge = pick("LIGHT", 0.22), -- a popup's outer border, so it reads against the windows behind
         rim = pick("LIGHT", 0.08), -- a tray's border: where its content has to stop

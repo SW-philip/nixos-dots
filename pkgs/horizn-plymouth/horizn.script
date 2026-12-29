@@ -1,13 +1,17 @@
 // horizn: sunrise at boot, sunset at poweroff (render.py fills in the placeholders).
 // Every image is drawn at its final size, so a tick only moves sprites and sets
-// opacity. Time is the refresh tick count (50 a second) times SLOW.
+// opacity. The timeline steps on each refresh (50 a second), and the boot progress
+// clock pulls it forward when refreshes run late.
 D = @D@;  PAD = @PAD@;  SCALE = @SCALE@;
 PERIOD = @PERIOD@;  SPIN_FRAMES = @SPIN_FRAMES@;
 SUN_X = @SUN_X@;  SUN_FROM = @SUN_FROM@;  SUN_TO = @SUN_TO@;  SUN_HALF = @SUN_HALF@;
 MOON_X = @MOON_X@;  MOON_Y = @MOON_Y@;  MOON_HALF = @MOON_HALF@;
 FIELD_W = @FIELD_W@;  FIELD_H = @FIELD_H@;  DOT = @DOT@;
 MAX_DOTS = 20;
-SLOW = 0.85;   // timeline ticks per refresh: 1.0 was too quick to watch
+RISE_PACE = 0.85;  // timeline steps per refresh: 1.0 was too quick to watch
+SET_PACE = 150 / (50 * @SUNSET@);  // the 150-step sunset takes SUNSET seconds
+HOLD = @HOLD@;       // s: the full mark stays up this long before the sunset
+STALL = 0.25;      // s: a longer gap is a mode switch, not a slow frame
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
@@ -20,8 +24,9 @@ fun layer(img, z, opacity) {
     return s;
 }
 
-for (i = 0; i < SPIN_FRAMES; i++)
-    tick_images[i] = Image("ticks-" + i + ".png");
+// The other tick frames load as the spin reaches them: loading all 60 up front
+// held the first frame back by half a second on the surface.
+tick_images[0] = Image("ticks-0.png");
 global.frame = -1;
 
 sky   = layer(Image("sky.png"), 1, 0);
@@ -49,7 +54,8 @@ fun spin(deg) {
     if (i >= SPIN_FRAMES) i = 0;
     // SetImage dirties the sprite even for the same image: only swap on a new frame
     if (i != global.frame) {
-        ticks.SetImage(tick_images[i]);
+        if (!global.tick_images[i]) global.tick_images[i] = Image("ticks-" + i + ".png");
+        ticks.SetImage(global.tick_images[i]);
         global.frame = i;
     }
 }
@@ -116,14 +122,32 @@ Plymouth.SetDisplayHotplugFunction(layout);
 
 mode = Plymouth.GetMode();
 setting = (mode == "shutdown" || mode == "reboot");
-global.t = 0;
+if (setting) {
+    pace = SET_PACE;
+    global.t = 0 - HOLD * 50 * pace;
+} else {
+    pace = RISE_PACE;
+    global.t = 0;
+}
+global.due = global.t;
+global.last = -1;
 
 fun refresh() {
     if (setting) sunset(global.t);
     else sunrise(global.t);
-    if (global.t < 200) global.t = global.t + SLOW;
+    if (global.t < 200) global.t = global.t + pace;
 }
 Plymouth.SetRefreshFunction(refresh);
+
+fun keep_time(seconds, progress) {
+    gap = seconds - global.last;
+    // nothing reached the screen during a stall, so the timeline waits for it
+    if (global.last >= 0 && gap < STALL) global.due = global.due + gap * 50 * pace;
+    global.last = seconds;
+    if (global.due > global.t) global.t = global.due;
+    else global.due = global.t;
+}
+Plymouth.SetBootProgressFunction(keep_time);
 
 fun password(text, bullets) {
     field.SetOpacity(1);

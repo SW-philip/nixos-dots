@@ -25,7 +25,7 @@ function M.view(W, C, S, b, w, h)
     local sizes = setmetatable({ popover_width = w + LIST + 12 + 28 + 2 * S.tray_pad }, { __index = S })
     return ui.card(W, C, sizes, { glyph = "󰐷", title = "Weather map", close = { close = true }, rows = {
         W.row({ spacing = 12, children = {
-            map.stack(W, map.paths(b, b.map, "big"), w, h),
+            map.stack(W, map.paths(b, b.map, "big"), w, h, map.frames(b, "big")),
             W.column({ width = W.length.Fixed(LIST), height = W.length.Fixed(h), spacing = 8, children = {
                 W.scrollable({ width = W.length.Fill, height = W.length.Fill,
                     direction = { vertical = { width_pixels = 4, scroller_width_pixels = 4 } },

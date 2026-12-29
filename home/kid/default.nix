@@ -1,7 +1,7 @@
 # Kid on Pinnacle (docs/superpowers/specs/2026-12-10-pinnacle-kid-design.md):
 # the session layer without base.nix's apps, a locked Firefox, their own apps, and
 # Pinnacle with the ways out switched off. Their old niri kiosk (niri.nix,
-# dashboard-server.nix, controller-home.nix) is no longer imported.
+# dashboard-server.nix) is no longer imported.
 { pkgs, lib, ... }:
 let
   # eggclock.py reads its rarity table from beside itself
@@ -54,7 +54,6 @@ in
     sqlch        = null;
     network      = null;
     bluetooth    = null;
-    notification = null;
     mug          = null;
     fleet        = null;
   };
@@ -67,6 +66,7 @@ in
     "org.kde.gcompris"
     "org.pegasus_frontend.Pegasus"
     "org.eggclock.MyEggs"
+    "Fluffychat"
   ];
   myConfig.clipboardHistory = false;
   # Until their ice-cream theme is restored (phase 4).
@@ -77,11 +77,12 @@ in
     krita                # drawing / stylus
     gcompris             # activity suite (ages 2–10)
     (callPackage ../../pkgs/my-eggs { }) # their eggclock's animals and what they say
+    fluffychat           # messages with Dad (modules/matrix.nix on desktop)
   ];
   # No terminal, file manager, epiphany or foliate: each was a way around the Firefox
   # allowlist. session.nix carries none of them; base.nix (left out) does.
 
-  # Entries Horizon would list: steam:// and kdeconnect handlers from the system, and
+  # Entries Horizon would list: steam:// handlers from the system, and
   # session.nix's rofi (its run mode executes any typed command) and editors.
   xdg.dataFile = lib.genAttrs' [
     "rofi"
@@ -90,10 +91,6 @@ in
     "satty"
     "steam"
     "syncthing-ui"
-    "org.kde.kdeconnect.app"
-    "org.kde.kdeconnect.sms"
-    "org.kde.kdeconnect.nonplasma"
-    "org.kde.kdeconnect.handler"
   ] (id: lib.nameValuePair "applications/${id}.desktop" {
     text = "[Desktop Entry]\nType=Application\nName=${id}\nHidden=true\n";
   });

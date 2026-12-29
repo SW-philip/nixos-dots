@@ -1,10 +1,5 @@
 {
   "channels": {
-    "1": {
-      "name": "Kids Christmas Movies",
-      "query": "(type:movie AND (tag:christmas OR title:christmas) AND library_id:1 AND (genre:animation OR title:\"A Muppet Family Christmas\" OR title:\"Elf\" OR title:\"How the Grinch Stole Christmas\" OR title:\"The Muppet Christmas Carol\" OR title:\"The Man with the Bag\")) OR (type:episode AND ((show_title:\"Bluey\" AND season_number:1 AND episode_number:52) OR (show_title:\"Bluey\" AND season_number:2 AND episode_number:51) OR (show_title:\"Mickey Mouse Clubhouse\" AND season_number:1 AND episode_number:20) OR (show_title:\"Sesame Street\" AND season_number:51 AND episode_number:6))) OR (type:other_video AND NOT tag:previews AND (title:christmas OR title:nutcracker OR title:navidad))",
-      "padTo": { "content": "previews", "mins": 30 }
-    },
     "2": {
       "name": "Little Kids",
       "blocks": [
@@ -12,15 +7,15 @@
           "name": "morning",
           "from": 6,
           "until": 9,
-          "shows": [ "Frog and Toad", "Sago Mini Friends", "Eureeka's Castle", "Sesame Street", "Toca Life Stories", "Mickey Mouse Clubhouse" ],
+          "shows": [ "Frog and Toad", "Sago Mini Friends", "Shape Island", "Sesame Street" ],
           "pattern": [ "main", "stories", "main", "songs", "main", "stories", "main", "kidShorts" ],
           "pad": "songs"
         },
         {
           "name": "day",
           "from": 9,
-          "until": 17,
-          "shows": [ "Frog and Toad", "Sago Mini Friends", "Eureeka's Castle", "Sesame Street", "Toca Life Stories", "Mickey Mouse Clubhouse", "Bluey" ],
+          "until": 12,
+          "shows": [ "Frog and Toad", "Sago Mini Friends", "Shape Island", "Sesame Street", "Bluey" ],
           "pattern": [
             "main",
             "brainBreaks",
@@ -42,10 +37,28 @@
           "pad": "brainBreaks"
         },
         {
+          "name": "movie",
+          "from": 12,
+          "until": 14,
+          "movie": "type:movie AND library_id:1 AND NOT (tag:christmas OR title:christmas)",
+          "movieMins": 90,
+          "shows": [ "Bluey" ],
+          "pattern": [ "main" ],
+          "pad": "brainBreaks"
+        },
+        {
+          "name": "afternoon",
+          "from": 14,
+          "until": 17,
+          "shows": [ "Big City Greens", "Pokémon", "Avatar: The Last Airbender", "The InBESTigators", "Little Lunch", "Just Add Magic", "Finding Stuff Out" ],
+          "pattern": [ "main", "kidShorts", "main", "previews", "main", "brainBreaks" ],
+          "pad": "previews"
+        },
+        {
           "name": "evening",
           "from": 17,
           "until": 19,
-          "shows": [ "Frog and Toad", "Sago Mini Friends", "Eureeka's Castle", "Sesame Street", "Toca Life Stories", "Mickey Mouse Clubhouse", "Bluey" ],
+          "shows": [ "Bluey", "Sesame Street", "Frog and Toad" ],
           "pattern": [ "main", "kidShorts", "main", "stories", "main", "songs", "main", "stories" ],
           "pad": "songs"
         },
@@ -53,174 +66,14 @@
           "name": "night",
           "from": 19,
           "until": 30,
-          "shows": [ "Frog and Toad", "Sago Mini Friends", "Eureeka's Castle" ],
+          "shows": [ "Frog and Toad", "Sago Mini Friends", "Shape Island" ],
           "pattern": [ "main", "main", "stories", "stories" ],
           "pad": "stories"
         }
       ]
-    },
-    "3": {
-      "name": "Cartoons",
-      "blocks": [
-        {
-          "name": "morning",
-          "from": 6,
-          "until": 9,
-          "shows": [ "Gravity Falls", "Regular Show", "Avatar: The Last Airbender" ],
-          "pattern": [ "main", "kidShorts", "main", "stories" ],
-          "pad": "previews"
-        },
-        {
-          "name": "day",
-          "from": 9,
-          "until": 17,
-          "shows": [ "Gravity Falls", "Regular Show", "Avatar: The Last Airbender", "Big City Greens", "KaBlam!" ],
-          "pattern": [ "main", "kidShorts", "main", "previews", "main", "brainBreaks", "main", "kidShorts", "main", "previews", "main", "brainBreaks" ],
-          "pad": "previews"
-        },
-        {
-          "name": "evening",
-          "from": 17,
-          "until": 19,
-          "shows": [ "Gravity Falls", "Regular Show", "Avatar: The Last Airbender", "KaBlam!" ],
-          "pattern": [ "main", "kidShorts", "main", "previews", "main", "stories" ],
-          "pad": "previews"
-        },
-        {
-          "name": "night",
-          "from": 19,
-          "until": 30,
-          "shows": [ "Gravity Falls", "Regular Show", "Avatar: The Last Airbender" ],
-          "pattern": [ "main", "main", "stories", "stories" ],
-          "pad": "stories"
-        }
-      ]
-    },
-    "4": {
-      "name": "Kids Movies",
-      "query": "type:movie AND library_id:1 AND NOT (tag:christmas OR title:christmas)",
-      "padTo": { "content": "previews", "mins": 30 }
-    },
-    "5": { "name": "Music Videos", "query": "type:music_video" },
-    "6": {
-      "name": "Kids Live Action",
-      "blocks": [
-        {
-          "name": "morning",
-          "from": 6,
-          "until": 9,
-          "shows": [ "Wishbone", "The InBESTigators", "Little Lunch", "My Brother and Me", "Just Add Magic" ],
-          "pattern": [ "main", "kidShorts", "main", "stories" ],
-          "pad": "previews"
-        },
-        {
-          "name": "day",
-          "from": 9,
-          "until": 17,
-          "shows": [ "Wishbone", "The InBESTigators", "Little Lunch", "My Brother and Me", "Just Add Magic" ],
-          "pattern": [ "main", "kidShorts", "main", "previews", "main", "brainBreaks", "main", "previews" ],
-          "pad": "previews"
-        },
-        {
-          "name": "evening",
-          "from": 17,
-          "until": 19,
-          "shows": [ "The InBESTigators", "Little Lunch", "My Brother and Me", "Just Add Magic" ],
-          "pattern": [ "main", "kidShorts", "main", "previews" ],
-          "pad": "previews"
-        },
-        {
-          "name": "night",
-          "from": 19,
-          "until": 30,
-          "shows": [ "Are You Afraid of the Dark?", "Wishbone" ],
-          "pattern": [ "main", "main", "stories", "stories" ],
-          "pad": "stories"
-        }
-      ]
-    },
-    "7": {
-      "name": "Anime",
-      "blocks": [
-        {
-          "name": "morning",
-          "from": 6,
-          "until": 9,
-          "shows": [ "Pokémon" ],
-          "pattern": [ "main", "kidShorts", "main", "previews" ],
-          "pad": "previews"
-        },
-        {
-          "name": "day",
-          "from": 9,
-          "until": 20,
-          "shows": [ "Pokémon" ],
-          "pattern": [ "main", "previews", "main", "kidShorts", "main", "brainBreaks" ],
-          "pad": "previews"
-        },
-        {
-          "name": "night",
-          "from": 20,
-          "until": 30,
-          "shows": [ "Pokémon" ],
-          "pattern": [ "main", "main", "previews" ],
-          "pad": "previews"
-        }
-      ]
-    },
-    "8": {
-      "name": "Science!",
-      "blocks": [
-        {
-          "name": "morning",
-          "from": 6,
-          "until": 9,
-          "shows": [ "Bill Nye the Science Guy", "Finding Stuff Out", "The Magic School Bus" ],
-          "pattern": [ "main", "science", "main", "spanish" ],
-          "pad": "scienceMix"
-        },
-        {
-          "name": "day",
-          "from": 9,
-          "until": 17,
-          "shows": [ "Bill Nye the Science Guy", "Finding Stuff Out", "The Magic School Bus" ],
-          "pattern": [ "main", "crafts", "main", "science", "main", "spanish", "main", "crafts" ],
-          "pad": "scienceMix"
-        },
-        {
-          "name": "evening",
-          "from": 17,
-          "until": 19,
-          "shows": [ "Bill Nye the Science Guy", "Finding Stuff Out", "The Magic School Bus" ],
-          "pattern": [ "main", "crafts", "main", "science" ],
-          "pad": "scienceMix"
-        },
-        {
-          "name": "night",
-          "from": 19,
-          "until": 30,
-          "shows": [ "Bill Nye the Science Guy", "Finding Stuff Out", "The Magic School Bus" ],
-          "pattern": [ "main", "main", "stories", "stories" ],
-          "pad": "stories"
-        }
-      ]
-    },
-    "10": { "name": "Concerts", "query": "tag:concerts OR library_name:\"Concerts\"", "grownups": true },
-    "21": {
-      "name": "Christmas Movies",
-      "grownups": true,
-      "query": "type:movie AND (tag:christmas OR title:christmas OR title:gremlins) AND NOT (genre:animation OR title:\"A Muppet Family Christmas\")",
-      "pattern": [ "main", "previews", "previews" ]
-    },
-    "22": {
-      "name": "Westeros",
-      "grownups": true,
-      "shows": [ "Game of Thrones", "House of the Dragon" ],
-      "pattern": [ "main" ],
-      "order": "chronological"
     },
     "23": {
-      "name": "Comedy",
+      "name": "Big Kids",
       "grownups": true,
       "blocks": [
         {
@@ -232,33 +85,53 @@
           "pad": "previews"
         },
         {
-          "name": "afternoon",
+          "name": "sitcom-afternoons",
           "from": 12,
-          "until": 18,
+          "until": 17,
           "shows": [ "Community", "Party Down", "New Girl" ],
           "pattern": [ "main", "main", "previews" ],
           "pad": "previews"
         },
         {
-          "name": "primetime",
-          "from": 18,
-          "until": 21,
-          "shows": [ "Community", "New Girl", "Letterkenny", "Party Down" ],
+          "name": "drag-race",
+          "from": 17,
+          "until": 19,
+          "shows": [ "RuPaul's Drag Race", "RuPaul's Drag Race Untucked", "RuPaul's Drag Race All Stars", "RuPaul's Drag Race All Stars: UNTUCKED" ],
+          "order": "chronological",
+          "fill": [ "Community", "New Girl" ],
           "pattern": [ "main" ],
           "pad": "previews"
         },
         {
-          "name": "firefly",
-          "from": 21,
-          "until": 23,
-          "shows": [ "Firefly" ],
-          "order": "chronological",
-          "pattern": [ "main", "previews", "previews", "previews", "previews" ],
+          "name": "early-evening",
+          "from": 19,
+          "until": 20,
+          "shows": [ "Letterkenny", "Firefly" ],
+          "pattern": [ "main" ],
           "pad": "previews"
         },
         {
-          "name": "late-night",
+          "name": "movie-night",
+          "from": 20,
+          "until": 23,
+          "movie": "type:movie AND NOT library_id:1",
+          "movieMins": 120,
+          "shows": [ "Community", "New Girl" ],
+          "pattern": [ "main" ],
+          "pad": "previews"
+        },
+        {
+          "name": "westeros",
           "from": 23,
+          "until": 26,
+          "shows": [ "Game of Thrones", "House of the Dragon" ],
+          "order": "chronological",
+          "pattern": [ "main" ],
+          "pad": "previews"
+        },
+        {
+          "name": "comedy-reruns",
+          "from": 26,
           "until": 30,
           "shows": [ "Letterkenny", "Party Down", "Community" ],
           "pattern": [ "main" ],
@@ -266,80 +139,92 @@
         }
       ]
     },
-    "24": {
-      "name": "Movies",
+    "22": {
+      "name": "Westeros",
       "grownups": true,
-      "query": "type:movie AND NOT library_id:1 AND NOT (tag:christmas OR title:christmas OR title:gremlins)",
-      "pattern": [ "main", "previews", "previews" ]
+      "shows": [ "Game of Thrones", "House of the Dragon" ],
+      "pattern": [ "main" ],
+      "order": "chronological"
     },
     "33": {
       "name": "Drag Race",
       "grownups": true,
-      "shows": [ "RuPaul's Drag Race", "RuPaul's Drag Race Untucked" ],
+      "shows": [ "RuPaul's Drag Race", "RuPaul's Drag Race Untucked", "RuPaul's Drag Race All Stars", "RuPaul's Drag Race All Stars: UNTUCKED" ],
       "order": "chronological",
       "pattern": [ "main" ]
     }
   },
   "clips": {
     "brainBreaks": {
-      "folders": [ "brain-breaks", "kid-shorts" ],
+      "folders": [ "kids/brain-breaks", "kids/kid-shorts" ],
       "mins": 3.6
     },
     "kidShorts": {
-      "folders": [ "kid-shorts" ],
+      "folders": [ "kids/kid-shorts" ],
       "mins": 2.1
     },
     "songs": {
-      "folders": [ "kid-shorts", "science" ],
+      "folders": [ "kids/kid-shorts", "kids/science" ],
       "mins": 3.1
     },
     "previews": {
-      "folders": [ "previews" ],
+      "folders": [ "kids/previews" ],
       "mins": 2.5
     },
     "stories": {
-      "folders": [ "story-time" ],
+      "folders": [ "kids/story-time" ],
       "mins": 7.6
     },
     "crafts": {
-      "folders": [ "crafts" ],
+      "folders": [ "kids/crafts" ],
       "mins": 5.7
     },
     "spanish": {
-      "folders": [ "spanish" ],
-      "mins": 26.4
+      "folders": [ "kids/spanish" ],
+      "mins": 27.4
     },
     "science": {
-      "folders": [ "science" ],
+      "folders": [ "kids/science" ],
       "mins": 3.8
     },
     "scienceMix": {
-      "folders": [ "science", "crafts", "kid-shorts" ],
+      "folders": [ "kids/science", "kids/crafts", "kids/kid-shorts" ],
       "mins": 4.3
     },
     "vhsTrailers": {
-      "folders": [ "trailers" ]
+      "folders": [ "kids/trailers" ]
+    },
+    "kidsChristmasEve": {
+      "folders": [ "kids/xmas-eve" ],
+      "mins": 0.2
+    },
+    "kidsChristmasDay": {
+      "folders": [ "kids/xmas-day" ],
+      "mins": 0.2
+    },
+    "christmasEve": {
+      "folders": [ "adults/xmas-eve" ],
+      "mins": 0.2
+    },
+    "christmasDay": {
+      "folders": [ "adults/xmas-day" ],
+      "mins": 0.2
+    },
+    "christmasClips": {
+      "folders": [ "adults/christmas" ],
+      "mins": 2
     }
   },
   "runtime": {
     "Bluey": { "eps": 141, "mins": 7.3 },
     "Sesame Street": { "eps": 104, "mins": 26.0 },
-    "Eureeka's Castle": { "eps": 24, "mins": 24.8 },
     "Frog and Toad": { "eps": 17, "mins": 23.2 },
     "Sago Mini Friends": { "eps": 10, "mins": 23.3 },
-    "Toca Life Stories": { "eps": 42, "mins": 4.0 },
     "LEGO Friends: The Next Chapter": { "eps": 51, "mins": 16.2 },
     "Big City Greens": { "eps": 124, "mins": 14.3 },
     "Pokémon": { "eps": 80, "mins": 22.4 },
-    "Regular Show": { "eps": 243, "mins": 12.0 },
-    "Gravity Falls": { "eps": 20, "mins": 23.8 },
-    "Wishbone": { "eps": 49, "mins": 27.7 },
-    "Are You Afraid of the Dark?": { "eps": 91, "mins": 24.4 },
-    "Bill Nye the Science Guy": { "eps": 100, "mins": 23.0 },
-    "Finding Stuff Out": { "eps": 29, "mins": 21.6 },
-    "The Magic School Bus": { "eps": 25, "mins": 26.0 },
-    "My Brother and Me": { "eps": 13, "mins": 24.5 },
-    "Mickey Mouse Clubhouse": { "eps": 119, "mins": 24.2 },
+    "Are You Afraid of the Dark?": { "eps": 78, "mins": 24.5 },
+    "Finding Stuff Out": { "eps": 42, "mins": 21.9 },
     "The Powerpuff Girls": { "eps": 141, "mins": 13.1 },
     "The InBESTigators": { "eps": 20, "mins": 29.6 },
     "Avatar: The Last Airbender": { "eps": 61, "mins": 24.0 },
@@ -352,8 +237,12 @@
     "House of the Dragon": { "eps": 8, "mins": 63.3 },
     "Community": { "eps": 110, "mins": 22.1 },
     "Game of Thrones": { "eps": 67, "mins": 56.2 },
-    "KaBlam!": { "eps": 44, "mins": 24.0 },
     "Firefly": { "eps": 14, "mins": 46.6 },
-    "Just Add Magic": { "eps": 51, "mins": 25.9 }
+    "Just Add Magic": { "eps": 51, "mins": 25.9 },
+    "RuPaul's Drag Race": { "eps": 121, "mins": 51.5 },
+    "RuPaul's Drag Race Untucked": { "eps": 57, "mins": 20.7 },
+    "RuPaul's Drag Race All Stars: UNTUCKED": { "eps": 12, "mins": 21.0 },
+    "Shape Island": { "eps": 8, "mins": 23.6 },
+    "RuPaul's Drag Race All Stars": { "eps": 31, "mins": 45.6 }
   }
 }

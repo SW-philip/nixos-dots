@@ -33,6 +33,10 @@ class Model(unittest.TestCase):
         self.assertEqual([k for _, k, _ in items], ["main", "ads", "ads"] * 4 + ["pad"])
         self.assertEqual(items[-1], (6 * 60 + 104, "pad", 16))
 
+    def test_movie_block_opens_with_the_film(self):
+        items = m.day(LINEUP, {**day()[0], "until": 8, "movie": "type:movie", "movieMins": 90})
+        self.assertEqual(items, [(360, "main", 90), (450, "main", 24.0), (474.0, "pad", 6.0)])
+
     def test_all_day_channel_previews(self):
         self.assertEqual(m.day(LINEUP, {"shows": ["A"]})[1], (6 * 60 + 24, "main", 24))
 

@@ -6,7 +6,7 @@ let
   inherit (import ./scripts.nix { inherit pkgs lib; }) setDefaultSink;
   displayAudio = pkgs.writeShellApplication {
     name = "display-audio";
-    runtimeInputs = [ pkgs.wlr-randr pkgs.jq pkgs.systemd pkgs.coreutils ];
+    runtimeInputs = [ pkgs.wlr-randr pkgs.jq pkgs.systemd pkgs.coreutils pkgs.pipewire ];
     text = builtins.readFile ../../scripts/display-audio.sh;
   };
 in

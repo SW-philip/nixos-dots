@@ -90,16 +90,27 @@ function M.paths(b, o, size)
     return out
 end
 
+-- Every frame's path at this size.
+function M.frames(b, size)
+    local out = {}
+    for _, f in ipairs(b.frames) do out[#out + 1] = size == "small" and f.path or f.big end
+    return out
+end
+
 -- Pictures over each other at native size, cropped about the centre to w × h.
 -- The first child is blank: only a stack's upper layers are clipped (ui.veil).
-function M.stack(W, paths, w, h)
+-- under: drawn beneath the opaque base, never seen. The renderer loads a picture off-thread
+-- and drops any it isn't drawing, so a frame swapped in cold shows up blank.
+function M.stack(W, paths, w, h, under)
     local kids = { W.column({ width = W.length.Fixed(w), height = W.length.Fixed(h), children = {} }) }
-    for _, path in ipairs(paths) do
+    local function add(path)
         if ui.image_ok(path) then
             kids[#kids + 1] = W.Image({ handle = { path = path }, width = W.length.Fixed(w), height = W.length.Fixed(h),
                 content_fit = W.image.content_fit.NONE })
         end
     end
+    for _, path in ipairs(under or {}) do add(path) end
+    for _, path in ipairs(paths) do add(path) end
     return W.stack({ children = kids })
 end
 

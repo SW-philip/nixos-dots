@@ -81,6 +81,31 @@
 # Server only.
 # drop when: change_output_state updates maximized/fullscreen windows upstream.
 #
+# snowcap-motion.patch: Snowcap has no animation, so a config that wants motion
+# sends a new view per frame. Adds an `animate` widget (turn and fade into place,
+# drawn on the output's frames) and MouseArea.move_shapes (on_move only when the
+# pointer goes from one polygon to another), both for Horizn. Also stops Snowcap
+# making a new swapchain on every update, and lets a failed present recover.
+# Redraws once the GPU renderer has loaded a picture on its thread; without that a
+# still layer (the wallpaper) stays blank until something else redraws it.
+# Applies after snowcap-stack.patch and pr422-touch.patch.
+# drop when: snowcap can animate widgets upstream.
+#
+# snowcap-gpu-lost.patch: wgpu panics on any error once the GPU device is lost (an
+# NVIDIA Xid 13 on a config reload, 2026-12-23), and Pinnacle goes down with Snowcap.
+# Logs it and draws on the CPU until the next login. Not on a new device: NVIDIA's
+# driver segfaults making a swapchain on one. Applies after snowcap-motion.patch.
+# drop when: snowcap survives a lost device upstream.
+#
+# unlock-redraw.patch: unlocking the session never asks for a new frame, so each
+# monitor keeps the last thing shown under the lock (grey after the auto-login lock)
+# until the pointer enters it. Redraws every output on unlock. Server only.
+# drop when: SessionLockHandler::unlock schedules a render upstream.
+#
+# vulkan-loader: upstream leaves it out of runtimeDependencies, so Snowcap finds no
+# GPU and falls back to tiny-skia without a word, drawing everything on the CPU.
+# drop when: upstream's package lists it.
+#
 # The Lua client is its own derivation (passthru.lua-client-api, sourceRoot
 # api/lua) and installs the .proto files the Lua side compiles at runtime; a
 # field missing there is silently dropped, so it gets the same patch. Both that
@@ -115,6 +140,7 @@
         filterdiff -p1 -i 'api/*' -i 'snowcap/api/*' ${./pinnacle/snap-groups.patch} | patch -d "''${sourceRoot%/api/lua}" -p1
         filterdiff -p1 -i 'api/*' -i 'snowcap/api/*' ${./pinnacle/snowcap-stack.patch} | patch -d "''${sourceRoot%/api/lua}" -p1
         filterdiff -p1 -i 'api/*' -i 'snowcap/api/*' ${./pinnacle/gestures.patch} | patch -d "''${sourceRoot%/api/lua}" -p1
+        filterdiff -p1 -i 'api/*' -i 'snowcap/api/*' ${./pinnacle/snowcap-motion.patch} | patch -d "''${sourceRoot%/api/lua}" -p1
         # The compiled schema goes to a fixed /tmp path: on a two-user machine the
         # second account can't overwrite the first's and silently loads its copy,
         # stale after any Pinnacle bump. Keep it in the user's runtime dir.
@@ -149,7 +175,11 @@
       ./pinnacle/osk-protocols.patch
       ./pinnacle/snowcap-layer-configure.patch
       ./pinnacle/output-resize-maximized.patch
+      ./pinnacle/snowcap-motion.patch
+      ./pinnacle/snowcap-gpu-lost.patch
+      ./pinnacle/unlock-redraw.patch
     ];
+    runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [ prev.vulkan-loader ];
     # The server's own nativeBuildInputs (and so its check phase) use the same
     # patched client the wrapper puts on PATH.
     nativeBuildInputs =

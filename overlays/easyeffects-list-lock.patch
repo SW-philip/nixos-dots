@@ -1,0 +1,462 @@
+--- a/src/pw_model_nodes.cpp
++++ b/src/pw_model_nodes.cpp
+@@ -157,6 +157,8 @@
+ }
+ 
+ int Nodes::rowCount(const QModelIndex& /* parent */) const {
++  const std::scoped_lock lock(list_mutex);
++
+   return list.size();
+ }
+ 
+@@ -195,18 +197,21 @@
+ }
+ 
+ QVariant Nodes::data(const QModelIndex& index, int role) const {
+-  if (list.empty() || !index.isValid()) {
++  // A copy, because the PipeWire thread may change the list at any time.
++  const auto nodes = get_list();
++
++  if (nodes.empty() || !index.isValid()) {
+     return "";
+   }
+ 
+-  const auto it = std::next(list.begin(), index.row());
+-
+-  if (it == list.end()) {
++  if (index.row() >= nodes.size()) {
+     util::warning(std::format("Invalid model index.row(): {}", index.row()));
+ 
+     return {};
+   }
+ 
++  const auto it = std::next(nodes.begin(), index.row());
++
+   switch (static_cast<Roles>(role)) {
+     case Roles::Id:
+       return it->id;
+@@ -272,13 +277,27 @@
+ }
+ 
+ bool Nodes::setData(const QModelIndex& index, const QVariant& value, int role) {
+-  auto it = std::next(list.begin(), index.row());
++  auto nodes = get_list();
++
++  if (!index.isValid() || index.row() >= nodes.size()) {
++    return false;
++  }
++
++  auto it = std::next(nodes.begin(), index.row());
+ 
+   switch (static_cast<Roles>(role)) {
+     case Roles::IsBlocklisted: {
+       if (value.canConvert<bool>()) {
+         it->is_blocklisted = value.toBool();
+ 
++        {
++          const std::scoped_lock lock(list_mutex);
++
++          if (index.row() < list.size()) {
++            list[index.row()].is_blocklisted = it->is_blocklisted;
++          }
++        }
++
+         if (it->is_blocklisted) {
+           if (it->media_class == tags::pipewire::media_class::output_stream) {
+             auto blocklist = DbStreamOutputs::blocklist();
+@@ -350,84 +369,111 @@
+   return true;
+ }
+ 
+-auto Nodes::get_list() -> QList<NodeInfo> {
++auto Nodes::get_list() const -> QList<NodeInfo> {
++  const std::scoped_lock lock(list_mutex);
++
+   return list;
+ }
+ 
+ void Nodes::append(NodeInfo info) {
+-  beginInsertRows(QModelIndex(), list.size(), list.size());
++  const int row = rowCount();
+ 
+-  list.append(info);
++  beginInsertRows(QModelIndex(), row, row);
++
++  {
++    const std::scoped_lock lock(list_mutex);
++
++    list.append(info);
++  }
+ 
+   endInsertRows();
+ 
+-  Q_EMIT dataChanged(index(0), index(list.size() - 1));
++  Q_EMIT dataChanged(index(0), index(row));
+ }
+ 
+ void Nodes::remove_by_id(const uint& id) {
+   int rowIndex = -1;
+ 
+-  for (int n = 0; n < list.size(); n++) {
+-    if (list[n].id == id) {
+-      rowIndex = n;
++  {
++    const std::scoped_lock lock(list_mutex);
+ 
+-      break;
++    for (int n = 0; n < list.size(); n++) {
++      if (list[n].id == id) {
++        rowIndex = n;
++
++        break;
++      }
+     }
+-  }
+ 
+-  if (rowIndex == -1) {
+-    return;
+-  }
++    if (rowIndex == -1) {
++      return;
++    }
+ 
+-  list[rowIndex].proxy = nullptr;
++    list[rowIndex].proxy = nullptr;
++  }
+ 
+   beginRemoveRows(QModelIndex(), rowIndex, rowIndex);
+ 
+-  list.remove(rowIndex);
++  {
++    const std::scoped_lock lock(list_mutex);
++
++    list.remove(rowIndex);
++  }
+ 
+   endRemoveRows();
+ 
+-  Q_EMIT dataChanged(index(0), index(list.size() - 1));
++  Q_EMIT dataChanged(index(0), index(rowCount() - 1));
+ }
+ 
+ void Nodes::remove_by_serial(const uint& serial) {
+   int rowIndex = -1;
+ 
+-  for (int n = 0; n < list.size(); n++) {
+-    if (list[n].serial == serial) {
+-      rowIndex = n;
++  {
++    const std::scoped_lock lock(list_mutex);
+ 
+-      break;
++    for (int n = 0; n < list.size(); n++) {
++      if (list[n].serial == serial) {
++        rowIndex = n;
++
++        break;
++      }
+     }
+-  }
+ 
+-  if (rowIndex == -1) {
+-    return;
+-  }
++    if (rowIndex == -1) {
++      return;
++    }
+ 
+-  list[rowIndex].proxy = nullptr;
++    list[rowIndex].proxy = nullptr;
++  }
+ 
+   beginRemoveRows(QModelIndex(), rowIndex, rowIndex);
+ 
+-  list.remove(rowIndex);
++  {
++    const std::scoped_lock lock(list_mutex);
++
++    list.remove(rowIndex);
++  }
+ 
+   endRemoveRows();
+ 
+-  Q_EMIT dataChanged(index(0), index(list.size() - 1));
++  Q_EMIT dataChanged(index(0), index(rowCount() - 1));
+ }
+ 
+ auto Nodes::has_serial(const uint& serial) -> bool {
+-  return std::ranges::find_if(list, [=](const NodeInfo& ni) { return ni.serial == serial; }) != list.end();
++  const auto nodes = get_list();
++
++  return std::ranges::find_if(nodes, [=](const NodeInfo& ni) { return ni.serial == serial; }) != nodes.end();
+ }
+ 
+ void Nodes::update_info(NodeInfo new_info) {
+   const int row = get_row_by_serial(new_info.serial);
++  const auto nodes = get_list();
+ 
+-  if (row < 0) {
++  if (row < 0 || row >= nodes.size()) {
+     return;
+   }
+ 
+-  NodeInfo info = list[row];
++  NodeInfo info = nodes[row];
+   bool anyChanged = false;
+ 
+   auto updateIfDifferent = [&](auto role, const auto& oldVal, const auto& newVal) {
+@@ -469,8 +515,10 @@
+ }
+ 
+ auto Nodes::get_row_by_serial(const uint& serial) -> int {
+-  for (int n = 0; n < list.size(); n++) {
+-    if (list[n].serial == serial) {
++  const auto nodes = get_list();
++
++  for (int n = 0; n < nodes.size(); n++) {
++    if (nodes[n].serial == serial) {
+       return n;
+     }
+   }
+@@ -479,7 +527,9 @@
+ }
+ 
+ auto Nodes::get_proxy_by_serial(const uint& serial) -> pw_proxy* {
+-  for (auto& info : list) {
++  const auto nodes = get_list();
++
++  for (const auto& info : nodes) {
+     if (info.serial == serial) {
+       return info.proxy;
+     }
+@@ -491,7 +541,11 @@
+ void Nodes::reset() {
+   beginResetModel();
+ 
+-  list.clear();
++  {
++    const std::scoped_lock lock(list_mutex);
++
++    list.clear();
++  }
+ 
+   endResetModel();
+ }
+@@ -556,15 +610,19 @@
+ }
+ 
+ QString Nodes::getNodeName(const uint& rowIndex) {
+-  if (rowIndex >= list.size()) {
++  const auto nodes = get_list();
++
++  if (rowIndex >= nodes.size()) {
+     return "";
+   }
+ 
+-  return list[rowIndex].name;
++  return nodes[rowIndex].name;
+ }
+ 
+ QString Nodes::getNodeDescription(QString nodeName) {
+-  for (const auto& node : list) {
++  const auto nodes = get_list();
++
++  for (const auto& node : nodes) {
+     if (node.name == nodeName) {
+       return node.description;
+     }
+@@ -574,8 +632,10 @@
+ }
+ 
+ QModelIndex Nodes::getModelIndexByName(QString nodeName) {
+-  for (int n = 0; n < list.size(); n++) {
+-    if (list[n].name == nodeName) {
++  const auto nodes = get_list();
++
++  for (int n = 0; n < nodes.size(); n++) {
++    if (nodes[n].name == nodeName) {
+       return this->index(n);
+     }
+   }
+@@ -584,7 +644,9 @@
+ }
+ 
+ auto Nodes::get_node_by_name(QString name) -> NodeInfo {
+-  for (const auto& node : list) {
++  const auto nodes = get_list();
++
++  for (const auto& node : nodes) {
+     if (node.name == name) {
+       return node;
+     }
+@@ -594,7 +656,9 @@
+ }
+ 
+ auto Nodes::get_node_by_id(const uint& id) -> NodeInfo {
+-  for (const auto& node : list) {
++  const auto nodes = get_list();
++
++  for (const auto& node : nodes) {
+     if (node.id == id) {
+       return node;
+     }
+@@ -606,7 +670,7 @@
+ auto Nodes::get_nodes_by_device_id(const uint& id) -> QList<NodeInfo> {
+   QList<NodeInfo> nodes;
+ 
+-  for (const auto& node : list) {
++  for (const auto& node : get_list()) {
+     if (node.device_id == id) {
+       nodes.append(node);
+     }
+@@ -650,38 +714,42 @@
+ }
+ 
+ void Nodes::onOutputBlocklistChanged() {
++  const auto nodes = get_list();
++
+   const auto blocklist = DbStreamOutputs::blocklist();
+ 
+-  for (qsizetype n = 0; n < list.size(); n++) {
+-    if (list[n].media_class != tags::pipewire::media_class::output_stream) {
++  for (qsizetype n = 0; n < nodes.size(); n++) {
++    if (nodes[n].media_class != tags::pipewire::media_class::output_stream) {
+       continue;
+     }
+ 
+     const auto is_blocklisted =
+         !blocklist.isEmpty() &&
+         (DbStreamOutputs::blocklistUsesMediaName()
+-             ? app_is_blocklisted_by_media_name(blocklist, list[n].name, list[n].media_name, list[n].application_id,
+-                                                list[n].app_process_binary)
+-             : app_is_blocklisted(blocklist, list[n].name, list[n].application_id, list[n].app_process_binary));
++             ? app_is_blocklisted_by_media_name(blocklist, nodes[n].name, nodes[n].media_name, nodes[n].application_id,
++                                                nodes[n].app_process_binary)
++             : app_is_blocklisted(blocklist, nodes[n].name, nodes[n].application_id, nodes[n].app_process_binary));
+ 
+     if (is_blocklisted) {
+       update_field(n, Roles::IsBlocklisted, true);
+ 
+-      pw::Manager::self().disconnectStream(list[n].id);
++      pw::Manager::self().disconnectStream(nodes[n].id);
+     } else {
+       update_field(n, Roles::IsBlocklisted, false);
+ 
+       if (DbMain::processAllOutputs() && !DbMain::outputSinkBlocklist().contains(DbStreamOutputs::outputDevice())) {
+-        pw::Manager::self().connectStreamOutput(list[n].id);
++        pw::Manager::self().connectStreamOutput(nodes[n].id);
+       }
+     }
+   }
+ }
+ 
+ void Nodes::onOutputSinkBlocklistChanged() {
++  const auto nodes = get_list();
++
+   const auto skip_automatic_processing = DbMain::outputSinkBlocklist().contains(DbStreamOutputs::outputDevice());
+ 
+-  for (const auto& node : list) {
++  for (const auto& node : nodes) {
+     if (node.media_class != tags::pipewire::media_class::output_stream) {
+       continue;
+     }
+@@ -697,38 +765,42 @@
+ }
+ 
+ void Nodes::onInputBlocklistChanged() {
++  const auto nodes = get_list();
++
+   const auto blocklist = DbStreamInputs::blocklist();
+ 
+-  for (qsizetype n = 0; n < list.size(); n++) {
+-    if (list[n].media_class != tags::pipewire::media_class::input_stream) {
++  for (qsizetype n = 0; n < nodes.size(); n++) {
++    if (nodes[n].media_class != tags::pipewire::media_class::input_stream) {
+       continue;
+     }
+ 
+     const auto is_blocklisted =
+         !blocklist.isEmpty() &&
+         (DbStreamInputs::blocklistUsesMediaName()
+-             ? app_is_blocklisted_by_media_name(blocklist, list[n].name, list[n].media_name, list[n].application_id,
+-                                                list[n].app_process_binary)
+-             : app_is_blocklisted(blocklist, list[n].name, list[n].application_id, list[n].app_process_binary));
++             ? app_is_blocklisted_by_media_name(blocklist, nodes[n].name, nodes[n].media_name, nodes[n].application_id,
++                                                nodes[n].app_process_binary)
++             : app_is_blocklisted(blocklist, nodes[n].name, nodes[n].application_id, nodes[n].app_process_binary));
+ 
+     if (is_blocklisted) {
+       update_field(n, Roles::IsBlocklisted, true);
+ 
+-      pw::Manager::self().disconnectStream(list[n].id);
++      pw::Manager::self().disconnectStream(nodes[n].id);
+     } else {
+       update_field(n, Roles::IsBlocklisted, false);
+ 
+       if (DbMain::processAllInputs() && !DbMain::inputSourceBlocklist().contains(DbStreamInputs::inputDevice())) {
+-        pw::Manager::self().connectStreamInput(list[n].id);
++        pw::Manager::self().connectStreamInput(nodes[n].id);
+       }
+     }
+   }
+ }
+ 
+ void Nodes::onInputSourceBlocklistChanged() {
++  const auto nodes = get_list();
++
+   const auto skip_automatic_processing = DbMain::inputSourceBlocklist().contains(DbStreamInputs::inputDevice());
+ 
+-  for (const auto& node : list) {
++  for (const auto& node : nodes) {
+     if (node.media_class != tags::pipewire::media_class::input_stream) {
+       continue;
+     }
+--- a/src/pw_model_nodes.hpp
++++ b/src/pw_model_nodes.hpp
+@@ -37,6 +37,7 @@
+ #include <array>
+ #include <cstdint>
+ #include <iterator>
++#include <mutex>
+ #include <utility>
+ #include "pw_objects.hpp"
+ 
+@@ -133,7 +134,7 @@
+ 
+   void end_reset();
+ 
+-  auto get_list() -> QList<NodeInfo>;
++  auto get_list() const -> QList<NodeInfo>;
+ 
+   void append(NodeInfo info);
+ 
+@@ -163,6 +164,12 @@
+   void update_field(const int& row, const Roles& role, const T& value) {
+     auto model_index = this->index(row);
+ 
++    std::unique_lock lock(list_mutex);
++
++    if (row < 0 || row >= list.size()) {
++      return;
++    }
++
+     auto it = std::next(list.begin(), row);
+ 
+     switch (role) {
+@@ -373,10 +380,16 @@
+         break;
+     }
+ 
++    lock.unlock();
++
+     Q_EMIT dataChanged(model_index, model_index, {static_cast<int>(role)});
+   }
+ 
+  private:
++  // PipeWire's thread adds, updates and removes nodes while the GUI thread reads them.
++  // Never held while emitting: slots may take the PipeWire loop lock.
++  mutable std::mutex list_mutex;
++
+   QList<NodeInfo> list;
+ 
+   QSortFilterProxyModel* proxy_input_streams = nullptr;

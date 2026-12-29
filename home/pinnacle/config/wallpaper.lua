@@ -143,7 +143,7 @@ local function program(target, style)
         local a = ease(self.t)
         if target.solid then
             return W.container({ width = W.length.Fill, height = W.length.Fill,
-                style = { background_color = { red = pit.red, green = pit.green, blue = pit.blue, alpha = a } },
+                style = { background = { color = { red = pit.red, green = pit.green, blue = pit.blue, alpha = a } } },
                 child = W.column({ children = {} }) })
         end
         return W.container({

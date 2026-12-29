@@ -92,7 +92,7 @@ end
 local SHOWN = 3 -- items per group before "+N more"
 
 local function plain_button(W, child, on_press)
-    local style = { background_color = { red = 0, green = 0, blue = 0, alpha = 0 } }
+    local style = { background = { color = { red = 0, green = 0, blue = 0, alpha = 0 } } }
     return W.button({
         padding = { top = 0, right = 0, bottom = 0, left = 0 },
         on_press = on_press,
@@ -230,6 +230,54 @@ function M.center(W, C, S, frame, ui, now, overlay)
         ui_kit.chip(W, C, S, "Quiet", { cairn = "quiet" }, frame.quiet == true),
     } })
     return card(rows, footer)
+end
+
+function M.toasts(frame)
+    local out = {}
+    for _, it in ipairs(type(frame.items) == "table" and frame.items or {}) do
+        if it.toast == true then
+            out[#out + 1] = it
+            if #out == 3 then break end
+        end
+    end
+    return out
+end
+
+local function toast(W, C, S, it, now)
+    local top = W.row({
+        width = W.length.Fill,
+        item_alignment = W.alignment.CENTER,
+        spacing = 6,
+        children = {
+            body_text(W, str(it.app) .. " · " .. M.age(now, it.time), C.dim, 11, W.font.weight.NORMAL),
+            dismiss_x(W, C, it.id),
+        },
+    })
+    local text = { body_text(W, str(it.summary), C.light, 13, W.font.weight.SEMIBOLD) }
+    local body = M.lines(it.body, 3)
+    if body ~= "" then text[2] = body_text(W, body, C.text, 12, W.font.weight.NORMAL) end
+    local kids = { top, plain_button(W, W.column({ width = W.length.Fill, spacing = 2, children = text }),
+        { cairn = "open", id = it.id }) }
+    kids[3] = action_chips(W, C, S, it)
+    -- alert means "needs you": only critical toasts get the FLARE edge
+    local edge = it.urgency == 2 and C.alert or C.hairline
+    return W.container({
+        width = W.length.Fixed(S.popover_width),
+        padding = { top = 10, right = 12, bottom = 12, left = 12 },
+        style = { background = { color = C.rail }, border = { color = edge, width = 1, radius = S.leaf } },
+        child = W.column({ width = W.length.Fill, spacing = 6, children = kids }),
+    })
+end
+
+-- items: M.toasts(frame), newest first (on top).
+function M.stack(W, C, S, items, now)
+    local cards = {}
+    for i, it in ipairs(items) do cards[i] = toast(W, C, S, it, now) end
+    return W.container({
+        padding = { top = 8, right = 8, bottom = 8, left = 8 },
+        style = { background = { color = C.none } },
+        child = W.column({ spacing = 8, children = cards }),
+    })
 end
 
 return M

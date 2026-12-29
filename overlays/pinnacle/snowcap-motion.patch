@@ -1,0 +1,1002 @@
+diff --git a/snowcap/api/lua/snowcap/widget.lua b/snowcap/api/lua/snowcap/widget.lua
+index 156b25da..066ed426 100644
+--- a/snowcap/api/lua/snowcap/widget.lua
++++ b/snowcap/api/lua/snowcap/widget.lua
+@@ -40,6 +40,19 @@
+ ---@field text_input snowcap.widget.TextInput?
+ ---@field touch_area snowcap.widget.TouchArea?
+ ---@field stack snowcap.widget.Stack?
++---@field animate snowcap.widget.Animate?
++
++---Draws its child turned about a point and faded, settling into place, a frame at a
++---time without asking for a view. It starts once the pictures in it are loaded.
++---@class snowcap.widget.Animate
++---@field child snowcap.widget.WidgetDef
++---@field key integer Widgets with the same key move together; a new key starts over.
++---@field duration_ms number
++---@field turn_degrees number? Where it starts, clockwise from where it rests.
++---@field center_x number? The point it turns about, from its own top left.
++---@field center_y number?
++---@field rotate boolean? Images in it turn too, rather than staying upright.
++---@field fade boolean?
+ 
+ ---@class snowcap.widget.Stack
+ ---@field children snowcap.widget.WidgetDef[]
+@@ -202,6 +215,7 @@ local content_fit = {
+ ---@field on_move (fun(point: snowcap.widget.mouse_area.MoveEvent): any)? Message to emit when the mouse move in the area.
+ ---@field on_exit any? Message to emit when the mouse pointer exit the area.
+ ---@field interaction snowcap.widget.mouse.Interaction? mouse.Interaction to use when hovering the area
++---@field move_shapes { x: number?, y: number?, points: number[] }[]? Polygons (x, y pairs). With any, on_move is sent only when the pointer goes from one to another, and before a press.
+ ---@field package widget_id integer?
+ 
+ ---@class snowcap.widget.mouse_area.Callbacks
+@@ -882,6 +896,7 @@ local function mouse_area_into_api(def)
+         on_exit = def.on_exit ~= nil,
+         interaction = def.interaction, --[[@as snowcap.widget.v1.MouseArea.Interaction]]
+         widget_id = def.widget_id,
++        move_shapes = def.move_shapes,
+     }
+ end
+ 
+@@ -935,6 +950,22 @@ local function stack_into_api(def)
+     return { children = children }
+ end
+ 
++---@param def snowcap.widget.Animate
++---@return snowcap.widget.v1.Animate
++local function animate_into_api(def)
++    ---@type snowcap.widget.v1.Animate
++    return {
++        child = widget.widget_def_into_api(def.child),
++        key = def.key,
++        duration_ms = def.duration_ms,
++        turn_degrees = def.turn_degrees,
++        center_x = def.center_x,
++        center_y = def.center_y,
++        rotate = def.rotate,
++        fade = def.fade,
++    }
++end
++
+ ---@param def snowcap.widget.WidgetDef
+ ---@return snowcap.widget.v1.WidgetDef
+ function widget.widget_def_into_api(def)
+@@ -974,6 +1005,9 @@ function widget.widget_def_into_api(def)
+     if def.stack then
+         def.stack = stack_into_api(def.stack)
+     end
++    if def.animate then
++        def.animate = animate_into_api(def.animate)
++    end
+ 
+     return def --[[@as snowcap.widget.v1.WidgetDef]]
+ end
+@@ -1144,6 +1178,15 @@ function widget.stack(stack)
+     }
+ end
+ 
++---@param animate snowcap.widget.Animate
++---
++---@return snowcap.widget.WidgetDef
++function widget.animate(animate)
++    return {
++        animate = animate,
++    }
++end
++
+ ---@private
+ ---@lcat nodoc
+ ---@param wgt snowcap.widget.WidgetDef
+@@ -1175,6 +1218,8 @@ function widget._traverse_widget_tree(wgt, callbacks, with_widget)
+         for _, w in ipairs(wgt.stack.children or {}) do
+             widget._traverse_widget_tree(w, callbacks, with_widget)
+         end
++    elseif wgt.animate then
++        widget._traverse_widget_tree(wgt.animate.child, callbacks, with_widget)
+     end
+ end
+ 
+diff --git a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
+index a02b9362..72eb644a 100644
+--- a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
++++ b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
+@@ -170,6 +170,7 @@ message WidgetDef {
+     TextInput text_input = 11;
+     TouchArea touch_area = 12;
+     Stack stack = 13;
++    Animate animate = 14;
+   }
+ }
+ 
+@@ -178,6 +179,23 @@ message Stack {
+   repeated WidgetDef children = 1;
+ }
+ 
++// Draws its child turned about a point and faded, settling into place, a frame at a
++// time without asking the client. It starts once the pictures in it are loaded.
++message Animate {
++  WidgetDef child = 1;
++  // Widgets with the same key move together; a new key starts over.
++  uint64 key = 2;
++  float duration_ms = 3;
++  // Where it starts, clockwise from where it rests.
++  float turn_degrees = 4;
++  // The point it turns about, from its own top left.
++  float center_x = 5;
++  float center_y = 6;
++  // Images in it turn too, rather than staying upright.
++  bool rotate = 7;
++  bool fade = 8;
++}
++
+ message Text {
+   string text = 1;
+   optional Length width = 2;
+@@ -358,6 +376,16 @@ message MouseArea {
+   bool on_exit = 12;
+   optional Interaction interaction = 13;
+   optional uint32 widget_id = 14;
++  // With any of these, on_move is sent only when the pointer goes from one to another
++  // (or in or out of them all), and before a press. The last one is on top.
++  repeated Shape move_shapes = 15;
++
++  // A polygon: x, y pairs, offset by x and y from the area's top left.
++  message Shape {
++    float x = 1;
++    float y = 2;
++    repeated float points = 3;
++  }
+ 
+   enum Interaction {
+     INTERACTION_NONE = 0;
+diff --git a/snowcap/api/rust/src/widget/mouse_area.rs b/snowcap/api/rust/src/widget/mouse_area.rs
+index abd80741..4a2a3b38 100644
+--- a/snowcap/api/rust/src/widget/mouse_area.rs
++++ b/snowcap/api/rust/src/widget/mouse_area.rs
+@@ -212,6 +212,7 @@ impl<Msg> From<MouseArea<Msg>> for widget::v1::MouseArea {
+             on_exit: value.callbacks.on_exit.is_some(),
+             interaction: inter.map(From::from),
+             widget_id: value.widget_id.map(WidgetId::to_inner),
++            move_shapes: Vec::new(),
+         }
+     }
+ }
+diff --git a/snowcap/src/api/widget/v1.rs b/snowcap/src/api/widget/v1.rs
+index d420fe42..75c10d9d 100644
+--- a/snowcap/src/api/widget/v1.rs
++++ b/snowcap/src/api/widget/v1.rs
+@@ -112,7 +112,10 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+                 }
+                 if let Some(color) = style.as_ref().and_then(|style| style.color) {
+                     text = text.style(move |_| iced::widget::text::Style {
+-                        color: Some(iced::Color::from_api(color)),
++                        color: Some(
++                            iced::Color::from_api(color)
++                                .scale_alpha(crate::widget::animate::alpha()),
++                        ),
+                     });
+                 }
+ 
+@@ -630,21 +633,20 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+ 
+             let f: ViewFn = Box::new(move || {
+                 // FIXME: don't clone the entire image
+-                let mut image = match handle.clone() {
++                let handle = match handle.clone() {
+                     widget::v1::image::Handle::Path(path) => {
+-                        iced::widget::Image::new(iced::widget::image::Handle::from_path(path))
++                        iced::widget::image::Handle::from_path(path)
+                     }
+                     widget::v1::image::Handle::Bytes(bytes) => {
+-                        iced::widget::Image::new(iced::widget::image::Handle::from_bytes(bytes))
++                        iced::widget::image::Handle::from_bytes(bytes)
+                     }
+                     widget::v1::image::Handle::Rgba(widget::v1::image::Rgba {
+                         width,
+                         height,
+                         rgba,
+-                    }) => iced::widget::Image::new(iced::widget::image::Handle::from_rgba(
+-                        width, height, rgba,
+-                    )),
++                    }) => iced::widget::image::Handle::from_rgba(width, height, rgba),
+                 };
++                let mut image = iced::widget::Image::new(handle.clone());
+ 
+                 if let Some(true) = nearest_neighbor {
+                     image = image.filter_method(FilterMethod::Nearest);
+@@ -681,7 +683,19 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+                     image = image.scale(scale);
+                 }
+ 
+-                image.into()
++                crate::widget::animate::Picture {
++                    image,
++                    handle,
++                    content_fit: content_fit.unwrap_or_default(),
++                    filter_method: match nearest_neighbor {
++                        Some(true) => FilterMethod::Nearest,
++                        _ => FilterMethod::default(),
++                    },
++                    rotation: iced::Degrees::from(rotation_degrees.unwrap_or(0.0)).into(),
++                    opacity: opacity.unwrap_or(1.0).clamp(0.0, 1.0),
++                    scale: scale.unwrap_or(1.0),
++                }
++                .into()
+             });
+ 
+             Some(f)
+@@ -704,6 +718,37 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+ 
+             Some(f)
+         }
++        widget_def::Widget::Animate(animate) => {
++            let widget::v1::Animate {
++                child,
++                key,
++                duration_ms,
++                turn_degrees,
++                center_x,
++                center_y,
++                rotate,
++                fade,
++            } = *animate;
++
++            let child_widget_fn = child.and_then(|def| widget_def_to_fn(*def))?;
++
++            let f: ViewFn = Box::new(move || {
++                crate::widget::animate::Animate {
++                    content: child_widget_fn(),
++                    key,
++                    duration: std::time::Duration::from_secs_f32(
++                        (duration_ms / 1000.0).clamp(0.0, 60.0),
++                    ),
++                    turn: turn_degrees.to_radians(),
++                    center: iced::Vector::new(center_x, center_y),
++                    rotate,
++                    fade,
++                }
++                .into()
++            });
++
++            Some(f)
++        }
+         widget_def::Widget::InputRegion(input_region) => {
+             let widget::v1::InputRegion {
+                 add,
+@@ -751,8 +796,20 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+                 on_exit,
+                 interaction,
+                 widget_id,
++                move_shapes,
+             } = *mouse_area;
+ 
++            let shapes = move_shapes
++                .into_iter()
++                .map(|shape| crate::widget::shapes::Shape {
++                    points: shape
++                        .points
++                        .chunks_exact(2)
++                        .map(|p| iced::Point::new(shape.x + p[0], shape.y + p[1]))
++                        .collect(),
++                })
++                .collect::<Vec<_>>();
++
+             let child_widget_fn = child.and_then(|def| widget_def_to_fn(*def));
+ 
+             let f: ViewFn = Box::new(move || {
+@@ -864,7 +921,14 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+                         mouse_area.interaction(iced::mouse::Interaction::from_api(interaction));
+                 }
+ 
+-                mouse_area.into()
++                if shapes.is_empty() {
++                    return mouse_area.into();
++                }
++                crate::widget::shapes::Shapes {
++                    content: mouse_area.into(),
++                    shapes: shapes.clone(),
++                }
++                .into()
+             });
+ 
+             Some(f)
+diff --git a/snowcap/src/state.rs b/snowcap/src/state.rs
+index ada25277..fa23cba8 100644
+--- a/snowcap/src/state.rs
++++ b/snowcap/src/state.rs
+@@ -158,14 +158,19 @@ impl State {
+ 
+         loop_handle
+             .insert_source(invalidate_layout_ping_source, |_, _, state| {
++                // The GPU renderer loads pictures on a thread and asks for this when one
++                // is in. With no event queued a new layout isn't drawn by itself, so a
++                // still surface would never show its picture.
+                 for layer in state.layers.iter_mut() {
+                     layer.surface.invalidate_layout();
++                    layer.schedule_redraw();
+                 }
+                 for deco in state.decorations.iter_mut() {
+                     deco.surface.invalidate_layout();
+                 }
+                 for popup in state.popups.iter_mut() {
+                     popup.surface.invalidate_layout();
++                    popup.schedule_redraw();
+                 }
+             })
+             .unwrap();
+diff --git a/snowcap/src/surface.rs b/snowcap/src/surface.rs
+index 92bd3da3..4cc3ae83 100644
+--- a/snowcap/src/surface.rs
++++ b/snowcap/src/surface.rs
+@@ -41,6 +41,8 @@ pub struct SnowcapSurface {
+     /// The scale of the output this layer is on.
+     output_scale: f32,
+     pending_output_scale: Option<f32>,
++    /// The buffer size the surface was last configured with.
++    configured: Option<iced::Size<u32>>,
+     bounds: iced::Size<u32>,
+     pending_bounds: Option<iced::Size<u32>>,
+ 
+@@ -135,6 +137,7 @@ impl SnowcapSurface {
+             loop_handle: state.loop_handle.clone(),
+             output_scale: 1.0,
+             pending_output_scale: None,
++            configured: None,
+             bounds: iced::Size::default(),
+             pending_bounds: None,
+             view_requested: false,
+@@ -205,7 +208,7 @@ impl SnowcapSurface {
+ 
+         self.widgets.draw(&mut self.renderer, cursor);
+ 
+-        match (&mut self.renderer, self.surface.as_mut().unwrap()) {
++        let presented = match (&mut self.renderer, self.surface.as_mut().unwrap()) {
+             (Renderer::Primary(renderer), Surface::Primary(surface)) => {
+                 iced_wgpu::window::compositor::present(
+                     renderer,
+@@ -214,7 +217,6 @@ impl SnowcapSurface {
+                     iced::Color::TRANSPARENT,
+                     || {},
+                 )
+-                .unwrap()
+             }
+             (Renderer::Secondary(renderer), Surface::Secondary(surface)) => {
+                 iced_tiny_skia::window::compositor::present(
+@@ -224,9 +226,16 @@ impl SnowcapSurface {
+                     iced::Color::TRANSPARENT,
+                     || {},
+                 )
+-                .unwrap();
+             }
+             _ => unreachable!(),
++        };
++
++        // A lost or outdated swapchain is made again on the next update
++        if let Err(err) = presented {
++            tracing::warn!("Failed to present a surface: {err}");
++            self.configured = None;
++            self.layout_invalidated = true;
++            self.request_frame();
+         }
+     }
+ 
+@@ -282,11 +291,15 @@ impl SnowcapSurface {
+ 
+             let buffer_size = self.widgets.viewport(self.output_scale).physical_size();
+ 
+-            compositor.configure_surface(
+-                self.surface.as_mut().unwrap(),
+-                buffer_size.width.max(1),
+-                buffer_size.height.max(1),
+-            );
++            // Configuring makes a new swapchain, so only when the size changes
++            if self.configured != Some(buffer_size) {
++                compositor.configure_surface(
++                    self.surface.as_mut().unwrap(),
++                    buffer_size.width.max(1),
++                    buffer_size.height.max(1),
++                );
++                self.configured = Some(buffer_size);
++            }
+         }
+ 
+         let cursor = match self.pointer_location {
+diff --git a/snowcap/src/widget.rs b/snowcap/src/widget.rs
+index 1d4b8d1c..64e12dfb 100644
+--- a/snowcap/src/widget.rs
++++ b/snowcap/src/widget.rs
+@@ -1,4 +1,6 @@
++pub mod animate;
+ pub mod input_region;
++pub mod shapes;
+ pub mod touch_area;
+ 
+ use iced::{Color, Theme, event::Status};
+diff --git a/snowcap/src/widget/animate.rs b/snowcap/src/widget/animate.rs
+new file mode 100644
+index 00000000..11d4a7a3
+--- /dev/null
++++ b/snowcap/src/widget/animate.rs
+@@ -0,0 +1,368 @@
++//! Motion drawn by Snowcap, in step with the output, from one description sent by the
++//! client: the child starts turned about a point and faded, and settles into place.
++
++use std::{
++    cell::{Cell, RefCell},
++    collections::HashMap,
++    time::{Duration, Instant},
++};
++
++use iced::{ContentFit, Event, Length, Rectangle, Size, Vector, widget::image};
++use iced_wgpu::core::{
++    self, Clipboard, Layout, Shell, Widget, image::Renderer as _, layout, mouse, renderer,
++    renderer::Renderer as _,
++    widget::{Operation, Tree, tree},
++};
++
++use super::{Element, SnowcapMessage};
++use crate::compositor::Renderer;
++
++/// How long a motion waits for its pictures before it starts without them.
++const PATIENCE: Duration = Duration::from_millis(200);
++
++/// How the widgets being drawn differ from their resting state.
++#[derive(Clone, Copy)]
++struct Motion {
++    alpha: f32,
++    /// Clockwise.
++    turn: iced::Radians,
++    /// The key of a motion still waiting for its pictures.
++    waiting: Option<u64>,
++}
++
++/// One motion, shared by every widget with its key.
++struct Clock {
++    seen: Instant,
++    /// The frame last looked at.
++    frame: Option<Instant>,
++    start: Option<Instant>,
++    drawn: bool,
++    /// A picture wasn't there when the last frame was drawn.
++    missing: bool,
++}
++
++thread_local! {
++    static MOTION: Cell<Option<Motion>> = const { Cell::new(None) };
++    static CLOCKS: RefCell<HashMap<u64, Clock>> = RefCell::default();
++}
++
++/// The alpha text is drawn with, for its style.
++pub fn alpha() -> f32 {
++    MOTION.get().map_or(1.0, |motion| motion.alpha)
++}
++
++fn ease_out(t: f32) -> f32 {
++    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
++}
++
++/// How far along `key` is, 0 to 1; 0 while it waits for its pictures.
++fn progress(key: u64, duration: Duration) -> f32 {
++    CLOCKS.with_borrow(|clocks| {
++        let Some(start) = clocks.get(&key).and_then(|clock| clock.start) else {
++            return 0.0;
++        };
++        // The frame's own time, so that everything in it agrees
++        let now = clocks[&key].frame.unwrap_or(start);
++        let elapsed = now.saturating_duration_since(start).as_secs_f32();
++        (elapsed / duration.as_secs_f32().max(0.001)).min(1.0)
++    })
++}
++
++/// Moves `key` on to the frame at `now`, starting it once its pictures are in.
++fn tick(key: u64, now: Instant) {
++    CLOCKS.with_borrow_mut(|clocks| {
++        if !clocks.contains_key(&key) {
++            clocks.retain(|_, clock| now.saturating_duration_since(clock.seen).as_secs() < 60);
++        }
++        let clock = clocks.entry(key).or_insert(Clock {
++            seen: now,
++            frame: None,
++            start: None,
++            drawn: false,
++            missing: false,
++        });
++        if clock.frame == Some(now) {
++            return;
++        }
++        clock.frame = Some(now);
++        let ready = clock.drawn && !clock.missing;
++        if clock.start.is_none()
++            && (ready || now.saturating_duration_since(clock.seen) > PATIENCE)
++        {
++            clock.start = Some(now);
++        }
++        clock.missing = false;
++    });
++}
++
++pub struct Animate {
++    pub content: Element,
++    pub key: u64,
++    pub duration: Duration,
++    /// Where it starts, in radians clockwise from where it rests.
++    pub turn: f32,
++    /// The point it turns about, from its own top left.
++    pub center: Vector,
++    /// Whether pictures turn with it, or stay upright.
++    pub rotate: bool,
++    pub fade: bool,
++}
++
++fn content_layout(layout: Layout<'_>) -> Layout<'_> {
++    layout.children().next().expect("laid out with its content")
++}
++
++impl Widget<SnowcapMessage, iced::Theme, Renderer> for Animate {
++    fn size(&self) -> Size<Length> {
++        self.content.as_widget().size()
++    }
++
++    fn size_hint(&self) -> Size<Length> {
++        self.content.as_widget().size_hint()
++    }
++
++    fn layout(
++        &mut self,
++        tree: &mut Tree,
++        renderer: &Renderer,
++        limits: &layout::Limits,
++    ) -> layout::Node {
++        // The child gets its own size, whatever room is left, so that what reaches past
++        // the surface is cut off there and not squeezed. This only claims what fits, or
++        // a container would move it to make room.
++        let content = self.content.as_widget_mut().layout(
++            tree,
++            renderer,
++            &layout::Limits::new(Size::ZERO, Size::INFINITE),
++        );
++        let room = limits.max();
++        let size = content.size();
++        layout::Node::with_children(
++            Size::new(size.width.min(room.width), size.height.min(room.height)),
++            vec![content],
++        )
++    }
++
++    fn draw(
++        &self,
++        tree: &Tree,
++        renderer: &mut Renderer,
++        theme: &iced::Theme,
++        style: &renderer::Style,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++    ) {
++        let layout = content_layout(layout);
++        let started = CLOCKS.with_borrow_mut(|clocks| {
++            clocks.get_mut(&self.key).is_some_and(|clock| {
++                clock.drawn = true;
++                clock.start.is_some()
++            })
++        });
++        let t = progress(self.key, self.duration);
++        let angle = self.turn * (1.0 - ease_out(t));
++        // What fades in is out of sight until it starts; the rest is there, still turned
++        let alpha = if self.fade { ease_out(t * 1.6) } else { 1.0 };
++
++        let middle = Vector::new(layout.bounds().width / 2.0, layout.bounds().height / 2.0);
++        let arm = middle - self.center;
++        let (sin, cos) = angle.sin_cos();
++        let shift = Vector::new(
++            arm.x * cos - arm.y * sin - arm.x,
++            arm.x * sin + arm.y * cos - arm.y,
++        );
++
++        let outer = MOTION.replace(Some(Motion {
++            alpha: alpha * self::alpha(),
++            turn: iced::Radians(if self.rotate { angle } else { 0.0 }),
++            waiting: (!started).then_some(self.key),
++        }));
++        let mut draw = |renderer: &mut Renderer| {
++            self.content
++                .as_widget()
++                .draw(tree, renderer, theme, style, layout, cursor, viewport);
++        };
++        if shift == Vector::ZERO {
++            draw(renderer);
++        } else {
++            renderer.with_translation(shift, draw);
++        }
++        MOTION.set(outer);
++    }
++
++    fn tag(&self) -> tree::Tag {
++        self.content.as_widget().tag()
++    }
++
++    fn state(&self) -> tree::State {
++        self.content.as_widget().state()
++    }
++
++    fn children(&self) -> Vec<Tree> {
++        self.content.as_widget().children()
++    }
++
++    fn diff(&self, tree: &mut Tree) {
++        self.content.as_widget().diff(tree);
++    }
++
++    fn operate(
++        &mut self,
++        tree: &mut Tree,
++        layout: Layout<'_>,
++        renderer: &Renderer,
++        operation: &mut dyn Operation,
++    ) {
++        self.content
++            .as_widget_mut()
++            .operate(tree, content_layout(layout), renderer, operation);
++    }
++
++    fn update(
++        &mut self,
++        tree: &mut Tree,
++        event: &Event,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        renderer: &Renderer,
++        clipboard: &mut dyn Clipboard,
++        shell: &mut Shell<'_, SnowcapMessage>,
++        viewport: &Rectangle,
++    ) {
++        if let Event::Window(iced::window::Event::RedrawRequested(now)) = event {
++            tick(self.key, *now);
++            if progress(self.key, self.duration) < 1.0 {
++                shell.request_redraw();
++            }
++        }
++        self.content.as_widget_mut().update(
++            tree,
++            event,
++            content_layout(layout),
++            cursor,
++            renderer,
++            clipboard,
++            shell,
++            viewport,
++        );
++    }
++
++    fn mouse_interaction(
++        &self,
++        tree: &Tree,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++        renderer: &Renderer,
++    ) -> mouse::Interaction {
++        self.content
++            .as_widget()
++            .mouse_interaction(tree, content_layout(layout), cursor, viewport, renderer)
++    }
++}
++
++impl From<Animate> for Element {
++    fn from(value: Animate) -> Self {
++        Element::new(value)
++    }
++}
++
++/// An image that takes part in the motion around it.
++pub struct Picture {
++    pub image: image::Image,
++    pub handle: image::Handle,
++    pub content_fit: ContentFit,
++    pub filter_method: image::FilterMethod,
++    pub rotation: iced::Radians,
++    pub opacity: f32,
++    pub scale: f32,
++}
++
++impl Picture {
++    fn inner(&self) -> &dyn Widget<SnowcapMessage, iced::Theme, Renderer> {
++        &self.image
++    }
++}
++
++impl Widget<SnowcapMessage, iced::Theme, Renderer> for Picture {
++    fn size(&self) -> Size<Length> {
++        self.inner().size()
++    }
++
++    fn layout(
++        &mut self,
++        tree: &mut Tree,
++        renderer: &Renderer,
++        limits: &layout::Limits,
++    ) -> layout::Node {
++        let image: &mut dyn Widget<SnowcapMessage, iced::Theme, Renderer> = &mut self.image;
++        image.layout(tree, renderer, limits)
++    }
++
++    fn draw(
++        &self,
++        tree: &Tree,
++        renderer: &mut Renderer,
++        theme: &iced::Theme,
++        style: &renderer::Style,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++    ) {
++        let Some(motion) = MOTION.get() else {
++            return self
++                .inner()
++                .draw(tree, renderer, theme, style, layout, cursor, viewport);
++        };
++
++        if let Some(key) = motion.waiting {
++            // Asking for its size loads it
++            if renderer.measure_image(&self.handle).is_none() {
++                CLOCKS.with_borrow_mut(|clocks| {
++                    if let Some(clock) = clocks.get_mut(&key) {
++                        clock.missing = true;
++                    }
++                });
++                return;
++            }
++        }
++
++        let opacity = self.opacity * motion.alpha;
++        if motion.turn.0 != 0.0 && self.content_fit == ContentFit::Fill {
++            // iced cuts a turned image to its upright bounds; this one may leave them
++            let bounds = layout.bounds();
++            renderer.draw_image(
++                core::image::Image {
++                    handle: self.handle.clone(),
++                    filter_method: self.filter_method,
++                    rotation: self.rotation + motion.turn,
++                    border_radius: Default::default(),
++                    opacity,
++                    snap: false,
++                },
++                bounds,
++                bounds.expand(bounds.width.max(bounds.height)),
++            );
++        } else {
++            image::draw(
++                renderer,
++                layout,
++                &self.handle,
++                None,
++                Default::default(),
++                self.content_fit,
++                self.filter_method,
++                iced::Rotation::Floating(self.rotation + motion.turn),
++                opacity,
++                self.scale,
++            );
++        }
++    }
++}
++
++impl From<Picture> for Element {
++    fn from(value: Picture) -> Self {
++        Element::new(value)
++    }
++}
+diff --git a/snowcap/src/widget/shapes.rs b/snowcap/src/widget/shapes.rs
+new file mode 100644
+index 00000000..9a05165f
+--- /dev/null
++++ b/snowcap/src/widget/shapes.rs
+@@ -0,0 +1,208 @@
++//! Quietens a mouse area: its content sees the pointer move only when it goes from one
++//! shape to another, so a client that lights buttons isn't asked for a view per motion.
++
++use iced::{Event, Length, Point, Rectangle, Size};
++use iced_wgpu::core::{
++    Clipboard, Layout, Shell, Widget, layout, mouse, renderer,
++    widget::{Operation, Tree, tree},
++};
++
++use super::{Element, SnowcapMessage};
++use crate::compositor::Renderer;
++
++/// A polygon, from the content's top left.
++#[derive(Clone, Debug, PartialEq)]
++pub struct Shape {
++    pub points: Vec<Point>,
++}
++
++impl Shape {
++    pub fn contains(&self, p: Point) -> bool {
++        let mut inside = false;
++        let mut previous = self.points.last();
++        for a in &self.points {
++            let b = previous.unwrap_or(a);
++            if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
++                inside = !inside;
++            }
++            previous = Some(a);
++        }
++        inside
++    }
++}
++
++pub struct Shapes {
++    pub content: Element,
++    /// The last one is on top.
++    pub shapes: Vec<Shape>,
++}
++
++/// Where the content believes the pointer to be, and the shape that is in.
++#[derive(Default)]
++struct State {
++    reported: Option<(mouse::Cursor, Option<Shape>)>,
++}
++
++impl Shapes {
++    fn cursor(
++        &self,
++        state: &mut State,
++        event: &Event,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++    ) -> mouse::Cursor {
++        let Some(position) = cursor.position_in(layout.bounds()) else {
++            state.reported = None;
++            return cursor;
++        };
++        let shape = self.shapes.iter().rev().find(|s| s.contains(position));
++        // A press counts from where it is
++        let press = matches!(
++            event,
++            Event::Mouse(mouse::Event::ButtonPressed(_) | mouse::Event::ButtonReleased(_))
++                | Event::Touch(_)
++        );
++        match &state.reported {
++            Some((reported, last)) if !press && last.as_ref() == shape => *reported,
++            _ => {
++                state.reported = Some((cursor, shape.cloned()));
++                cursor
++            }
++        }
++    }
++}
++
++impl Widget<SnowcapMessage, iced::Theme, Renderer> for Shapes {
++    fn size(&self) -> Size<Length> {
++        self.content.as_widget().size()
++    }
++
++    fn size_hint(&self) -> Size<Length> {
++        self.content.as_widget().size_hint()
++    }
++
++    fn tag(&self) -> tree::Tag {
++        tree::Tag::of::<State>()
++    }
++
++    fn state(&self) -> tree::State {
++        tree::State::new(State::default())
++    }
++
++    fn children(&self) -> Vec<Tree> {
++        vec![Tree::new(&self.content)]
++    }
++
++    fn diff(&self, tree: &mut Tree) {
++        tree.diff_children(std::slice::from_ref(&self.content));
++    }
++
++    fn layout(
++        &mut self,
++        tree: &mut Tree,
++        renderer: &Renderer,
++        limits: &layout::Limits,
++    ) -> layout::Node {
++        self.content
++            .as_widget_mut()
++            .layout(&mut tree.children[0], renderer, limits)
++    }
++
++    fn draw(
++        &self,
++        tree: &Tree,
++        renderer: &mut Renderer,
++        theme: &iced::Theme,
++        style: &renderer::Style,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++    ) {
++        self.content.as_widget().draw(
++            &tree.children[0],
++            renderer,
++            theme,
++            style,
++            layout,
++            cursor,
++            viewport,
++        );
++    }
++
++    fn operate(
++        &mut self,
++        tree: &mut Tree,
++        layout: Layout<'_>,
++        renderer: &Renderer,
++        operation: &mut dyn Operation,
++    ) {
++        self.content
++            .as_widget_mut()
++            .operate(&mut tree.children[0], layout, renderer, operation);
++    }
++
++    fn update(
++        &mut self,
++        tree: &mut Tree,
++        event: &Event,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        renderer: &Renderer,
++        clipboard: &mut dyn Clipboard,
++        shell: &mut Shell<'_, SnowcapMessage>,
++        viewport: &Rectangle,
++    ) {
++        let cursor = self.cursor(tree.state.downcast_mut(), event, layout, cursor);
++        self.content.as_widget_mut().update(
++            &mut tree.children[0],
++            event,
++            layout,
++            cursor,
++            renderer,
++            clipboard,
++            shell,
++            viewport,
++        );
++    }
++
++    fn mouse_interaction(
++        &self,
++        tree: &Tree,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++        renderer: &Renderer,
++    ) -> mouse::Interaction {
++        self.content.as_widget().mouse_interaction(
++            &tree.children[0],
++            layout,
++            cursor,
++            viewport,
++            renderer,
++        )
++    }
++}
++
++impl From<Shapes> for Element {
++    fn from(value: Shapes) -> Self {
++        Element::new(value)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_shape_holds_its_inside_only() {
++        let points = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (5.0, 2.0), (0.0, 10.0)];
++        let shape = Shape {
++            points: points.map(Point::from).to_vec(),
++        };
++        assert!(shape.contains(Point::new(1.0, 5.0)));
++        assert!(shape.contains(Point::new(9.0, 5.0)));
++        assert!(!shape.contains(Point::new(5.0, 5.0)));
++        assert!(!shape.contains(Point::new(11.0, 1.0)));
++        assert!(!Shape { points: vec![] }.contains(Point::ORIGIN));
++    }
++}

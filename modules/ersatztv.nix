@@ -9,39 +9,53 @@
 # channels or playouts, so each new number needs a one-time UI pass: Channels →
 # Add (number, name, nvenc profile), then Playouts → Add → Sequential →
 # /schedules/<number>.yaml.
-# 1, 2, 5 and 8 are visible to every Jellyfin user; 3 is group
-# `Big`, blocked for Kid under Parental Controls. Channels from mom_and_dad must get their
-# own group, blocked for every kid user.
-# Little Kids, Cartoons, Kids Live Action, Anime and Science! run by time of day (`blocks`):
-# calm shows and storybooks mornings and nights, livelier shows and brain
-# breaks by day.
+# Who sees a channel is its Jellyfin tag, which each new channel needs by hand:
+# kids_place is allowed `Kids` and blocked from `Parents`.
+# By time of day (`blocks`): Little Kids (2, `Kids`) is
+# Kid's, calm mornings and nights with livelier shows by day; Big Kids
+# (23, `Parents`, never `Kids`) is the grown-ups' despite the name.
+# Westeros (22) and Drag Race (33), both `Parents`, run in order round the clock.
+# Resetting a playout may lose its place, so leave those two alone.
 { config, lib, pkgs, ports, sandbox, ...}:
 let
 
   show = t: ''show_title:"${t}"'';
   shows = lib.concatMapStringsSep " OR " show;
   # ErsatzTV tags Other Videos with every folder in their path
-  # (bumpers/brain-breaks/x.mkv → bumpers, brain-breaks). Loose files only
+  # (bumpers/kids/crafts/x.mkv → bumpers, kids, crafts). A pool folder is
+  # kids/crafts: both tags, on a clip, since films carry Jellyfin's Kids tag too. Loose files only
   # index in an Other Videos library; under a TV library they're skipped.
-  folder = t: "tag:${t}";
+  folder = t: "(type:other_video AND ${lib.concatMapStringsSep " AND " (p: "tag:${p}") (lib.splitString "/" t)})";
   anyFolder = lib.concatMapStringsSep " OR " folder;
 
   # The whole schedule: channels, the clip folders in each break pool, and each
   # show's episode count and average minutes. JSON so `tv schedule`, `tv air` and
-  # `tv off` (scripts/tv.py) can edit it; a pool takes a folder's name, not its path.
+  # `tv off` (scripts/tv.py) can edit it; a pool takes a folder as kids/crafts or
+  # adults/christmas.
   # A channel has `blocks` (see daypartSchedule), or `shows` or a raw search
-  # `query` played round the clock. `grownups` only stops tv.py putting a
+  # `query` played round the clock. A block with `movie` (a search) opens with one
+  # film, then its shows run until the next block; `movieMins` is the usual film,
+  # for tv_model.py's preview. `fill` names shows for the end of a block whose own
+  # episodes are too long to fit there. `grownups` only stops tv.py putting a
   # mom_and_dad show on a kids' channel. Library 1 is kid_and_henry/movies.
-  # The two Christmas channels split on cartoon/stop motion (genre animation) against
-  # live action; the kids' one also takes a few live-action family films by title, and
-  # library_id keeps mom_and_dad off it.
+  # A round-the-clock channel's `christmas` names its bumper pools (see christmasDays).
   # Concerts are tagged `concerts` under a library rooted above them, untagged
   # in a library of their own (tags are folders below the root).
   lineup = builtins.fromJSON (builtins.readFile ./ersatztv-lineup.json);
-  inherit (lineup) channels runtime;
+  inherit (lineup) runtime;
+  # adults/ clips must never reach a kids' channel, however the lineup was edited
+  channels = lib.mapAttrs (n: c:
+    let
+      used = c.pattern or [ ] ++ lib.optional (c ? padTo) c.padTo.content ++ lib.attrValues (c.christmas or { })
+        ++ lib.concatMap (b: b.pattern ++ [ b.pad ]) (c.blocks or [ ]);
+      bad = lib.filter (p: lib.any (lib.hasPrefix "adults/") (lineup.clips.${p}.folders or [ ])) used;
+    in
+    if !(c.grownups or false) && bad != [ ]
+    then throw "ersatztv: channel ${n} (${c.name}) is for kids but plays adults/ clips: ${toString bad}"
+    else c) lineup.channels;
 
   # break pools, one item per step. spanish is full episodes (~26 min), so a
-  # long break; music videos air only on channel 5, never as a break.
+  # long break.
   pools = lib.mapAttrs (_: p: anyFolder p.folders) lineup.clips;
 
   # Average minutes per item (`mins`) and episode counts don't count extras/:
@@ -84,6 +98,8 @@ let
   # to 6 AM (6 to 30); the last one pads into tomorrow.
   daypartSchedule = blocks: {
     content =
+      map (b: search "${b.name}-film" b.movie "shuffle") (lib.filter (b: b ? movie) blocks) ++
+      map (b: search "${b.name}-fill" (shows b.fill) "shuffle") (lib.filter (b: b ? fill) blocks) ++
       map (b: search b.name (shows b.shows) (b.order or "shuffle")) blocks
       ++ map (p: search p pools.${p} "shuffle")
         (lib.unique (lib.concatMap (b: poolsIn b.pattern ++ [ b.pad ]) blocks));
@@ -94,25 +110,50 @@ let
     # target. A block ending after midnight pads into tomorrow only while it's
     # still evening: one that overran past 6 AM stops instead of padding a
     # whole day (Big Kids aired 24 h of stories on 2026-11-11).
-    playout = lib.concatMap (b: let f = fit b; in
-      lib.optional (f.n > 0) { sequence = "${b.name}-round"; repeat = f.n; }
-      ++ map (step b.name) f.tail
-      ++ [ { pad_until = clock b.until; tomorrow = if b.until >= 24 then "now > 12" else false;
-             content = b.pad; trim = true; filler_kind = "postroll"; } ]
+    playout = lib.concatMap (b:
+      let
+        f = fit b;
+        until = { pad_until = clock b.until; tomorrow = if b.until >= 24 then "now > 12" else false; };
+        # whole episodes only, skipping up to ten that are too long for the gap
+        whole = content: until // { inherit content; stop_before_end = true; discard_attempts = 10; };
+      in
+      (if b ? movie then [ (step "${b.name}-film" "main") (whole b.name) ]
+       else lib.optional (f.n > 0) { sequence = "${b.name}-round"; repeat = f.n; } ++ map (step b.name) f.tail)
+      ++ lib.optional (b ? fill) (whole "${b.name}-fill")
+      ++ [ (until // { content = b.pad; trim = true; filler_kind = "postroll"; }) ]
     ) blocks ++ [ { repeat = true; } ];
   };
+
+  # Bumpers after everything from 6 PM on Christmas Eve and all Christmas Day. ErsatzTV
+  # switches `schedules` only at midnight, so Eve first fills up to 6 PM; past that both
+  # pads are no-ops and the repeat loops just the bumper round.
+  christmasDays = c: rest:
+    let
+      round = pool: [ (step "main" "main") (step "main" pool) ] ++ rest ++ [ { repeat = true; } ];
+      until6 = { pad_until = "6:00 PM"; tomorrow = false; };
+    in [
+      { name = "christmas-eve"; start_date = "12-24"; end_date = "12-24";
+        playout = [
+          (until6 // { content = "main"; stop_before_end = true; discard_attempts = 10; })
+          (until6 // { content = "previews"; trim = true; filler_kind = "postroll"; })
+        ] ++ round c.christmas.eve; }
+      { name = "christmas-day"; start_date = "12-25"; end_date = "12-25"; playout = round c.christmas.day; }
+    ];
 
   plainSchedule = c:
     let
       steps = if c ? pattern then c.pattern else if c ? padTo then [ "main" ] else [ ];
-      pad = lib.optional (c ? padTo) c.padTo.content;
+      padStep = lib.optional (c ? padTo) { pad_to_next = c.padTo.mins; content = c.padTo.content; trim = true; filler_kind = "postroll"; };
+      used = poolsIn steps ++ lib.optional (c ? padTo) c.padTo.content
+        ++ lib.optionals (c ? christmas) [ "previews" c.christmas.eve c.christmas.day ];
     in {
       content = [ (search "main" (c.query or (shows c.shows)) (c.order or "shuffle")) ]
-        ++ map (p: search p pools.${p} "shuffle") (lib.unique (poolsIn steps ++ pad));
+        ++ map (p: search p pools.${p} "shuffle") (lib.unique used);
       playout =
         (if steps != [ ] then map (step "main") steps else [ { all = ""; content = "main"; } ])
-        ++ lib.optional (c ? padTo) { pad_to_next = c.padTo.mins; content = c.padTo.content; trim = true; filler_kind = "postroll"; }
-        ++ [ { repeat = true; } ];
+        ++ padStep ++ [ { repeat = true; } ];
+    } // lib.optionalAttrs (c ? christmas) {
+      schedules = christmasDays c (map (step "main") (poolsIn steps) ++ padStep);
     };
 
   # JSON is YAML. Marker keys (search, all) are "", not null: ErsatzTV maps
@@ -139,7 +180,7 @@ let
   # for the on-screen bug
   # "christmas" swaps in ersatztv-logos/christmas/ (src/christmas.py) and dresses the
   # guide posters (ersatztv-guide); null after the holidays.
-  season = "christmas";
+  season = null;
   logos = pkgs.runCommand "ersatztv-logos" { nativeBuildInputs = [ pkgs.imagemagick ]; } (''
     mkdir -p $out/wm
     cp ${./ersatztv-logos}/*.png $out/
@@ -190,6 +231,7 @@ in
       "/var/lib/ersatztv:/config"
       "/srv/Videos/kid_and_henry:/media/kid_and_henry:ro"
       "/srv/Videos/mom_and_dad:/media/mom_and_dad:ro"
+      "/srv/Videos/bumpers:/media/bumpers:ro"
       "${schedules}:/schedules:ro"
     ];
     extraOptions = [
@@ -219,7 +261,7 @@ in
   };
 
   # Channel logos, served for each channel's External Logo URL:
-  # http://localhost:<ersatztv-logos>/<number>.png (1–10 and 21 are drawn:
+  # http://localhost:<ersatztv-logos>/<number>.png (1–10 and 21–24 are drawn:
   # src/gen*.py writes src/*.svg, rendered with rsvg-convert). Uploaded logos live in
   # ErsatzTV's artwork cache, and its hourly orphaned-artwork cleanup deleted
   # them twice; an external URL never enters the cache.

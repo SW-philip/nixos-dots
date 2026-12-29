@@ -37,7 +37,7 @@ local function view(self)
             bottom = self.thickness,
         },
         style = {
-            background_color = { red = 0, green = 0, blue = 0, alpha = 0 },
+            background = { color = { red = 0, green = 0, blue = 0, alpha = 0 } },
             border = {
                 color = self.focused and self.focused_color or self.unfocused_color,
                 width = self.thickness,

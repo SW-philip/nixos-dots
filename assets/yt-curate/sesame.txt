@@ -1,4 +1,4 @@
-# dest: music-videos
+# dest: kid_and_henry/music-videos
 # Sesame Street celebrity songs + I Wonder, What If, Let's Try
 https://www.youtube.com/watch?v=XLeUvZvuvAs  # Janelle Monae - Power of Yet
 https://www.youtube.com/watch?v=enaRNnEzwi4  # Tori Kelly - Try a Little Kindness

@@ -133,7 +133,7 @@ in
       User = "git";
     };
     script = ''
-      for r in nixos claude-shared; do
+      for r in nixos claude-shared porchlight; do
         [ -d /srv/git/$r.git ] || git init --bare -b main /srv/git/$r.git
       done
     '';

@@ -38,9 +38,9 @@ def mix(a: str, b: str, t: float) -> str:
     return rgb_to_hex((ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t))
 
 
-def set_lightness_keeping_hue(h: str, target_l: float) -> str:
-    """Set HSL lightness to target_l, preserving hue and saturation."""
+def set_lightness_keeping_hue(h: str, target_l: float, max_s: float = 1.0) -> str:
+    """Set HSL lightness to target_l, preserving hue, and saturation up to max_s."""
     r, g, b = (v / 255 for v in hex_to_rgb(h))
     hh, _, ss = colorsys.rgb_to_hls(r, g, b)
-    r2, g2, b2 = colorsys.hls_to_rgb(hh, target_l, ss)
+    r2, g2, b2 = colorsys.hls_to_rgb(hh, target_l, min(ss, max_s))
     return rgb_to_hex((r2 * 255, g2 * 255, b2 * 255))

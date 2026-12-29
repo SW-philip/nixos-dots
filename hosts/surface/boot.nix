@@ -1,8 +1,14 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 {
   imports = [ ../../modules/plymouth.nix ];
   boot.consoleLogLevel = 0;
+
+  # Plymouth picks 2x for this panel and upscales every layer on the CPU: 4 fps
+  # on the splash, and a disc over half the screen high.
+  boot.plymouth.extraConfig = "DeviceScale=1";
+  # Power goes 2-3 s after the splash comes up here, too soon for the full sunset.
+  boot.plymouth.themePackages = lib.mkForce [ (pkgs.horizn-plymouth.override { sunset = 2; }) ];
 
   boot.loader.timeout = 0;
 

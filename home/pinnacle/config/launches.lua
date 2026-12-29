@@ -1,6 +1,6 @@
 -- How often Horizon has launched each app, by desktop id, in
 -- ~/.local/state/pinnacle/launches.yaml: a flat `id: count`. Horizon reads it
--- each time it opens (search.lua ranks by it) and adds one per launch.
+-- each time it opens (search.lua ranks by it, apps.lua orders the tiles) and adds one per launch.
 
 local M = {}
 

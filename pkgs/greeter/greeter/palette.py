@@ -31,6 +31,7 @@ class Palette:
     date: str        # the date line + status text
     ok: str          # entry outline on auth success
     fail: str        # entry outline + fail text on wrong password
+    sky: str         # hue of the horizn mark's sky
 
 
 def load_theme(path: str | Path) -> Palette:
@@ -55,6 +56,7 @@ def load_theme(path: str | Path) -> Palette:
         date=d.get("HAZE", colors.mix(score, hall, 0.35)),
         ok=d.get("SPOT", score),
         fail=forte,
+        sky=d.get("SUN", forte),
     )
 
 
@@ -74,4 +76,5 @@ def load_dsa() -> Palette:
         date=colors.mix(_CREAM, _INK, 0.35),
         ok="#8fb573",
         fail=_RUST,
+        sky=_RUST,
     )

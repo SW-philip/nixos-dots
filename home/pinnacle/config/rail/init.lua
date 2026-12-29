@@ -17,6 +17,7 @@ local feed = require("rail.feed")
 local modules = require("rail.modules")
 local pips = require("rail.pips")
 local popover = require("rail.popover")
+local toast = require("rail.toast")
 local sky = require("rail.sky")
 local skyjob = require("rail.skyjob")
 
@@ -31,6 +32,16 @@ popover.sky_pct = function(name, output_name)
     local s = (M.strengths[output_name] or {})[name]
     local pct = s and math.floor(s * 100 / 5 + 0.5) * 5
     return pct and pct >= 5 and pct or nil
+end
+
+-- The popovers' copies of the sky, drawn before one is opened (the weather
+-- card's own comes with its feed). skyjob makes each only once.
+local function warm_skies(want, output_name)
+    if not want then return end
+    for name in pairs(M.strengths[output_name] or {}) do
+        local pct = name ~= "weather" and popover.sky_pct(name, output_name)
+        if pct then require("rail.skyjob").get(sky.card_job(want, pct)) end
+    end
 end
 
 local CLOCK_ON = "right" -- the clock's side
@@ -190,6 +201,7 @@ local function make(output)
         local stok, strengths = pcall(function() return want and sky.strength(theme.sizes, status) or {} end)
         if not stok then print("rail strengths: " .. tostring(strengths)) end
         M.strengths[output.name] = stok and strengths or {}
+        warm_skies(want, output.name)
     end
     function program:update(msg)
         if msg.horizon then
@@ -314,6 +326,7 @@ end
 function M.setup(palette)
     colors = theme.colors(palette)
     popover.set_colors(colors)
+    toast.setup(colors)
     popover.connect()
     popover.on_close = M.refresh
     -- sqlch alone sends a frame a second while playing (position in the
@@ -326,6 +339,7 @@ function M.setup(palette)
             local notes
             notes, seen_ids = pips.fresh(seen_ids, frame)
             for _, n in ipairs(notes) do M.notify(n) end
+            toast.update(frame)
         end
         local icon = modules.icon(name, frame)
         local parts = { tostring(icon.glyph), tostring(icon.value), tostring(icon.role),

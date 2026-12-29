@@ -45,7 +45,7 @@ function M.view(W, colors, S, t)
     local night = colors.on_accent
     return W.container({
         width = fill, height = fill, halign = center, valign = center,
-        style = { background_color = { red = night.red, green = night.green, blue = night.blue, alpha = VEIL * t } },
+        style = { background = { color = { red = night.red, green = night.green, blue = night.blue, alpha = VEIL * t } } },
         child = card,
     })
 end

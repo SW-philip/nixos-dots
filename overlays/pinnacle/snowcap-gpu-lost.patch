@@ -1,0 +1,305 @@
+diff --git a/snowcap/src/decoration.rs b/snowcap/src/decoration.rs
+index 6ce0daee..e9374f25 100644
+--- a/snowcap/src/decoration.rs
++++ b/snowcap/src/decoration.rs
+@@ -193,7 +193,8 @@ impl SnowcapDecoration {
+ 
+     pub fn draw_if_scheduled(&mut self) {
+         let _span = tracy_client::span!("SnowcapDecoration::draw_if_scheduled");
+-        self.surface.draw_if_scheduled();
++        // Decorations are drawn on the CPU
++        let _ = self.surface.draw_if_scheduled();
+     }
+ 
+     pub fn operate(&mut self, operation: &mut dyn widget::Operation) {
+diff --git a/snowcap/src/layer.rs b/snowcap/src/layer.rs
+index 0af0269e..97188ccd 100644
+--- a/snowcap/src/layer.rs
++++ b/snowcap/src/layer.rs
+@@ -204,7 +204,8 @@ impl SnowcapLayer {
+         self.surface.request_frame();
+     }
+ 
+-    pub fn draw_if_scheduled(&mut self) {
++    #[must_use]
++    pub fn draw_if_scheduled(&mut self) -> bool {
+         // A buffer attached before the initial configure is a protocol error,
+         // which kills Snowcap's connection and with it Pinnacle. A redraw asked
+         // for in that window (a view request, a message) stays scheduled and is
+@@ -213,9 +214,9 @@ impl SnowcapLayer {
+             self.initial_configure,
+             InitialConfigureState::PreConfigure(_)
+         ) {
+-            return;
++            return true;
+         }
+-        self.surface.draw_if_scheduled();
++        self.surface.draw_if_scheduled()
+     }
+ 
+     pub fn operate(&mut self, operation: &mut dyn widget::Operation) {
+diff --git a/snowcap/src/lib.rs b/snowcap/src/lib.rs
+index c88bf729..59a3d5ea 100644
+--- a/snowcap/src/lib.rs
++++ b/snowcap/src/lib.rs
+@@ -110,7 +110,47 @@ pub fn start(stop_signal_sender: Option<tokio::sync::oneshot::Sender<SnowcapHand
+ }
+ 
+ impl State {
++    /// Draws on the CPU from here on if the GPU's device was lost. Not on a new device:
++    /// NVIDIA's driver can crash making a swapchain on one, and Pinnacle goes with it.
++    fn recover_gpu(&mut self) {
++        let Some(compositor::Compositor::Primary(gpu)) = self.compositor.as_ref() else {
++            return;
++        };
++        if !gpu.is_lost() {
++            return;
++        }
++
++        let mut surfaces: Vec<_> = self
++            .layers
++            .iter_mut()
++            .map(|layer| &mut layer.surface)
++            .chain(self.popups.iter_mut().map(|popup| &mut popup.surface))
++            .collect();
++
++        // With nothing on screen, wait for the next surface
++        let Some(first) = surfaces.first() else {
++            return;
++        };
++
++        tracing::warn!("Lost the GPU, drawing on the CPU until the next start");
++        let mut compositor = first.software_compositor();
++        for surface in surfaces.iter_mut() {
++            surface.replace_renderer(&mut compositor);
++        }
++        self.compositor = Some(compositor);
++    }
++
++    fn gpu_failed(&self) {
++        if let Some(compositor::Compositor::Primary(gpu)) = self.compositor.as_ref() {
++            gpu.mark_lost();
++            self.shell.request_redraw();
++        }
++    }
++
+     fn update_surfaces(&mut self) {
++        self.recover_gpu();
++        let mut drawn = true;
++
+         for layer in self.layers.iter_mut() {
+             let interaction_changed =
+                 layer.update(&mut self.runtime, self.compositor.as_mut().unwrap());
+@@ -125,7 +165,7 @@ impl State {
+                 Self::set_cursor_shape(layer.surface.mouse_interaction, device, serial, pointer);
+             }
+ 
+-            layer.draw_if_scheduled();
++            drawn &= layer.draw_if_scheduled();
+         }
+ 
+         for deco in self.decorations.iter_mut() {
+@@ -161,7 +201,11 @@ impl State {
+                 Self::set_cursor_shape(popup.surface.mouse_interaction, device, serial, pointer);
+             }
+ 
+-            popup.draw_if_scheduled();
++            drawn &= popup.draw_if_scheduled();
++        }
++
++        if !drawn {
++            self.gpu_failed();
+         }
+     }
+ 
+diff --git a/snowcap/src/popup.rs b/snowcap/src/popup.rs
+index cf3dc1ed..b435edd8 100644
+--- a/snowcap/src/popup.rs
++++ b/snowcap/src/popup.rs
+@@ -554,10 +554,9 @@ impl SnowcapPopup {
+         self.surface.request_frame();
+     }
+ 
+-    pub fn draw_if_scheduled(&mut self) {
+-        if self.pending_reposition.is_none() {
+-            self.surface.draw_if_scheduled();
+-        }
++    #[must_use]
++    pub fn draw_if_scheduled(&mut self) -> bool {
++        self.pending_reposition.is_some() || self.surface.draw_if_scheduled()
+     }
+ 
+     pub fn operate(&mut self, operation: &mut dyn widget::Operation) {
+diff --git a/snowcap/src/surface.rs b/snowcap/src/surface.rs
+index 4cc3ae83..02f6ade1 100644
+--- a/snowcap/src/surface.rs
++++ b/snowcap/src/surface.rs
+@@ -1,4 +1,9 @@
+-use std::{mem, ptr::NonNull, time::Instant};
++use std::{
++    mem,
++    panic::{AssertUnwindSafe, catch_unwind},
++    ptr::NonNull,
++    time::Instant,
++};
+ 
+ use iced::{mouse::Interaction, window::RedrawRequest};
+ use iced_graphics::{Compositor, shell::Notifier};
+@@ -158,6 +163,26 @@ impl SnowcapSurface {
+         }
+     }
+ 
++    /// Draws with `compositor` from here on, after the old one's device was lost.
++    pub fn replace_renderer(&mut self, compositor: &mut crate::compositor::Compositor) {
++        // The old swapchain has to be gone before the window gets another buffer source
++        self.surface.take();
++        self.renderer = compositor.create_renderer();
++        self.surface =
++            Some(compositor.create_surface(WindowHandle::new(&self.wl_surface), 1, 1));
++        self.configured = None;
++        self.layout_invalidated = true;
++        self.schedule_redraw();
++    }
++
++    /// A CPU compositor, for when the GPU has failed.
++    pub fn software_compositor(&self) -> crate::compositor::Compositor {
++        crate::compositor::Compositor::Secondary(iced_tiny_skia::window::compositor::new(
++            iced_graphics::Settings::default().into(),
++            WindowHandle::new(&self.wl_surface),
++        ))
++    }
++
+     pub fn scale_changed(&mut self, new_scale: f32) {
+         self.pending_output_scale = Some(new_scale);
+     }
+@@ -190,11 +215,13 @@ impl SnowcapSurface {
+             )));
+     }
+ 
+-    pub fn draw_if_scheduled(&mut self) {
++    /// Draws if a redraw is due. Returns false if the GPU failed under it.
++    #[must_use]
++    pub fn draw_if_scheduled(&mut self) -> bool {
+         let _span = tracy_client::span!("SnowcapSurface::draw_if_scheduled");
+ 
+         if !self.redraw_scheduled {
+-            return;
++            return true;
+         }
+         self.redraw_scheduled = false;
+ 
+@@ -210,13 +237,22 @@ impl SnowcapSurface {
+ 
+         let presented = match (&mut self.renderer, self.surface.as_mut().unwrap()) {
+             (Renderer::Primary(renderer), Surface::Primary(surface)) => {
+-                iced_wgpu::window::compositor::present(
+-                    renderer,
+-                    surface,
+-                    &self.widgets.viewport(self.output_scale),
+-                    iced::Color::TRANSPARENT,
+-                    || {},
+-                )
++                let viewport = self.widgets.viewport(self.output_scale);
++                // wgpu panics if the device is lost between acquiring and presenting,
++                // with no way to handle it. Everything touched here is thrown away then.
++                let presented = catch_unwind(AssertUnwindSafe(|| {
++                    iced_wgpu::window::compositor::present(
++                        renderer,
++                        surface,
++                        &viewport,
++                        iced::Color::TRANSPARENT,
++                        || {},
++                    )
++                }));
++                match presented {
++                    Ok(presented) => presented,
++                    Err(_) => return false,
++                }
+             }
+             (Renderer::Secondary(renderer), Surface::Secondary(surface)) => {
+                 iced_tiny_skia::window::compositor::present(
+@@ -237,6 +273,8 @@ impl SnowcapSurface {
+             self.layout_invalidated = true;
+             self.request_frame();
+         }
++
++        true
+     }
+ 
+     /// Updates this surface.
+diff --git a/snowcap/src/wgpu.rs b/snowcap/src/wgpu.rs
+index f97f69bf..9caed4a2 100644
+--- a/snowcap/src/wgpu.rs
++++ b/snowcap/src/wgpu.rs
+@@ -1,3 +1,8 @@
++use std::sync::{
++    Arc,
++    atomic::{AtomicBool, Ordering},
++};
++
+ use anyhow::Context;
+ use iced::wgpu::ExperimentalFeatures;
+ use iced_graphics::Compositor as _;
+@@ -17,6 +22,7 @@ pub struct Compositor {
+     _format: wgpu::TextureFormat,
+     _alpha_mode: wgpu::CompositeAlphaMode,
+     engine: iced_wgpu::Engine,
++    lost: Arc<AtomicBool>,
+ }
+ 
+ impl Compositor {
+@@ -55,6 +61,30 @@ impl Compositor {
+             })
+             .block_on_tokio()?;
+ 
++        // wgpu panics on any error nobody handles, and a lost device makes everything an
++        // error. Note it instead; the next pass of the event loop moves to the CPU.
++        let lost = Arc::new(AtomicBool::new(false));
++        device.set_device_lost_callback({
++            let (lost, shell) = (lost.clone(), shell.clone());
++            move |reason, message| {
++                // Ours to drop once it has been replaced
++                if reason != wgpu::DeviceLostReason::Destroyed {
++                    tracing::error!("Lost the GPU device: {message}");
++                    lost.store(true, Ordering::Release);
++                    shell.request_redraw();
++                }
++            }
++        });
++        device.on_uncaptured_error({
++            let (lost, shell) = (lost.clone(), shell.clone());
++            Arc::new(move |err: wgpu::Error| {
++                if !lost.swap(true, Ordering::AcqRel) {
++                    tracing::error!("GPU error: {err}");
++                    shell.request_redraw();
++                }
++            })
++        });
++
+         let engine = iced_wgpu::Engine::new(
+             &adapter,
+             device.clone(),
+@@ -71,6 +101,7 @@ impl Compositor {
+             _format: wgpu::TextureFormat::Rgba8UnormSrgb,
+             _alpha_mode: wgpu::CompositeAlphaMode::PreMultiplied,
+             engine,
++            lost,
+         };
+ 
+         compositor.load_font(UBUNTU_REGULAR.into());
+@@ -80,6 +111,15 @@ impl Compositor {
+ 
+         Ok(compositor)
+     }
++
++    /// Whether the device failed, and with it everything made from it.
++    pub fn is_lost(&self) -> bool {
++        self.lost.load(Ordering::Acquire)
++    }
++
++    pub fn mark_lost(&self) {
++        self.lost.store(true, Ordering::Release);
++    }
+ }
+ 
+ impl iced_graphics::Compositor for Compositor {

@@ -1,4 +1,4 @@
-# dest: bumpers/previews
+# dest: bumpers/kids/previews
 # full official trailers, G/PG only: they air on Little Kids too
 https://www.youtube.com/watch?v=Rvr68u6k5sI  # Coco
 https://www.youtube.com/watch?v=CaimKeDcudo  # Encanto

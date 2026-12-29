@@ -16,6 +16,8 @@ let
     jackett = 9117;
     flaresolverr = 8191; # Jackett's Cloudflare helper, desktop only
     jellyfin = 8096;
+    continuwuity = 6167; # matrix homeserver, 127.0.0.1 only (modules/matrix.nix)
+    matrix-serve-https = 8443; # tailscale serve in front of it, tailnet only
     ersatztv = 8409;
     iptv-serve = 8765;
     sqlch-http-bridge = 8766;
@@ -35,7 +37,6 @@ let
     syncthing-sync = 22000;
     sunshine = 47989; # base port; the derived ones are below
     kid-dashboard = 47823;
-    tether = 5134; # upstream default, opened by programs.tether.wifi.openFirewall
     retro-remote = 5140; # retro's input/launch daemon, tailnet interface only
     niri-bridge = 42420; # upstream default; desktop<->surface edge hand-off over the tailnet
   };

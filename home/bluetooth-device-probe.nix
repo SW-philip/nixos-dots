@@ -4,7 +4,7 @@ let
 
   probeScript = pkgs.writeShellApplication {
     name = "bluetooth-device-probe";
-    runtimeInputs = [ pkgs.glib pkgs.bluez pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.libnotify pkgs.pipewire ];
+    runtimeInputs = [ pkgs.glib pkgs.bluez pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.libnotify pkgs.pipewire pkgs.wireplumber pkgs.jq ];
     text = ''
       export PATH="${scriptsDir}:$PATH"
       export BT_SCRIPTS_DIR=${lib.escapeShellArg scriptsDir}

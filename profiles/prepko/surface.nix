@@ -26,28 +26,13 @@ in
     ../../home/autobrightness.nix
     ../../home/pinnacle
     ../../home/gtklock
-    inputs.parsly.homeManagerModules.default
+    ../../home/daw.nix
   ];
 
   ########################################
   # Surface HiDPI cursor override (base sets 48px; Surface needs 32px at 1.5x scale)
   ########################################
   home.pointerCursor.size = lib.mkForce 32;
-  parsly.enable = true;
-
-  ########################################
-  # KDE Connect — hosts/surface/services.nix installs the package + opens
-  # the firewall system-wide. Deliberately NOT services.kdeconnect.enable
-  # (that forces kdeconnectd on at login via a WantedBy=graphical-session.target
-  # unit — pure idle draw when no phone is even in range). The package ships
-  # its own D-Bus activation file (org.kde.kdeconnect.service), so kdeconnectd
-  # starts itself the moment anything actually calls kdeconnect-cli/kdeconnect-app
-  # — no systemd unit needed for that. The Hidden=true override below kills the
-  # *other* auto-start path: the package's /etc/xdg/autostart .desktop entry,
-  # which systemd-xdg-autostart-generator would otherwise turn into a second
-  # always-on unit regardless of this option.
-  # home/waybar/scripts/kdeconnect-status.sh checks bus ownership before
-  # calling kdeconnect-cli, so the waybar poll itself doesn't activate it.
   ########################################
   # Ghostty tags its own scopes ManagedOOMMemoryPressure=kill and Firefox has no
   # tag, so oomd's only candidates were terminals (and whatever ran in them,
@@ -82,11 +67,6 @@ in
     [Service]
     Type=notify
     ExecReload=${pkgs.coreutils}/bin/kill -USR2 $MAINPID
-  '';
-
-  xdg.configFile."autostart/org.kde.kdeconnect.daemon.desktop".text = ''
-    [Desktop Entry]
-    Hidden=true
   '';
 
   ########################################

@@ -154,40 +154,48 @@ def snowfall(img, rng, n, rmin, rmax, blur, amin, amax):
     img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur * S)) if blur else layer)
 
 
-def scene():
+def scene(day=False, snow=True):
+    """The night scene, or the same place on Christmas morning; snow=False leaves the air clear."""
     rng = random.Random(1225)
-    sky = gradient([(0, (5, 9, 26)), (0.45, (14, 26, 58)), (0.72, (34, 58, 96)), (1, (60, 86, 120))])
+    sky = gradient([(0, (74, 118, 178)), (0.4, (150, 180, 214)), (0.62, (250, 206, 178)), (0.76, (255, 226, 178)), (1, (255, 236, 210))]
+                   if day else
+                   [(0, (5, 9, 26)), (0.45, (14, 26, 58)), (0.72, (34, 58, 96)), (1, (60, 86, 120))])
     img = Image.fromarray(sky.astype("uint8")).convert("RGBA")
 
-    # stars, a few with a twinkle cross
-    d = ImageDraw.Draw(img)
-    for _ in range(420):
-        x, y = rng.uniform(0, W * S), rng.uniform(0, H * S * 0.6)
-        r = rng.choice([0.6, 0.8, 1, 1.3]) * S
-        a = int(255 * rng.uniform(0.3, 0.9) * (1 - y / (H * S * 0.75)))
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 250, 235, a))
-    for _ in range(14):
-        x, y = rng.uniform(0, W * S), rng.uniform(0, H * S * 0.4)
-        glow(img, [x - 10 * S, y - 10 * S, x + 10 * S, y + 10 * S], (220, 230, 255), 5 * S, 160)
+    if not day:
+        # stars, a few with a twinkle cross
         d = ImageDraw.Draw(img)
-        for dx, dy in ((14, 0), (0, 14)):
-            d.line([x - dx * S, y - dy * S, x + dx * S, y + dy * S], fill=(255, 255, 255, 150), width=S)
+        for _ in range(420):
+            x, y = rng.uniform(0, W * S), rng.uniform(0, H * S * 0.6)
+            r = rng.choice([0.6, 0.8, 1, 1.3]) * S
+            a = int(255 * rng.uniform(0.3, 0.9) * (1 - y / (H * S * 0.75)))
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 250, 235, a))
+        for _ in range(14):
+            x, y = rng.uniform(0, W * S), rng.uniform(0, H * S * 0.4)
+            glow(img, [x - 10 * S, y - 10 * S, x + 10 * S, y + 10 * S], (220, 230, 255), 5 * S, 160)
+            d = ImageDraw.Draw(img)
+            for dx, dy in ((14, 0), (0, 14)):
+                d.line([x - dx * S, y - dy * S, x + dx * S, y + dy * S], fill=(255, 255, 255, 150), width=S)
 
-    # moon, upper right
-    mx, my, mr = W * S * 0.84, H * S * 0.17, 58 * S
-    glow(img, [mx - mr * 5, my - mr * 5, mx + mr * 5, my + mr * 5], (120, 150, 210), 90 * S, 90)
-    glow(img, [mx - mr * 1.8, my - mr * 1.8, mx + mr * 1.8, my + mr * 1.8], (220, 230, 255), 30 * S, 120)
-    moon = Image.new("RGBA", img.size)
-    md = ImageDraw.Draw(moon)
-    md.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=(246, 244, 232))
-    for cx, cy, cr in ((-0.3, -0.2, 0.22), (0.25, 0.3, 0.16), (0.1, -0.4, 0.1), (-0.15, 0.45, 0.12)):
-        md.ellipse([mx + (cx - cr) * mr, my + (cy - cr) * mr, mx + (cx + cr) * mr, my + (cy + cr) * mr], fill=(222, 222, 212))
-    img.alpha_composite(moon.filter(ImageFilter.GaussianBlur(S)))
+        # moon, upper right
+        mx, my, mr = W * S * 0.84, H * S * 0.17, 58 * S
+        glow(img, [mx - mr * 5, my - mr * 5, mx + mr * 5, my + mr * 5], (120, 150, 210), 90 * S, 90)
+        glow(img, [mx - mr * 1.8, my - mr * 1.8, mx + mr * 1.8, my + mr * 1.8], (220, 230, 255), 30 * S, 120)
+        moon = Image.new("RGBA", img.size)
+        md = ImageDraw.Draw(moon)
+        md.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=(246, 244, 232))
+        for cx, cy, cr in ((-0.3, -0.2, 0.22), (0.25, 0.3, 0.16), (0.1, -0.4, 0.1), (-0.15, 0.45, 0.12)):
+            md.ellipse([mx + (cx - cr) * mr, my + (cy - cr) * mr, mx + (cx + cr) * mr, my + (cy + cr) * mr], fill=(222, 222, 212))
+        img.alpha_composite(moon.filter(ImageFilter.GaussianBlur(S)))
+    else:
+        sx, sy = W * S * 0.3, H * S * 0.68
+        glow(img, [sx - 420 * S, sy - 300 * S, sx + 420 * S, sy + 300 * S], (255, 224, 150), 140 * S, 150)
+        glow(img, [sx - 70 * S, sy - 70 * S, sx + 70 * S, sy + 70 * S], (255, 250, 226), 10 * S, 255)
 
     # mountains and hills, hazier the farther they are
     layers = [
-        (0.66, 90, [(260, 1), (97, 0.35)], (52, 74, 110), None),
-        (0.74, 50, [(340, 1), (120, 0.3)], (70, 92, 128), None),
+        (0.66, 90, [(260, 1), (97, 0.35)], (166, 170, 200) if day else (52, 74, 110), None),
+        (0.74, 50, [(340, 1), (120, 0.3)], (190, 192, 214) if day else (70, 92, 128), None),
     ]
     for frac, amp, freqs, tone, cap in layers:
         pts = ridge(rng, H * S * frac, amp * S, [(f * S, a) for f, a in freqs])
@@ -201,18 +209,19 @@ def scene():
     # far forest on a snowy rise, then the foreground snowfield
     far = ridge(rng, H * S * 0.8, 18 * S, [(300 * S, 1), (90 * S, 0.3)])
     snap = lambda x: far[min(len(far) - 1, int(x // 6))][1]
-    forest(img, rng, snap, 70, 60, 120, (30, 48, 70), (150, 168, 196))
+    forest(img, rng, snap, 70, 60, 120, (78, 108, 112) if day else (30, 48, 70), (240, 242, 248) if day else (150, 168, 196))
     layer = Image.new("RGBA", img.size)
-    ImageDraw.Draw(layer).polygon([(0, H * S)] + far + [(W * S, H * S)], fill=(176, 192, 216))
+    ImageDraw.Draw(layer).polygon([(0, H * S)] + far + [(W * S, H * S)], fill=(236, 232, 238) if day else (176, 192, 216))
     img.alpha_composite(layer)
 
     near = ridge(rng, H * S * 0.9, 16 * S, [(420 * S, 1), (150 * S, 0.25)])
     nsnap = lambda x: near[min(len(near) - 1, int(x // 6))][1]
     # side forests frame the scene and leave the middle open
-    forest(img, rng, lambda x: nsnap(x) + 10 * S, 9, 210, 330, (14, 30, 40), (220, 230, 244), 0, W * S * 0.17)
-    forest(img, rng, lambda x: nsnap(x) + 10 * S, 6, 230, 360, (14, 30, 40), (220, 230, 244), W * S * 0.9, W * S)
+    forest(img, rng, lambda x: nsnap(x) + 10 * S, 9, 210, 330, (30, 70, 60) if day else (14, 30, 40), (220, 230, 244), 0, W * S * 0.17)
+    forest(img, rng, lambda x: nsnap(x) + 10 * S, 6, 230, 360, (30, 70, 60) if day else (14, 30, 40), (220, 230, 244), W * S * 0.9, W * S)
 
-    snowfield = gradient([(0, (226, 234, 246)), (0.9, (196, 212, 234)), (1, (150, 170, 204))])
+    snowfield = gradient([(0, (255, 250, 244)), (0.9, (236, 236, 246)), (1, (206, 214, 234))] if day else
+                         [(0, (226, 234, 246)), (0.9, (196, 212, 234)), (1, (150, 170, 204))])
     ground = Image.fromarray(snowfield.astype("uint8")).convert("RGBA")
     mask = Image.new("L", img.size)
     ImageDraw.Draw(mask).polygon([(0, H * S)] + near + [(W * S, H * S)], fill=255)
@@ -232,14 +241,15 @@ def scene():
         d.ellipse([fx - 7 * S, fy_ - 4 * S, fx + 7 * S, fy_ + 4 * S], fill=(168, 186, 214))
 
     # falling snow: far, mid, and a few big out-of-focus flakes
-    snowfall(img, rng, 900, 0.8, 1.6, 0, 90, 200)
-    snowfall(img, rng, 260, 2, 3.4, 0.8, 120, 220)
-    snowfall(img, rng, 26, 7, 14, 6, 50, 110)
+    if snow:
+        snowfall(img, rng, 900, 0.8, 1.6, 0, 90, 200)
+        snowfall(img, rng, 260, 2, 3.4, 0.8, 120, 220)
+        snowfall(img, rng, 26, 7, 14, 6, 50, 110)
 
     # vignette
     yy, xx = np.mgrid[0:H * S, 0:W * S].astype("float32")
     v = ((xx / (W * S) - 0.5) ** 2 * 1.2 + (yy / (H * S) - 0.45) ** 2 * 1.6)
-    shade = np.clip(v * 0.9, 0, 0.5)
+    shade = np.clip(v * (0.3 if day else 0.9), 0, 0.5)
     arr = np.asarray(img.convert("RGB")).astype("float32") * (1 - shade[..., None])
     return Image.fromarray(arr.astype("uint8")).resize((W, H), Image.LANCZOS)
 

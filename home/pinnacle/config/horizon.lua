@@ -73,7 +73,7 @@ function M.geometry(w, h, full, apps, parked, cluster, zoom)
     else
         for i = 1, math.min(apps, HALF_APPS) do g.apps[i] = tile(rho, 100 + (i - 1) * 20, TILE, 20) end
         g.hub = tile(rho, 180, TILE, 20)
-        for i = 1, parked do g.parked[i] = tile(rho, 205 + (i - 1) * 19, TILE - scaled(14, r), 19) end
+        for i = 1, parked do g.parked[i] = tile(rho, 200 + (i - 1) * 20, TILE - scaled(14, r), 20) end
         -- a half disc is widest along the flat edge: keep the box near it
         local bw, bh = math.floor(inner * 0.76), math.floor(inner * 1.1)
         g.centre = { x = w - bw - 10, y = cy - bh // 2, w = bw, h = bh }
@@ -208,7 +208,7 @@ local function is_day()
 end
 
 local NIGHTS = 30 -- pictures per lunar month, one a night
-local RECIPE = "21" -- bump when the drawing changes, or cached pictures stay
+local RECIPE = "23" -- bump when the drawing changes, or cached pictures stay
 local CONFIG = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") or "") .. "/.config") .. "/pinnacle"
 -- NASA SVS CGI Moon Kit (LRO, public domain), projected to the near side
 local SURFACE = CONFIG .. "/moon.jpg"
@@ -264,8 +264,7 @@ end
 
 -- The disc as a picture: iced caps corner radius at half the shorter side, so a
 -- half disc can't be a rounded box. Returns its path and, while it doesn't exist,
--- the command that renders it (seconds: too slow to wait for on a tap). With
--- slices, the full disc carries that many spokes at its rim between sections.
+-- the command that renders it (seconds: too slow to wait for on a tap).
 -- The moon on a dark plate of radius rp, as a layer for a d×d picture: the
 -- surface from a small copy, cut to flat tones, lit to tonight's phase.
 local MOON_RES = 72
@@ -302,7 +301,7 @@ function M.moon_print(night, rp, d, light)
 end
 
 local disc
-function disc(palette, radius, full, day, night, slices, plain, k)
+function disc(palette, radius, full, day, night, plain, k)
     k = k or 1
     -- worn like the rail: the disc is the rail's colour, its lines and ticks the
     -- alert colour the rail's warnings use; by day today's sunspots are printed
@@ -316,7 +315,7 @@ function disc(palette, radius, full, day, night, slices, plain, k)
             day and (stamp and "sun-" .. stamp or "sun") or "moon-" .. night, scale_tag(k), radius, bar:sub(2),
             ink:sub(2), shape)
     end
-    local path = name(full and (slices and "full" .. slices or "full") or "half")
+    local path = name(full and "full" or "half")
     local f = io.open(path)
     if f then f:close(); return path end
 
@@ -326,7 +325,7 @@ function disc(palette, radius, full, day, night, slices, plain, k)
     local function into(file) return string.format("-depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", file, file, file) end
     -- the half is cut from the full disc
     if not full then
-        local whole, render = disc(palette, radius, true, day, night, nil, plain, k)
+        local whole, render = disc(palette, radius, true, day, night, plain, k)
         local crop = string.format("magick '%s' -crop %dx%d+0+0 +repage %s", whole, c, 2 * c, into(path))
         return path, render and render .. " && " .. crop or crop
     end
@@ -334,49 +333,38 @@ function disc(palette, radius, full, day, night, slices, plain, k)
     local rp = math.floor(ri * M.PLATE)
     local line = math.max(1, math.floor(2 * k + 0.5))
     local fade = math.floor(glow_for(radius) * k / 2)
-    local ticks = {}
+    local ticks, hours = {}, {}
     for i = 0, 59 do
         local a, long = math.rad(i * 6), i % 5 == 0
         local f1, f2 = long and 0.93 or 0.945, long and 0.985 or 0.97
-        ticks[#ticks + 1] = string.format("line %d,%d %d,%d", math.floor(r + f1 * ri * math.cos(a)),
+        local into_ = long and hours or ticks
+        into_[#into_ + 1] = string.format("line %d,%d %d,%d", math.floor(r + f1 * ri * math.cos(a)),
             math.floor(r - f1 * ri * math.sin(a)), math.floor(r + f2 * ri * math.cos(a)), math.floor(r - f2 * ri * math.sin(a)))
     end
-    local spokes = {}
-    for i = 0, (slices or 0) - 1 do
-        local a = math.rad(90 + 180 / slices + i * 360 / slices)
-        local function at(t) return math.floor(r + t * r * math.cos(a)), math.floor(r - t * r * math.sin(a)) end
-        local x1, y1 = at(ri / r)
-        local x2, y2 = at(0.97)
-        spokes[#spokes + 1] = string.format("line %d,%d %d,%d", x1, y1, x2, y2)
-    end
+    -- the ring the buttons sit in is a darker well; its lines are the ink held back, so
+    -- the buttons and the long ticks are what stands out
+    local well = M.mix(bar, colour(palette, "NIGHT"), 0.55)
+    local quiet, faint, strong = M.mix(bar, ink, 0.38), M.mix(bar, ink, 0.3), M.mix(bar, ink, 0.75)
     local cmd = {
-        string.format("magick -size %dx%d xc:none -fill '%s' -draw 'circle %d,%d %d,0'", d, d, bar, r, r, r),
+        string.format("magick -size %dx%d xc:none -fill '%s' -draw 'circle %d,%d %d,0' -fill '%s' -draw 'circle %d,%d %d,%d'",
+            d, d, well, r, r, r, bar, r, r, r, r - ri),
         day and M.sun_print(spots, rp, d, ink) or "",
         not day and M.moon_print(night, rp, d, ink) or "",
-        -- the ring the buttons sit in is a groove: shade inside its walls and along
-        -- the spokes, so the buttons read as tiles sliding round in it; the plate
-        -- casts a little shade onto the tick ring
-        string.format(" \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,0' -fill black"
-            .. " -draw 'circle %d,%d %d,%d' %s -write mpr:band -negate -blur 0x%d mpr:band -compose multiply -composite"
-            .. " -evaluate multiply 0.75 \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\)"
-            .. " -compose over -composite", d, d, r, r, r, r, r, r, r - ri,
-            #spokes > 0 and string.format("-stroke black -strokewidth %d -draw '%s' +stroke", line,
-                table.concat(spokes, " ")) or "",
-            math.max(2, math.floor(7 * k)), d, d, colour(palette, "NIGHT")),
+        -- the plate casts a little shade onto the tick ring; the buttons' ring is flat
         string.format(" \\( -size %dx%d xc:black -fill white -draw 'circle %d,%d %d,%d' -fill black"
             .. " -draw 'circle %d,%d %d,%d' -write mpr:ticks -negate -blur 0x%d mpr:ticks -compose multiply -composite"
             .. " -evaluate multiply 0.6 \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\)"
             .. " -compose over -composite", d, d, r, r, r, r - ri, r, r, r, r - rp, math.max(2, math.floor(4 * k)), d, d,
             colour(palette, "NIGHT")),
         string.format("-fill none -stroke '%s' -strokewidth %d -draw 'circle %d,%d %d,%d' -draw 'circle %d,%d %d,%d'"
-            .. " -draw '%s'", ink, line, r, r, r, r - rp, r, r, r, r - ri, table.concat(ticks, " ")),
-        #spokes > 0 and string.format("-strokewidth %d -draw '%s'", line, table.concat(spokes, " ")) or "",
+            .. " -stroke '%s' -draw '%s' -stroke '%s' -draw '%s'", quiet, line, r, r, r, r - rp, r, r, r, r - ri,
+            faint, table.concat(ticks, " "), strong, table.concat(hours, " ")),
         "+stroke " .. string.format("-background none -gravity center -extent %dx%d", 2 * c, 2 * c),
         -- the rim: the same line as the rings inside, and the disc's colour
         -- running a little past it, quickly gone into whatever is behind
         string.format("\\( -size %dx%d xc:none -fill '%s99' -draw 'circle %d,%d %d,%d' -channel RGBA -blur 0x%d +channel \\)"
             .. " +swap -composite -fill none -stroke '%s' -strokewidth %d -draw 'circle %d,%d %d,%d' +stroke",
-            2 * c, 2 * c, bar, c, c, c, c - r - fade, math.max(1, fade // 2), ink, line, c, c, c,
+            2 * c, 2 * c, bar, c, c, c, c - r - fade, math.max(1, fade // 2), quiet, line, c, c, c,
             c - r + (line + 1) // 2),
         into(path),
     }
@@ -398,31 +386,35 @@ end
 -- An app's pill: a round button, filled like a rail tag chip. Same contract as disc().
 function M.pill(palette, size, k)
     k = k or 1
-    local fill = M.button_colours(palette)
-    local path = string.format("%s/pill2-%s-%d-%s.png", cache_dir(), scale_tag(k), size, fill:sub(2))
+    local look = M.look(palette)
+    local fill, rim = look.top, look.rim_top
+    local path = string.format("%s/pill4-%s-%d-%s-%s.png", cache_dir(), scale_tag(k), size, fill:sub(2), rim:sub(2))
     local f = io.open(path)
     if f then f:close(); return path end
     local r, c = math.floor(size * k / 2), math.floor((size / 2 + PAD) * k)
-    local edge = math.max(1, math.floor(1.5 * k + 0.5))
-    return path, string.format("mkdir -p '%s' && magick -size %dx%d xc:none -fill '%s' -stroke '%s38' -strokewidth %d"
+    local edge = math.max(1, math.floor(2 * k + 0.5))
+    return path, string.format("mkdir -p '%s' && magick -size %dx%d xc:none -fill '%s' -stroke '%s' -strokewidth %d"
         .. " -draw 'circle %d,%d %d,%d' -depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", cache_dir(), 2 * c, 2 * c, fill,
-        colour(palette, "LIGHT"), edge, c, c, c, c - r + edge // 2, path, path, path)
+        rim, edge, c, c, c, c - r + edge // 2, path, path, path)
 end
 
--- A rim segment: the track's band between its two angles, cut back by GAP all
--- round so neighbours stand apart, its corners rounded by CORNER (both scale with
--- the disc). Angles are degrees from east, counter-clockwise, as in geometry.
-local SEGMENT = "4" -- bump when the drawing changes
-local function seg_metrics(radius) return scaled(3, radius), scaled(10, radius) end
--- room round a button's picture for the shadow it casts on the disc
-local function shadow_room(radius) return scaled(6, radius) end
+-- A rim segment: the track's band between its two angles, INSET from the disc's rim
+-- and the ring's inner line (their colour can be the button's rim's: touching, they
+-- read as one doubled line), GAP in at each side so neighbours stand as far apart, its corners rounded by CORNER (both scale with the disc). Angles are
+-- degrees from east, counter-clockwise, as in geometry.
+local SEGMENT = "9" -- bump when the drawing changes
+local function seg_metrics(radius) return scaled(4, radius), scaled(10, radius) end
+-- the band inside its lines (the rim's 2 px lie in it, half of the inner one's), INSET
+local function inset(radius) return scaled(6, radius) end
+local function walls(band, radius) return band.ri + 1 + inset(radius), band.ro - 2 - inset(radius) end
+local ROOM = 2 -- round a button's picture, for its soft edge
 
 -- Pure: a segment's box (logical, from the disc's centre) and, at k pixels a unit,
--- the paths that draw it: `shape` is its outline inset by the corner radius, to be
--- stroked that wide again with round joins; `outer` and `inner` are its two arcs.
+-- the path that draws it: `shape` is its outline inset by the corner radius, to be
+-- stroked that wide again with round joins.
 function M.segment_shape(band, seg, radius, k)
     local gap, c = seg_metrics(radius)
-    local ri, ro = band.ri + gap, band.ro - gap
+    local ri, ro = walls(band, radius)
     local a0, a1 = math.rad(seg.a0), math.rad(seg.a1)
     local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
     local n = math.max(2, math.ceil((seg.a1 - seg.a0) / 3))
@@ -433,7 +425,7 @@ function M.segment_shape(band, seg, radius, k)
             x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
         end
     end
-    local m = shadow_room(radius) + 1
+    local m = ROOM
     local box = { x = math.floor(x0) - m, y = math.floor(y0) - m }
     box.w, box.h = math.ceil(x1) + m - box.x, math.ceil(y1) + m - box.y
     local function p(R, a)
@@ -447,97 +439,77 @@ function M.segment_shape(band, seg, radius, k)
     if o1 <= o0 or i1 <= i0 then return box, nil end
     local large = (o1 - o0 > math.pi) and 1 or 0
     local outer = string.format("M %s A %.1f,%.1f 0 %d,0 %s", p(Ro, o0), Ro * k, Ro * k, large, p(Ro, o1))
-    local inner = string.format("M %s A %.1f,%.1f 0 %d,1 %s", p(Ri, i1), Ri * k, Ri * k, large, p(Ri, i0))
-    return box, { outer = outer, inner = inner, stroke = 2 * c * k, width = (ro - ri) * k,
+    return box, { stroke = 2 * c * k,
         shape = string.format("%s L %s A %.1f,%.1f 0 %d,1 %s Z", outer, p(Ri, i1), Ri * k, Ri * k, large, p(Ri, i0)) }
 end
 
--- Hit boxes (Snowcap's buttons are boxes) are strips HIT px tall, one under the
--- next with no seam, each as wide as the shape is along it: every pixel of a
--- button presses it, short of a sliver at a slanted edge. A strip within SLACK px
--- of the first row of the one above it at both ends is merged into it (narrowed to fit), so a
--- ring takes tens of boxes, not hundreds. (Strips run whichever way needs fewer.)
-M.HIT = 6
-M.SLACK = 2
+-- Buttons are found by their outlines: one mouse area covers the whole launcher, and
+-- Snowcap reports the pointer only when it goes from one outline to another. An
+-- outline is a flat list of x, y pairs, from the disc's centre, y down.
+local outlines = {}
+local function outline(key, make)
+    if not outlines[key] then outlines[key] = make() end
+    return outlines[key]
+end
 
--- Pure: boxes { x, y, w, h } tiling where inside(x, y) holds, within x0..x1, y0..y1.
--- A column of a strip counts only if all four of its corners are inside.
-local function raster(inside, x0, y0, x1, y1)
-    local out, above = {}, {}
-    for y = y0, y1 - 1, M.HIT do
-        local h = math.min(M.HIT, y1 - y)
-        local here, start = {}, nil
-        local function ok(x) return inside(x, y) and inside(x, y + h) end
-        local prev = ok(x0)
-        for x = x0, x1 do
-            local next_ = x < x1 and ok(x + 1)
-            local fits = x < x1 and prev and next_
-            if fits and not start then start = x end
-            if not fits and start then
-                local box
-                for _, b in ipairs(above) do
-                    if b.y + b.h == y and math.abs(b.x0 - start) <= M.SLACK and math.abs(b.x1 - x) <= M.SLACK then
-                        box = b
-                        break
-                    end
-                end
-                if box then
-                    local r = math.min(box.x + box.w, x)
-                    box.x = math.max(box.x, start)
-                    box.w, box.h = r - box.x, box.h + h
-                else
-                    box = { x = start, y = y, w = x - start, h = h, x0 = start, x1 = x }
-                    out[#out + 1] = box
-                end
-                here[#here + 1] = box
-                start = nil
-            end
-            prev = next_
-        end
-        above = here
+-- Pure: add the arc of radius R from angle a to b (radians, counter-clockwise from
+-- the right) to an outline.
+local function arc(out, R, a, b)
+    local n = math.max(2, math.ceil(math.abs(b - a) / math.rad(3)))
+    for i = 0, n do
+        local t = a + (b - a) * i / n
+        out[#out + 1], out[#out + 2] = R * math.cos(t), -R * math.sin(t)
     end
-    for _, b in ipairs(out) do b.x0, b.x1 = nil, nil end
+end
+
+-- Pure: a segment's tile: the band inside its lines, GAP in at each side.
+function M.segment_outline(band, seg, radius)
+    return outline(table.concat({ "seg", band.ri, band.ro, seg.a0, seg.a1, radius }, ","), function()
+        local gap = seg_metrics(radius)
+        local ri, ro = walls(band, radius)
+        local a0, a1 = math.rad(seg.a0), math.rad(seg.a1)
+        local out = {}
+        arc(out, ro, a0 + math.asin(gap / ro), a1 - math.asin(gap / ro))
+        arc(out, ri, a1 - math.asin(gap / ri), a0 + math.asin(gap / ri))
+        return out
+    end)
+end
+
+-- Pure: a circle of radius R round (x, y).
+local function circle_outline(x, y, R)
+    local out = {}
+    arc(out, R, 0, 2 * math.pi)
+    for i = 1, #out, 2 do out[i], out[i + 1] = out[i] + x, out[i + 1] + y end
     return out
 end
 
-local hit_cache = {}
-
--- Pure: the boxes that together are a segment's button, inside its tile (the band
--- between its angles, GAP in from every side).
-function M.segment_hits(band, seg, radius)
-    local key = table.concat({ "seg", band.ri, band.ro, seg.a0, seg.a1, radius }, ",")
-    if hit_cache[key] then return hit_cache[key] end
-    local gap = seg_metrics(radius)
-    local ri, ro = band.ri + gap, band.ro - gap
-    local a0, a1 = math.rad(seg.a0), math.rad(seg.a1)
-    local function inside(x, y)
-        local px, py = x, -y
-        local R = math.sqrt(px * px + py * py)
-        if R < ri or R > ro then return false end
-        local a = a0 + (math.atan(py, px) - a0) % (2 * math.pi)
-        if a > a1 then return false end
-        return R * math.sin(math.min(a - a0, math.pi / 2)) >= gap and R * math.sin(math.min(a1 - a, math.pi / 2)) >= gap
+-- Pure: the part of a circle of radius R between two heights and two sides.
+local function slice(R, top, bottom, left, right)
+    left, right = left or -R, right or R
+    -- even steps by angle, so they stay fine where the circle runs flat
+    local a, b = math.asin(math.max(-1, top / R)), math.asin(math.min(1, bottom / R))
+    local out = {}
+    for i = 0, 81 do -- down the left side, back up the right
+        local down = i <= 40
+        local y = R * math.sin(a + (b - a) * (down and i or 81 - i) / 40)
+        local hw = math.sqrt(math.max(0, R * R - y * y))
+        local x = down and math.max(left, -hw) or math.min(right, hw)
+        out[#out + 1], out[#out + 2] = math.min(math.max(x, left), right), y
     end
-    local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-    local n = math.max(2, math.ceil((seg.a1 - seg.a0) / 3))
-    for i = 0, n do
-        local a = a0 + (a1 - a0) * i / n
-        for _, R in ipairs({ ri, ro }) do
-            local x, y = R * math.cos(a), -R * math.sin(a)
-            x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
-        end
-    end
-    x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)
-    -- strips across, or (for a segment whose edges run across) strips down: fewer wins
-    local across = raster(inside, x0, y0, x1, y1)
-    local down = raster(function(u, v) return inside(v, u) end, y0, x0, y1, x1)
-    local out = across
-    if #down < #across then
-        out = {}
-        for i, b in ipairs(down) do out[i] = { x = b.y, y = b.x, w = b.h, h = b.w } end
-    end
-    hit_cache[key] = out
     return out
+end
+
+-- Pure: whether an outline, moved by (dx, dy), holds (x, y).
+function M.inside(points, x, y, dx, dy)
+    x, y = x - (dx or 0), y - (dy or 0)
+    local hit, n = false, #points
+    local px, py = points[n - 1], points[n]
+    for i = 1, n, 2 do
+        local ax, ay = points[i], points[i + 1]
+        if (ay > y) ~= (py > y) and x < (px - ax) * (y - ay) / (py - ay) + ax then hit = not hit end
+        px, py = ax, ay
+    end
+    return hit
 end
 
 -- Pure: "#rrggbb" a share t of the way from a to b.
@@ -550,10 +522,8 @@ function M.mix(a, b, t)
     return "#" .. table.concat(out)
 end
 
--- How a button looks under the pointer and under a press: lit, its sheen up and
--- its rim bright; pushed in, deeper, the shade on top and the sheen underneath.
+-- A button's states: under the pointer and under a press.
 M.STATES = { hover = true, down = true }
-local function state_tag(state) return M.STATES[state] and "-" .. state or "" end
 
 -- Every button is filled like a rail tag chip: an idle one is a workspace with
 -- windows (chip), one under the pointer or pressed the selected workspace (accent);
@@ -563,85 +533,77 @@ function M.button_colours(palette, state)
     return M.STATES[state] and accent or chip, accent
 end
 
--- Pure: of `choices` ({red, green, blue} colours), the one that reads best on
--- `bg`, by WCAG contrast ratio.
-function M.readable(bg, choices)
-    local function lum(c)
-        local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
-        return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+-- Each button has a colour of its own, the palette's in turn; what isn't a choice of
+-- its own (parked windows, the plate's foot) goes without. Pure: the nth's.
+local HUES = { "SUN", "STAR", "MOON", "AURORA", "METEOR", "ECLIPSE", "FLARE" }
+function M.hue(palette, n)
+    if not n then return nil end
+    local list, seen = {}, {}
+    for _, key in ipairs(HUES) do
+        local v = palette and palette[key] and colour(palette, key)
+        if v and not seen[v] then seen[v] = true; list[#list + 1] = v end
     end
-    local lb, best, most = lum(bg), nil, -1
-    for _, c in ipairs(choices) do
-        local l = lum(c)
-        local ratio = (math.max(l, lb) + 0.05) / (math.min(l, lb) + 0.05)
-        if ratio > most then best, most = c, ratio end
-    end
-    return best
+    return #list > 0 and list[(n - 1) % #list + 1] or nil
 end
 
--- The button in the shape `d` gives (see segment_shape), in `state`: nil, "hover"
--- or "down". A tile sitting in the ring: a soft shadow on the disc under it, a
--- faint light along its outer edge and shade along its inner one, and the rail's
--- popup edge round it. Pressed, it sits down: less shadow, the light and shade
--- swapped. Returns path, render (nil once it exists).
-local function lens(palette, path, W, H, d, selected, state)
+-- Pure: a button of colour `hue` in `state`: its fill, lit from above (top and foot),
+-- and its rim (the same). The fill is the chip with some of the hue in it, near
+-- enough to the chip that the rail's text colour reads on it in every state; the rim
+-- is nearly the hue itself, and paler under the pointer.
+function M.look(palette, hue, state)
+    local chip, light, night = colour(palette, "FADE"), colour(palette, "LIGHT"), colour(palette, "NIGHT")
+    local function bright(hex)
+        return 0.299 * tonumber(hex:sub(2, 3), 16) + 0.587 * tonumber(hex:sub(4, 5), 16) + 0.114 * tonumber(hex:sub(6, 7), 16)
+    end
+    local pale, dark = light, night
+    if bright(night) > bright(light) then pale, dark = night, light end
+    hue = hue or M.mix(chip, light, 0.45)
+    local base = M.mix(M.mix(chip, colour(palette, "PIT"), 0.35), hue, state == "hover" and 0.36 or state == "down" and 0.26 or 0.16)
+    local rim = state == "hover" and M.mix(hue, pale, 0.4) or M.mix(base, hue, 0.62)
+    local top, foot = M.mix(base, pale, 0.1), M.mix(base, dark, 0.28)
+    if state == "down" then top, foot = foot, top end
+    return { top = top, foot = foot, rim_top = M.mix(rim, pale, 0.22), rim_foot = M.mix(rim, dark, 0.3) }
+end
+
+-- The button in the shape `d` gives (see segment_shape), painted as `look` says, its
+-- rim the accent and thicker if `selected`. Returns path, render (nil once it exists).
+local function paint(palette, path, W, H, d, look, selected)
     local f = io.open(path)
     if f then f:close(); return path end
-    local fill, accent = M.button_colours(palette, state)
-    local light, night = colour(palette, "LIGHT"), colour(palette, "NIGHT")
-    local k = d.k or 1
-    local edge = math.max(1, math.floor(1.5 * k + 0.5))
-    local down = state == "down"
-    local room = (d.room or 4) * k
-    local blur, drop = math.max(1, math.floor(room / 2)), math.floor(room / (down and 4 or 2.5))
-    local sheen, shade = d.sheen, d.shade
-    if down then sheen, shade = shade, sheen end
-    local function mask(alpha, colour_, ...)
-        return string.format("\\( mpr:lens -alpha extract %s -evaluate multiply %s"
-            .. " \\( -size %dx%d xc:'%s' \\) +swap -alpha off -compose copy_opacity -composite \\) -compose over -composite",
-            table.concat({ ... }, " "), alpha, W, H, colour_)
-    end
-    local function along(colour_, alpha, width, which)
-        if not which then return "" end
-        return string.format("\\( -size %dx%d xc:none -fill none -stroke '%s' -strokewidth %d -draw \"path '%s'\""
-            .. " -channel A -evaluate multiply %s -blur 0x%d +channel mpr:lens -compose dst-in -composite \\)"
-            .. " -compose over -composite", W, H, colour_, math.max(1, width), which, alpha, math.max(1, width // 2))
-    end
-    local w = d.width or 10 * k
+    local rim_top, rim_foot = look.rim_top, look.rim_foot
+    if selected then rim_top = select(2, M.button_colours(palette)); rim_foot = rim_top end
     return path, table.concat({
-        string.format("mkdir -p '%s' && magick", cache_dir()),
-        string.format("\\( -size %dx%d xc:none -fill white -stroke white -strokewidth %.1f"
-            .. " -draw \"stroke-linejoin round path '%s'\" -write mpr:lens +delete \\)", W, H, d.stroke, d.shape),
-        string.format("-size %dx%d xc:none", W, H),
-        mask(down and "0.35" or "0.6", night, string.format("-blur 0x%d -roll +0+%d", blur, drop)),
-        string.format("\\( mpr:lens -fill '%s' -colorize 100 \\) -compose over -composite", fill),
-        along(light, down and "0.10" or "0.18", math.floor(w * 0.22), sheen),
-        along(night, down and "0.45" or "0.30", math.floor(w * 0.16), shade),
-        mask("0.32", light, string.format("-morphology EdgeIn Disk:%d", edge)),
-        selected and mask("1", accent, "-morphology EdgeIn Disk:3.5") or "",
+        string.format("mkdir -p '%s' && magick \\( -size %dx%d xc:none -fill white -stroke white -strokewidth %.1f"
+            .. " -draw \"stroke-linejoin round path '%s'\" -alpha extract -write mpr:mask +delete \\)",
+            cache_dir(), W, H, d.stroke, d.shape),
+        string.format("-size %dx%d gradient:'%s'-'%s' mpr:mask -alpha off -compose copy_opacity -composite", W, H,
+            look.top, look.foot),
+        string.format("\\( -size %dx%d gradient:'%s'-'%s' \\( mpr:mask -morphology EdgeIn Disk:%.1f \\)"
+            .. " -alpha off -compose copy_opacity -composite \\) -compose over -composite", W, H, rim_top, rim_foot,
+            (selected and 3.5 or 2) * (d.k or 1)),
         string.format("-depth 8 png:'%s'.$$ && mv '%s'.$$ '%s'", path, path, path),
     }, " ")
 end
+local function look_tag(look) return (look.top .. look.foot .. look.rim_top):gsub("#", "") end
 
 -- A segment's picture, drawn at k pixels a logical unit (the output's scale, so
 -- it's shown pixel for pixel). Returns path, render (nil once it exists) and its box.
-function M.segment(palette, band, seg, radius, selected, k, state)
+function M.segment(palette, band, seg, radius, selected, k, state, n)
     k = k or 1
     local box, d = M.segment_shape(band, seg, radius, k)
     if not d then return nil, nil, box end
-    d.k, d.room = k, shadow_room(radius)
-    d.sheen, d.shade = d.outer, d.inner
-    local fill, accent = M.button_colours(palette, state)
-    local path = string.format("%s/seg%s-%s-%d-%d-%d-%d-%d-%s-%s%s.png", cache_dir(), SEGMENT, scale_tag(k), radius,
-        band.ri, band.ro, math.floor(seg.a0 * 10 + 0.5), math.floor(seg.a1 * 10 + 0.5), fill:sub(2), accent:sub(2),
-        selected and "-on" or "")
-    local _, render = lens(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, selected, state)
+    d.k = k
+    local look = M.look(palette, M.hue(palette, n), state)
+    local path = string.format("%s/seg%s-%s-%d-%d-%d-%d-%d-%s%s.png", cache_dir(), SEGMENT, scale_tag(k), radius,
+        band.ri, band.ro, math.floor(seg.a0 * 10 + 0.5), math.floor(seg.a1 * 10 + 0.5), look_tag(look),
+        selected and "-on" .. select(2, M.button_colours(palette)):sub(2) or "")
+    local _, render = paint(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, look, selected)
     return path, render, box
 end
 
 -- The plate's foot is a button, or two: the slice of the plate below a straight
 -- cut at `chord` under the centre (and, in the half, short of the screen edge),
--- its curve kept a hair in from the plate's rim, its corners rounded like a
+-- its curve INSET from the plate's rim, its corners rounded like a
 -- segment's. With a `side` ("prev" or "next") it's that part of the foot, parted at
 -- M.PART of the plate's radius: the half's is left of its middle, as the curve
 -- leaves that end thin.
@@ -658,12 +620,11 @@ end
 
 -- Pure: the foot's box (logical, from the disc's centre) and paths, as segment_shape.
 function M.cap_shape(c, radius, k)
-    local gap, corner = seg_metrics(radius)
-    gap = math.max(1, gap // 2)
-    local R = c.rp - gap
+    local _, corner = seg_metrics(radius)
+    local R = c.rp - inset(radius)
     if c.chord >= R - 2 * corner then return nil end
     local hw = math.sqrt(R * R - c.chord * c.chord)
-    local m = shadow_room(radius) + 1
+    local m = ROOM
     local from, to = cap_ends(c, radius)
     local box = { x = math.floor(from or -hw) - m, y = math.floor(c.chord) - m }
     box.w = (to and to + m or c.half and 0 or math.ceil(hw) + m) - box.x
@@ -679,81 +640,96 @@ function M.cap_shape(c, radius, k)
     local function low(x) return math.max(y0, math.sqrt(math.max(0, Rc * Rc - x * x))) end
     local arc = string.format("A %.1f,%.1f 0 0,1 %s", Rc * k, Rc * k, p(xl, low(xl)))
     local shape = string.format("M %s L %s L %s %s Z", p(xl, y0), p(xr, y0), p(xr, low(xr)), arc)
-    local shade = string.format("M %s %s", p(xr, low(xr)), arc)
-    return box, { shape = shape, sheen = string.format("M %s L %s", p(xl, y0), p(xr, y0)),
-        shade = shade, stroke = 2 * corner * k, width = (R - c.chord) * k * 0.6 }
+    return box, { shape = shape, stroke = 2 * corner * k }
 end
 
 function M.cap(palette, c, radius, k, state)
     k = k or 1
     local box, d = M.cap_shape(c, radius, k)
     if not d then return nil end
-    d.k, d.room = k, shadow_room(radius)
-    local fill = M.button_colours(palette, state)
+    d.k = k
+    local look = M.look(palette, nil, state)
     local path = string.format("%s/cap%s-%s-%d-%d-%d-%s%s-%s.png", cache_dir(), SEGMENT, scale_tag(k), radius, c.rp,
-        c.chord, c.half and "half" or "full", c.side and "-" .. c.side or "", fill:sub(2))
-    local _, render = lens(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, nil, state)
+        c.chord, c.half and "half" or "full", c.side and "-" .. c.side or "", look_tag(look))
+    local _, render = paint(palette, path, math.floor(box.w * k + 0.5), math.floor(box.h * k + 0.5), d, look)
     return path, render, box
 end
 
--- Pure: the boxes that together are the foot's button: the plate below the cut,
--- a hair in from its rim (and in the half, left of the screen edge), its `side` if
--- it has one.
-function M.cap_hits(c, radius)
-    local key = table.concat({ "cap", c.rp, c.chord, tostring(c.half), tostring(c.side), radius }, ",")
-    if hit_cache[key] then return hit_cache[key] end
-    local gap = seg_metrics(radius)
-    local R = c.rp - math.max(1, gap // 2)
-    local from, to = cap_ends(c, radius)
-    local function inside(x, y)
-        return y >= c.chord and x * x + y * y <= R * R and not (c.half and x > 0)
-            and x >= (from or x) and x <= (to or x)
-    end
-    local out = raster(inside, math.floor(-R), math.ceil(c.chord), c.half and 0 or math.ceil(R), math.ceil(R))
-    hit_cache[key] = out
-    return out
+-- Pure: the plate's foot, INSET from its rim (and in the half, left of the screen
+-- edge), or its `side` if it has one.
+function M.cap_outline(c, radius)
+    return outline(table.concat({ "cap", c.rp, c.chord, tostring(c.half), tostring(c.side), radius }, ","), function()
+        local R = c.rp - inset(radius)
+        local from, to = cap_ends(c, radius)
+        return slice(R, c.chord, R, from, c.half and math.min(to or 0, 0) or to)
+    end)
 end
 
 -- Pure: the middle of a foot button's area, where its arrow goes.
+local middles = {}
 function M.cap_middle(c, radius)
-    local sx, sy, area = 0, 0, 0
-    for _, b in ipairs(M.cap_hits(c, radius)) do
-        local a = b.w * b.h
-        sx, sy, area = sx + a * (b.x + b.w / 2), sy + a * (b.y + b.h / 2), area + a
+    local key = table.concat({ c.rp, c.chord, tostring(c.half), tostring(c.side), radius }, ",")
+    local hit = middles[key]
+    if hit then return hit[1], hit[2] end
+    local shape = M.cap_outline(c, radius)
+    local sx, sy, n = 0, 0, 0
+    for y = math.ceil(c.chord), c.rp, 2 do
+        for x = -c.rp, c.half and 0 or c.rp, 2 do
+            if M.inside(shape, x, y) then sx, sy, n = sx + x, sy + y, n + 1 end
+        end
     end
-    if area == 0 then return 0, c.chord end
-    return sx / area, sy / area
+    if n == 0 then return 0, c.chord end
+    middles[key] = { sx / n, sy / n }
+    return sx / n, sy / n
 end
 
--- Pure: the boxes that press the words: the plate above the foot's cut.
-function M.story_hits(c, radius)
-    local key = table.concat({ "story", c.rp, c.chord, tostring(c.half), radius }, ",")
-    if hit_cache[key] then return hit_cache[key] end
-    local function inside(x, y) return y <= c.chord and x * x + y * y <= c.rp * c.rp and not (c.half and x > 0) end
-    local out = raster(inside, -c.rp, -c.rp, c.half and 0 or c.rp, c.chord)
-    hit_cache[key] = out
-    return out
+-- Pure: the words' part of the plate, above the foot's cut.
+function M.story_outline(c)
+    return outline(table.concat({ "story", c.rp, c.chord, tostring(c.half) }, ","), function()
+        return slice(c.rp, -c.rp, c.chord, nil, c.half and 0 or nil)
+    end)
 end
 
+-- Pure: the button of `targets` holding (x, y) on the surface; a later one is on
+-- top, and one with no outline is the background.
+function M.target(targets, x, y)
+    for i = #targets, 1, -1 do
+        local t = targets[i]
+        if not t.points or M.inside(t.points, x, y, t.x, t.y) then return t end
+    end
+end
+
+-- Linux refuses one argument over 128 KiB (and the spawn fails without a word),
+-- so a long warm-up goes to as many shells as it needs.
+local SHELL_MAX = 100000
 local function run_renders(all)
-    if #all > 0 then
-        require("pinnacle.process").spawn({ "sh", "-c", "export MAGICK_THREAD_LIMIT=2; " .. table.concat(all, "; ") })
+    local batch, size = {}, 0
+    local function flush()
+        if #batch == 0 then return end
+        require("pinnacle.process").spawn({ "sh", "-c", "export MAGICK_THREAD_LIMIT=2; " .. table.concat(batch, "; ") })
+        batch, size = {}, 0
     end
+    for _, render in ipairs(all) do
+        if size + #render > SHELL_MAX then flush() end
+        batch[#batch + 1] = render
+        size = size + #render + 2
+    end
+    flush()
 end
 
 -- Tonight's picture if it's ready. Otherwise start rendering it and show the last
 -- one made, if any.
-local function picture(palette, radius, full, day, night, slices, k)
-    local path, render = disc(palette, radius, full, day, night, slices, nil, k)
+local function picture(palette, radius, full, day, night, k)
+    local path, render = disc(palette, radius, full, day, night, nil, k)
     if not render then return path end
     require("pinnacle.process").spawn({ "sh", "-c", render })
     -- the sun without today's spots meanwhile
     if day then
-        local old, missing = disc(palette, radius, full, day, night, slices, true, k)
+        local old, missing = disc(palette, radius, full, day, night, true, k)
         if not missing then return old end
     end
     for back = 1, day and 0 or NIGHTS - 1 do
-        local old, missing = disc(palette, radius, full, day, (night - back) % NIGHTS, slices, nil, k)
+        local old, missing = disc(palette, radius, full, day, (night - back) % NIGHTS, nil, k)
         if not missing then return old end
     end
 end
@@ -801,7 +777,7 @@ function M.items(token)
         return tiles, false, { icon = "\u{F004D}", label = "Back", msg = { back = true } }, "full_image", false
     end
     each(token.sections, "name", "section")
-    return tiles, false, nil, "slices_image", true
+    return tiles, false, nil, "full_image", true
 end
 
 -- Pure: the apps a launch can come from, for the parked apps' glyphs.
@@ -945,9 +921,8 @@ local function centre_layers(W, ui, token, g, item, at, push, press, state)
     local plan, bare = M.centre_plan(g, item, face)
     local none = { red = 0, green = 0, blue = 0, alpha = 0 }
     if not plan then return bare end
-    for _, b in ipairs(M.story_hits(plan.foot.cap, g.radius)) do
-        press(g.cx + b.x, g.cy + b.y, b.w, b.h, "story", item.link and { read = true } or { step = 1 })
-    end
+    press("story", item.link and { read = true } or { step = 1 },
+        M.story_outline(plan.foot.cap), g.cx, g.cy)
 
     -- each line gets room to spare either side: the plan's widths are estimates,
     -- and a line Snowcap wraps runs into the next
@@ -997,7 +972,7 @@ local function centre_layers(W, ui, token, g, item, at, push, press, state)
         push(at(plan.sub.x, plan.sub.y, W.container({ width = W.length.Fixed(plan.sub.w), height = W.length.Fixed(z(22)),
             halign = flush and W.alignment.START or W.alignment.CENTER, valign = W.alignment.CENTER, child = W.container({
                 padding = { top = 2, bottom = 2, left = 8, right = 8 },
-                style = { background_color = none, text_color = dim, border = { color = dim, width = 1,
+                style = { background = { color = none }, text_color = dim, border = { color = dim, width = 1,
                     radius = { top_left = 6, top_right = 6, bottom_right = 6, bottom_left = 6 } } },
                 child = W.text({ text = item.keys, style = { color = dim, pixels = z(11), font = font(ui.MONO) } }) }) })))
     elseif item.sub then
@@ -1014,10 +989,6 @@ end
 -- run counter-clockwise.
 local CLOCKWISE = -1
 
--- The centre is padded to this many layers, so a story with more lines than the last
--- doesn't shift the arrows' hover areas (see slot) while they're being clicked.
-local CENTRE_LAYERS = 64
-
 local function view(token)
     local W = require("snowcap.widget")
     local C, S = token.colors, require("rail.theme").sizes
@@ -1025,9 +996,6 @@ local function view(token)
     local tiles, with_parked, hub, image, quote = M.items(token)
     local parked = with_parked and token.parked or {}
     local g = M.geometry(token.w, token.h, token.full, #tiles, #parked, token.matches ~= nil and not token.group, token.zoom)
-    local none = { red = 0, green = 0, blue = 0, alpha = 0 }
-    local clear = { background_color = none, border = { width = 0 } }
-    local blank = { active = clear, hovered = clear, pressed = clear }
     local layers = {}
     local function push(l) layers[#layers + 1] = l end
 
@@ -1036,24 +1004,23 @@ local function view(token)
             padding = { left = x, top = y, right = 0, bottom = 0 }, child = child })
     end
     local function empty() return W.column({ children = {} }) end
-    -- every slot pushes exactly one layer, a blank one when there's nothing to show,
-    -- so the stack keeps its shape from frame to frame and iced keeps each hover
-    -- area's state (a shifted stack re-enters them all)
-    -- (the half's end segments reach a pixel or two past the screen edge: let them,
-    -- or one would vanish; one turned further out waits behind the edge)
+    -- (a picture's soft edge reaches a few pixels past the screen's: let it, or the half's
+    -- end segments would vanish; one turned further out waits behind the edge)
+    local past = ROOM + 4
     local function slot(x, y, w, h, child)
-        if child and x >= -2 and y >= -2 and x + w <= token.w + 2 and y + h <= token.h + 2 then push(at(math.max(0, x), math.max(0, y), child))
-        else push(at(0, 0, empty())) end
+        if x >= -past and y >= -past and x + w <= token.w + past and y + h <= token.h + past then push(at(math.max(0, x), math.max(0, y), child)) end
     end
     local function fade(c, a) return { red = c.red, green = c.green, blue = c.blue, alpha = (c.alpha or 1) * a } end
-    -- a button's words: the lines' colour at rest; lit, grey or black, whichever
-    -- reads better on the accent
-    local lit_ink = M.readable(C.accent, { C.text, { red = 0, green = 0, blue = 0, alpha = 1 } })
-    local function words(st, picture) return (st and picture) and lit_ink or C.alert end
-
     -- the spin: how far the rings still have to turn, and how much of them shows
     local turn = token.spin and M.SPIN.sweep * (1 - M.ease(token.spin)) or 0
     local shown = token.spin and math.min(1, M.ease(math.min(1, token.spin * 1.6))) or 1
+    -- or Snowcap draws it, given how a thing moves: turned about the disc's centre, a
+    -- picture (its top left at x, y) with it and words upright
+    local function move(x, y, deg, rotate, fade_in, child)
+        if not token.motion then return child end
+        return W.animate({ child = child, key = token.motion, duration_ms = M.SPIN.seconds * 1000,
+            turn_degrees = CLOCKWISE * deg, center_x = g.cx - x, center_y = g.cy - y, rotate = rotate, fade = fade_in })
+    end
     -- (x, y) from the disc's centre, turned `deg` counter-clockwise round it
     local function orbit(x, y, deg)
         if deg == 0 then return x, y end
@@ -1062,21 +1029,16 @@ local function view(token)
         return x * c + y * s, -x * s + y * c
     end
 
-    -- under the pointer or a press: keyed by button, each of its areas its own id
+    -- under the pointer or a press, by the button's key
     local function state(key)
-        if not key then return nil end
-        local over = token.hot and token.hot:match("^(.*)#") == key
-        -- a touch presses with no pointer over it; a drag off lets the press go
-        if token.down == key and (over or not (token.hot or token.left)) then return "down" end
-        if over then return "hover" end
+        if not key or token.hot ~= key then return nil end
+        return token.down == key and "down" or "hover"
     end
-    local parts = 0
-    local function press(x, y, w, h, key, msg)
-        parts = parts + 1
-        local id = key .. "#" .. parts
-        push(at(x, y, W.mouse_area({ on_enter = { hot = id }, on_exit = { cold = id }, on_press = { down = key },
-            on_release = { up = key, act = msg }, interaction = W.mouse.interaction.POINTER,
-            child = W.container({ width = W.length.Fixed(w), height = W.length.Fixed(h), child = empty() }) })))
+    -- what a press can land on, in the order drawn (update() asks M.target)
+    local targets = {}
+    token.targets = targets
+    local function press(key, msg, points, x, y)
+        targets[#targets + 1] = { key = key, msg = msg, points = points, x = x, y = y }
     end
 
     -- an app's logo where it has one, its glyph until then or without
@@ -1088,32 +1050,35 @@ local function view(token)
             content_fit = W.image.content_fit.CONTAIN, opacity = opacity < 1 and opacity or nil })
     end
     -- the picture in `state`, the resting one while that renders, and the other
-    -- states queued so they're there when the pointer comes
+    -- states queued so they're there when the pointer comes; then the resting one if
+    -- that's another, to go under it (a lit one takes Snowcap a frame to load)
     local function lit(get, st)
         local picture, box = get(st)
         if st and not picture then picture, box = get(nil) end
         for s in pairs(M.STATES) do if s ~= st then get(s) end end
-        return picture, box
+        local rest = st and get(nil)
+        return picture, box, rest ~= picture and rest or nil
     end
 
-    -- a ring button: its segment's picture (lit under the pointer, pushed in under a
+    -- a ring button: its segment's picture (lit under the pointer or a
     -- press) turned with the spin, its logo and label riding along upright, and the
     -- squares along the segment that press it. o: { band, radius, turn, opacity }
     local function segment(t, glyph, label, msg, key, o)
         local band, radius = o.band or g.band, o.radius or g.radius
         local st = state(key)
-        local picture, box = lit(function(s) return token.segment(band, t.seg, radius, o.selected, s) end, st)
-        local deg, opacity = o.turn or turn, (o.opacity or 1) * shown
+        local picture, box, rest = lit(function(s) return token.segment(band, t.seg, radius, o.selected, s, o.n) end, st)
+        local deg, opacity = turn * (o.turn or 1), (o.opacity or 1) * shown
+        local sweep = M.SPIN.sweep * (o.turn or 1)
         if picture then
             local x, y = orbit(box.x + box.w / 2, box.y + box.h / 2, deg)
-            slot(math.floor(g.cx + x - box.w / 2 + 0.5), math.floor(g.cy + y - box.h / 2 + 0.5), box.w, box.h,
-                W.Image({ handle = { path = picture }, width = W.length.Fixed(box.w), height = W.length.Fixed(box.h),
-                    content_fit = W.image.content_fit.FILL, rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil,
-                    opacity = opacity < 1 and opacity or nil }))
-        else
-            slot(-1, -1, 0, 0)
+            x, y = math.floor(g.cx + x - box.w / 2 + 0.5), math.floor(g.cy + y - box.h / 2 + 0.5)
+            for _, path in ipairs({ rest or picture, rest and picture }) do
+                slot(x, y, box.w, box.h, move(x, y, sweep, true, true, W.Image({ handle = { path = path },
+                    width = W.length.Fixed(box.w), height = W.length.Fixed(box.h), content_fit = W.image.content_fit.FILL,
+                    rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil, opacity = opacity < 1 and opacity or nil })))
+            end
         end
-        local ink = fade(words(st, picture), opacity)
+        local ink = fade(C.light, opacity)
         local function line(text, px, family)
             return W.text({ text = text, width = W.length.Fill, halign = W.alignment.CENTER,
                 style = { color = ink, pixels = px, font = { family = W.font.family.Name(family) } } })
@@ -1131,16 +1096,16 @@ local function view(token)
         end
         local x, y = orbit(t.x + t.size / 2 - g.cx, t.y + t.size / 2 - g.cy, deg)
         local top = px(label and (o.menu and 6 or 12) or 14) + (st == "down" and 1 or 0)
-        slot(math.floor(g.cx + x - t.size / 2 + 0.5), math.floor(g.cy + y - t.size / 2 + 0.5), t.size, t.size,
-            W.container({ width = W.length.Fixed(t.size), height = W.length.Fixed(t.size),
+        x, y = math.floor(g.cx + x - t.size / 2 + 0.5), math.floor(g.cy + y - t.size / 2 + 0.5)
+        slot(x, y, t.size, t.size, move(x, y, sweep, false, true, W.container({ width = W.length.Fixed(t.size), height = W.length.Fixed(t.size),
                 padding = { top = top, left = 0, right = 0, bottom = 0 },
-                child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 2, children = rows }) }))
-        for _, b in ipairs(M.segment_hits(band, t.seg, radius)) do press(g.cx + b.x, g.cy + b.y, b.w, b.h, key, msg) end
+                child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 2, children = rows }) })))
+        press(key, msg, M.segment_outline(band, t.seg, radius), g.cx, g.cy)
     end
     -- a round button, while there's no segment to draw (tests, or no theme yet)
-    local function tile(t, glyph, label, msg, selected, id)
+    local function tile(t, glyph, label, msg, key, selected, id)
         local styles = ui.button_styles(C, S, C.light, C.chip)
-        styles.hovered.background_color, styles.pressed.background_color = C.accent, C.accent
+        styles.hovered.background, styles.pressed.background = { color = C.accent }, { color = C.accent }
         styles.hovered.text_color, styles.pressed.text_color = C.on_accent, C.on_accent
         local half = t.size / 2
         local round = { top_left = half, top_right = half, bottom_right = half, bottom_left = half }
@@ -1155,26 +1120,27 @@ local function view(token)
         local rows = { mark(id, glyph, 24, line, 1) }
         if label then rows[2] = line(fit(label, t.size, 10), 10, ui.SANS) end
         push(at(t.x, t.y, W.button({ width = W.length.Fixed(t.size), height = W.length.Fixed(t.size),
-            padding = { top = 12, left = 0, right = 0, bottom = 0 }, on_press = msg, style = styles,
+            padding = { top = 12, left = 0, right = 0, bottom = 0 }, style = styles,
             child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 2, children = rows }) })))
+        press(key, msg, circle_outline(half, half, half), t.x, t.y)
     end
     local function add(t, glyph, label, msg, key, o)
         if t.seg and token.segment then return segment(t, glyph, label, msg, key, o) end
-        tile(t, glyph, label, msg, o.selected, o.id)
+        tile(t, glyph, label, msg, key, o.selected, o.id)
     end
 
     -- the plate's foot as a button (Back, or one of the centre's arrows, a `side` with
     -- no word): its picture, its mark and word, and rows that press it
     local function foot(c, glyph, word, msg, key)
         local st = state(key)
-        local picture, box = lit(function(s) return token.cap(g, c, s) end, st)
+        local picture, box, rest = lit(function(s) return token.cap(g, c, s) end, st)
         if picture then
-            slot(g.cx + box.x, g.cy + box.y, box.w, box.h, W.Image({ handle = { path = picture },
-                width = W.length.Fixed(box.w), height = W.length.Fixed(box.h), content_fit = W.image.content_fit.FILL }))
-        else
-            slot(-1, -1, 0, 0)
+            for _, path in ipairs({ rest or picture, rest and picture }) do
+                slot(g.cx + box.x, g.cy + box.y, box.w, box.h, W.Image({ handle = { path = path },
+                    width = W.length.Fixed(box.w), height = W.length.Fixed(box.h), content_fit = W.image.content_fit.FILL }))
+            end
         end
-        local ink = words(st, picture)
+        local ink = C.light
         local hw = math.floor(math.sqrt(math.max(0, c.rp * c.rp - c.chord * c.chord)))
         local depth = c.rp - c.chord
         local px = scaled(word and 13 or 18, g.radius)
@@ -1191,29 +1157,31 @@ local function view(token)
             child = W.row({ spacing = 6, item_alignment = W.alignment.CENTER, children = {
                 W.text({ text = glyph, style = { color = ink, pixels = px + 2, font = { family = W.font.family.Name(ui.MONO) } } }),
                 word and W.text({ text = word, style = { color = ink, pixels = px, font = { family = W.font.family.Name(ui.SANS) } } }) } }) })))
-        for _, b in ipairs(M.cap_hits(c, g.radius)) do press(g.cx + b.x, g.cy + b.y, b.w, b.h, key, msg) end
+        press(key, msg, M.cap_outline(c, g.radius), g.cx, g.cy)
     end
 
-    push(W.button({ width = W.length.Fixed(token.w), height = W.length.Fixed(token.h), padding = { top = 0, left = 0, right = 0, bottom = 0 },
-        on_press = { close = true }, style = blank, child = empty() }))
+    push(at(0, 0, empty())) -- the stack takes its first layer's size
+    -- a press off the disc closes; one on it between the buttons does nothing
+    press("outside", { close = true })
+    -- the full disc, unseen under the half: Snowcap drops a picture that isn't drawn,
+    -- and loading one again leaves a hole for a few frames
+    if image ~= "full_image" and token.full_image then
+        push(at(0, 0, W.Image({ handle = { path = token.full_image }, opacity = 0, width = W.length.Fixed(1), height = W.length.Fixed(1) })))
+    end
     local picture = token[image]
     if picture then
-        -- the full disc turns with its ring (its spokes part the sections); the half
+        -- the full disc turns with its ring; the half
         -- is cut at the screen edge and only its ring turns
         local deg = g.full and turn or 0
-        push(at(g.disc.x, g.disc.y, W.button({
-            width = W.length.Fixed(g.disc.w), height = W.length.Fixed(g.disc.h),
-            padding = { top = 0, left = 0, right = 0, bottom = 0 }, on_press = { nothing = true }, style = blank,
-            child = W.Image({ handle = { path = picture }, width = W.length.Fill, height = W.length.Fill,
-                content_fit = W.image.content_fit.FILL, rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil }) })))
+        local w, h = g.disc.w, g.disc.h
+        press("disc", { nothing = true }, { 0, 0, w, 0, w, h, 0, h }, g.disc.x, g.disc.y)
+        push(at(g.disc.x, g.disc.y, move(g.disc.x, g.disc.y, g.full and M.SPIN.sweep or 0, true, false, W.Image({ handle = { path = picture }, width = W.length.Fixed(g.disc.w),
+            height = W.length.Fixed(g.disc.h), content_fit = W.image.content_fit.FILL,
+            rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil }))))
     end
     local item = quote and token.centre and token.centre[token.pick]
     local arrows
-    if item then
-        local room = #layers + CENTRE_LAYERS
-        arrows = centre_layers(W, ui, token, g, item, at, push, press, state)
-        while #layers < room do push(at(0, 0, empty())) end
-    end
+    if item then arrows = centre_layers(W, ui, token, g, item, at, push, press, state) end
 
     -- a section, a search or a menu: its name printed on the plate, Back its foot
     local back = g.full and hub and hub.msg.back and M.back_plan(g)
@@ -1243,7 +1211,7 @@ local function view(token)
 
     for i, t in ipairs(g.apps) do
         local tl = tiles[i]
-        add(t, tl.icon, tl.label, tl.msg, "app" .. i, { selected = tl.selected, menu = tl.menu, id = tl.id })
+        add(t, tl.icon, tl.label, tl.msg, "app" .. i, { selected = tl.selected, menu = tl.menu, id = tl.id, n = i })
     end
     if token.matches and token.halo then
         local h = token.halo
@@ -1253,7 +1221,7 @@ local function view(token)
         -- other way to the rim as they come
         local strength = { 1, 0.85, 0.7 }
         local function ring(t, glyph, label, msg, key, menu, id)
-            add(t, glyph, label, msg, key, { band = t.band, radius = g.base, turn = -0.6 * turn,
+            add(t, glyph, label, msg, key, { band = t.band, radius = g.base, turn = -0.6,
                 opacity = strength[t.arc], menu = menu, id = id })
         end
         for _, name in ipairs({ "role", "kind" }) do
@@ -1272,7 +1240,7 @@ local function view(token)
         add(t, glyph, nil, { window = parked[i].id }, "parked" .. i, { id = id })
     end
     if back then foot(back.cap, "\u{F004D}", "Back", hub.msg, "back")
-    elseif hub then add(g.hub, hub.icon, hub.label, hub.msg, "hub", {}) end
+    elseif hub then add(g.hub, hub.icon, hub.label, hub.msg, "hub", { n = #tiles + 1 }) end
     if arrows and #token.centre > 1 then
         for _, a in ipairs({ { "prev", "\u{F004D}", -1 }, { "next", "\u{F0054}", 1 } }) do
             foot({ rp = arrows.rp, chord = arrows.chord, half = arrows.half, side = a[1] }, a[2], nil, { step = a[3] }, a[1])
@@ -1283,7 +1251,16 @@ local function view(token)
         run_renders(token.pending)
         token.pending = {}
     end
-    return W.stack({ children = layers })
+    -- one mouse area over everything: a move says where the pointer is (a finger's
+    -- first touch counts), update() works out the button
+    local over = token.hot and token.hot ~= "outside" and token.hot ~= "disc"
+    local shapes = {}
+    for _, t in ipairs(targets) do
+        if t.points then shapes[#shapes + 1] = { x = t.x, y = t.y, points = t.points } end
+    end
+    return W.mouse_area({ move_shapes = shapes, on_move = function(p) return { at = p } end, on_exit = { gone = true },
+        on_press = { press = true }, on_release = { release = true },
+        interaction = over and W.mouse.interaction.POINTER or nil, child = W.stack({ children = layers }) })
 end
 
 M.view = view
@@ -1313,6 +1290,12 @@ end
 local function spin(o)
     o.spins = (o.spins or 0) + 1
     local mine = o.spins
+    if require("snowcap.widget").animate then
+        -- Snowcap draws the frames; a key it hasn't seen starts it over
+        o.motion = math.floor(require("cqueues").monotime() * 1e6)
+        redraw(o)
+        return
+    end
     o.spin = 0
     if not o.handle then return end -- the first frame is drawn when the layer is placed
     local cqueues = require("cqueues")
@@ -1336,7 +1319,7 @@ local function expand()
     local o = M.open
     if not o or o.full then return end
     o.full = true
-    o.slices_image = picture(o.palette, o.full_radius, true, o.day, o.night, #o.sections, o.k)
+    o.full_image = o.full_image or picture(o.palette, o.full_radius, true, o.day, o.night, o.k)
     spin(o)
     redraw(o)
 end
@@ -1344,7 +1327,7 @@ end
 -- a section's apps on the plain disc, or back to the sections
 local function section(o, i)
     o.section = i
-    if i and not o.full_image then o.full_image = picture(o.palette, o.full_radius, true, o.day, o.night, nil, o.k) end
+    if i and not o.full_image then o.full_image = picture(o.palette, o.full_radius, true, o.day, o.night, o.k) end
     spin(o)
     redraw(o)
 end
@@ -1416,7 +1399,7 @@ local function activate(o, app)
     if #apps == 0 then return launch(app) end
     table.insert(apps, 1, { id = app.id, command = app.command, icon = app.icon, label = app.label })
     o.group, o.group_full, o.full = { app = app, apps = apps }, o.full, true
-    o.full_image = o.full_image or picture(o.palette, o.full_radius, true, o.day, o.night, nil, o.k)
+    o.full_image = o.full_image or picture(o.palette, o.full_radius, true, o.day, o.night, o.k)
     spin(o)
     redraw(o)
 end
@@ -1432,7 +1415,7 @@ local function find(o)
         o.matches = require("search").rank(o.query, o.index, o.counts)
         o.full = true
         o.section = nil
-        o.full_image = o.full_image or picture(o.palette, o.full_radius, true, o.day, o.night, nil, o.k)
+        o.full_image = o.full_image or picture(o.palette, o.full_radius, true, o.day, o.night, o.k)
         local ok, err = pcall(halo, o)
         if not ok then o.halo = nil; print("horizon halo: " .. tostring(err)) end
     end
@@ -1531,9 +1514,9 @@ local function open(output)
         if path then known[key] = { path, box } end
         return path, box
     end
-    token.segment = function(band, seg, radius, selected, state)
-        return memo(table.concat({ "s", band.ri, band.ro, seg.a0, seg.a1, radius, tostring(selected), tostring(state) }, "/"),
-            function() return M.segment(palette, band, seg, radius, selected, token.k, state) end)
+    token.segment = function(band, seg, radius, selected, state, n)
+        return memo(table.concat({ "s", band.ri, band.ro, seg.a0, seg.a1, radius, tostring(selected), tostring(state), tostring(n) }, "/"),
+            function() return M.segment(palette, band, seg, radius, selected, token.k, state, n) end)
     end
     token.cap = function(g, c, state)
         return memo(table.concat({ "c", c.rp, c.chord, tostring(c.half), tostring(c.side), g.radius, tostring(state) }, "/"),
@@ -1542,7 +1525,9 @@ local function open(output)
     token.logo = function(id) return require("logos").get(id, token.pending) end
     token.radius = M.geometry(token.w, token.h, false, 0, 0, nil, token.zoom).radius
     token.full_radius = M.full_radius(token.radius)
-    token.half_image = picture(palette, token.radius, false, token.day, token.night, nil, token.k)
+    token.half_image = picture(palette, token.radius, false, token.day, token.night, token.k)
+    -- the full disc a tap may ask for next, so view() can have it loaded
+    token.full_image = picture(palette, token.full_radius, true, token.day, token.night, token.k)
     M.open = token
     spin(token)
 
@@ -1551,24 +1536,28 @@ local function open(output)
         if type(msg) ~= "table" or M.open ~= token then return end
         -- the pointer: over a button lights it, a press pushes it in, and letting go
         -- over the same button is the click (drag off to cancel)
-        -- (a button's areas are its key and #n: going from one to the next of the
-        -- same button keeps it pressed, whichever of exit and enter comes first)
-        local function key(id) return id and id:match("^(.*)#") end
-        if msg.hot then
-            if token.down and token.down ~= key(msg.hot) then token.down = nil end
-            token.hot, token.left = msg.hot, nil
+        local function under()
+            local t = token.at and M.target(token.targets or {}, token.at.x or 0, token.at.y or 0)
+            return t and t.key, t
+        end
+        if msg.at then
+            token.at = msg.at
+            token.hot = under()
+            if token.hot ~= token.down then token.down = nil end
             return
         end
-        if msg.cold then
-            if token.hot == msg.cold then token.hot, token.left = nil, msg.cold end
+        if msg.gone then token.hot, token.down = nil, nil; return end
+        if msg.press then
+            token.hot = under()
+            token.down = token.hot
             return
         end
-        if msg.down then token.down, token.left = msg.down, nil; return end
-        if msg.up then
-            local mine = token.down == msg.up
+        if msg.release then
+            local key, t = under()
+            local mine = key and token.down == key
             token.down = nil
             if not mine then return end
-            msg = msg.act
+            msg = t.msg
             -- an arrow stays where it is, lit for the next click
             if not msg.step then token.hot = nil end
         end
@@ -1628,7 +1617,7 @@ local function open(output)
         end
         if not handle then M.open = nil; return end
         token.handle = handle
-        spin(token)
+        if not token.motion then spin(token) end
         handle:on_key_press(function(_, key)
             if M.open ~= token then return end
             local ok3, err3 = pcall(typed, token, key)
@@ -1647,15 +1636,18 @@ function M.setup(palette)
     local screens, seen = {}, {}
     pcall(function()
         for _, o in ipairs(require("pinnacle.output").get_all_enabled()) do
-            local size = o:logical_size()
+            local size, now = o:logical_size(), o:scale() or 1
             if size then
-                local zoom = 1
-                pcall(function() zoom = require("tablet").zoom(o) end)
-                local w = size.width - require("rail.theme").sizes.width
-                local r, k = M.radius(w, size.height, zoom), o:scale() or 1
-                if not seen[r .. "/" .. k] then
-                    seen[r .. "/" .. k] = true
-                    screens[#screens + 1] = { w = w, h = size.height, zoom = zoom, r = r, k = k }
+                local looks = { { k = now, zoom = 1 } }
+                pcall(function() looks = require("tablet").looks(o) end)
+                for _, look in ipairs(looks) do
+                    local lw, lh = math.floor(size.width * now / look.k), math.floor(size.height * now / look.k)
+                    local w = lw - require("rail.theme").sizes.width
+                    local r = M.radius(w, lh, look.zoom)
+                    if not seen[r .. "/" .. look.k] then
+                        seen[r .. "/" .. look.k] = true
+                        screens[#screens + 1] = { w = w, h = lh, zoom = look.zoom, r = r, k = look.k }
+                    end
                 end
             end
         end
@@ -1665,9 +1657,11 @@ function M.setup(palette)
         for _, rr in ipairs({ s.r, M.full_radius(s.r) }) do
             add(M.pill(palette, tile_for(rr), s.k))
         end
-        add(disc(palette, s.r, false, true, night, nil, nil, s.k))
-        add(disc(palette, s.r, false, false, night, nil, nil, s.k))
-        add(disc(palette, s.r, false, false, (night + 1) % NIGHTS, nil, nil, s.k))
+        add(disc(palette, s.r, false, true, night, nil, s.k))
+        add(disc(palette, s.r, false, false, night, nil, s.k))
+        add(disc(palette, s.r, false, false, (night + 1) % NIGHTS, nil, s.k))
+        -- a new day's first tap has no spots drawn yet: the plain sun stands in
+        if M.spots() then add(disc(palette, s.r, false, true, night, true, s.k)) end
     end
     pcall(function()
         if require("look").get("centre") == "news" then require("centre").refresh_news() end
@@ -1679,8 +1673,9 @@ function M.setup(palette)
         if s.w then
             for _, g in ipairs({ M.geometry(s.w, s.h, false, HALF_APPS, PARKED, nil, s.zoom),
                 M.geometry(s.w, s.h, true, #sections, 0, nil, s.zoom) }) do
-                for _, t in ipairs({ g.hub, table.unpack(g.apps) }) do
-                    if t.seg then add(M.segment(palette, g.band, t.seg, g.radius, nil, s.k)) end
+                for i, t in ipairs({ g.hub, table.unpack(g.apps) }) do
+                    local n = i == 1 and #g.apps + 1 or i - 1
+                    if t.seg then add(M.segment(palette, g.band, t.seg, g.radius, nil, s.k, nil, n)) end
                 end
                 for _, t in ipairs(g.parked) do add(M.segment(palette, g.band, t.seg, g.radius, nil, s.k)) end
             end
@@ -1710,11 +1705,10 @@ function M.setup(palette)
     for _, s in ipairs(screens) do
         local fr = M.full_radius(s.r)
         for _, n in ipairs({ night, (night + 1) % NIGHTS }) do
-            add(disc(palette, fr, true, false, n, #sections, nil, s.k))
+            add(disc(palette, fr, true, false, n, nil, s.k))
         end
-        add(disc(palette, fr, true, true, night, #sections, nil, s.k))
-        -- the plain one a search, a section or a menu sits on
-        add(disc(palette, fr, true, is_day(), night, nil, nil, s.k))
+        add(disc(palette, fr, true, true, night, nil, s.k))
+        if M.spots() then add(disc(palette, fr, true, true, night, true, s.k)) end
     end
     run_renders(all)
 end

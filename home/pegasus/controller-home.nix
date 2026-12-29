@@ -1,22 +1,26 @@
 # PS/Home button on any gamepad: start Pegasus if it isn't running, focus it if
 # it is, and from a focused Pegasus jump back to the previous window (the game).
-# Kid's dashboard version is home/kid/controller-home.nix.
-{ config, pkgs, ... }:
+{ config, osConfig, pkgs, ... }:
 let
   niri = "${pkgs.niri}/bin/niri";
   watcher = pkgs.writers.writePython3Bin "pegasus-controller-home" {
     libraries = [ pkgs.python3Packages.evdev ];
     flakeIgnore = [ "E501" ];
   } ''
+    import ctypes
+    import fcntl
     import json
     import os
     import selectors
+    import struct
     import subprocess
 
     import evdev
     from evdev import ecodes
 
     NIRI = "${niri}"
+    # The couch session (modules/couch.nix) has its own PS button handling.
+    COUCH_TTY = "${osConfig.couch.tty or ""}"
 
 
     def is_pad(dev):
@@ -24,6 +28,16 @@ let
         caps = dev.capabilities()
         axes = [code for code, _ in caps.get(ecodes.EV_ABS, [])]
         return ecodes.BTN_MODE in caps.get(ecodes.EV_KEY, []) and ecodes.ABS_X in axes
+
+
+    def only_home_button(dev):
+        # A pad at rest still streams ~200 stick-jitter events a second. EVIOCSMASK drops them
+        # in the kernel, for this fd only, so select() wakes for BTN_MODE and nothing else.
+        # Masking type EV_SYN picks which event types pass.
+        EVIOCSMASK = 0x40104593
+        for ev_type, code, size in ((ecodes.EV_SYN, ecodes.EV_KEY, 8), (ecodes.EV_KEY, ecodes.BTN_MODE, 96)):
+            bits = ctypes.create_string_buffer((1 << code).to_bytes(size, "little"), size)
+            fcntl.ioctl(dev.fd, EVIOCSMASK, struct.pack("IIQ", ev_type, size, ctypes.addressof(bits)))
 
 
     def niri(*args):
@@ -36,7 +50,14 @@ let
         subprocess.run(["/run/current-system/sw/bin/pinnacle", "client", "-e", lua], env=env, timeout=10)
 
 
+    def couch_showing():
+        with open("/sys/class/tty/tty0/active") as f:
+            return f.read().strip() == COUCH_TTY
+
+
     def home():
+        if couch_showing():
+            return
         if os.environ.get("XDG_CURRENT_DESKTOP") == "pinnacle":
             pinnacle_home()
             return
@@ -70,6 +91,7 @@ let
                     last.discard(path)  # uaccess can land after the node appears; retry
                     continue
                 if is_pad(dev):
+                    only_home_button(dev)
                     watched[path] = dev
                     sel.register(dev, selectors.EVENT_READ)
                 else:

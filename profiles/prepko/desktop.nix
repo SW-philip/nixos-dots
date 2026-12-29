@@ -19,11 +19,10 @@
     ../../home/archive.nix
     ../../home/krita-ai.nix
     ../../home/torrent.nix
+    ../../home/porchlight.nix
+    ../../home/malware-scan.nix
     ../../home/pinnacle
-    inputs.parsly.homeManagerModules.default
   ];
-
-  parsly.enable = true;
 
   home.pointerCursor.size = lib.mkForce 24;
 
@@ -34,12 +33,10 @@
     extraPresets.Flat.output = { blocklist = [ ]; plugins_order = [ ]; };
   };
 
-  # Double-clicked .exes go through this entry, so they get the same caps as the
-  # Pegasus PC collection (hosts/desktop/pegasus-pc.nix). A self-launching loader
-  # opened from Nemo got past those caps on 2026-11-05.
+  # Double-clicked .exes run in the sandbox (pkgs/wine-box): no home folder, no internet.
   xdg.desktopEntries.wine = {
     name = "Wine Windows Program Loader";
-    exec = "${pkgs.systemd}/bin/systemd-run --user --scope --collect --quiet -p TasksMax=256 -p MemoryMax=12G -p MemorySwapMax=4G wine start /unix %f";
+    exec = "${pkgs.wine-box}/bin/wine start /unix %f";
     icon = "wine";
     noDisplay = true;
     startupNotify = true;
@@ -78,6 +75,10 @@
 
   myConfig.isDesktop = true;
 
+  # Off until the AX210 card is in: connecting to the mug crashes the 33fa:0010
+  # dongle off the USB bus, and every other Bluetooth device with it.
+  waybar.emberMug.enable = false;
+
   systemd.user.services.protonmail-bridge = {
     Unit = {
       Description = "Proton Mail Bridge";
@@ -89,12 +90,10 @@
       # opens a password dialog behind hyprlock, and unlocking the screen does not
       # close it. Reading Locked never prompts. Not ExecStartPre: that would hold
       # graphical-session.target, and sunshine with it, until the unlock.
+      # One connection for the whole wait: a busctl per poll aborts gnome-keyring about once
+      # in a thousand (it answers a property read from a client it has already forgotten).
       ExecStart = pkgs.writeShellScript "protonmail-bridge-unlocked" ''
-        until [ "$(${pkgs.systemd}/bin/busctl --user get-property org.freedesktop.secrets \
-            /org/freedesktop/secrets/collection/login \
-            org.freedesktop.Secret.Collection Locked 2>/dev/null)" = "b false" ]; do
-          ${pkgs.coreutils}/bin/sleep 2
-        done
+        ${pkgs.python3.withPackages (ps: [ ps.jeepney ])}/bin/python3 ${../../scripts/keyring-wait.py} || exit
         exec ${pkgs.protonmail-bridge}/bin/protonmail-bridge --noninteractive
       '';
       Restart = "on-failure";
@@ -149,6 +148,7 @@
 
   home.packages = with pkgs; [
     thunderbird
+    fluffychat       # family chat (modules/matrix.nix)
     karmaviz
     uniremote        # TV/Roku remote; launcher entry from its desktopItem
     protonmail-bridge  # same pkg the user service runs; for --cli / `info`
@@ -164,8 +164,7 @@
     # Standalone Wine for running Windows installers (e.g. FitGirl setup.exe)
     # outside Steam's process reaper, which kills Inno Setup's setup.tmp worker
     # when the bootstrapper exits mid-extraction.
-    wineWow64Packages.stable   # 64-bit wine with 32-bit (WoW64) support
-    winetricks
+    wine-box         # every wine command and winetricks, sandboxed; `wine --net x.exe` for internet
     (writeShellScriptBin "tv" ''
       exec python3 -I ~/nixos/scripts/tv.py "$@"
     '')

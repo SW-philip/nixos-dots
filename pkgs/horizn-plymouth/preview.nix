@@ -28,7 +28,7 @@ testers.runNixOSTest {
         machine.succeed("plymouth quit")
 
     run("boot", [0.3, 1.0, 1.6, 2.3, 3.0])
-    run("shutdown", [0.2, 1.2, 2.0, 3.2])
+    run("shutdown", [0.2, 1.2, 2.0, 2.8, 3.8])
 
     machine.succeed("plymouth quit || true")
     machine.succeed("plymouthd --mode=boot --tty=/dev/tty1 && plymouth show-splash")

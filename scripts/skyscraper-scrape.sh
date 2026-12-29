@@ -20,7 +20,7 @@
 #
 # Each console is scraped from screenscraper, thegamesdb, igdb (with creds)
 # and local import art, then merged; see scrape_modules below. pc scrapes
-# igdb only.
+# igdb, then fills missing logos from SteamGridDB.
 
 set -uo pipefail
 
@@ -75,11 +75,15 @@ cloud_files() {
 # platform with its own ~/.skyscraper/import/<token>/ art folder, since the
 # bare import/ dir would be read for every platform.
 # pc gets a single pass: igdb matches all of it, while screenscraper misses
-# 5 of 6 and thegamesdb 2 of 6. Art those two already cached still merges in.
+# 5 of 6 and thegamesdb 2 of 6. What those two already cached still merges in.
+# igdb has no logos, so pc always ends on import: steamgriddb-logos.py puts
+# them there just before that pass.
 scrape_modules() {
   local token="$1"
   if [[ "$token" == pc ]]; then
     if [[ -r "$IGDB_INI" ]]; then echo igdb; else echo thegamesdb; fi
+    echo import
+    return
   else
     echo screenscraper thegamesdb
     [[ -r "$IGDB_INI" ]] && echo igdb
@@ -206,6 +210,11 @@ for job in "${matched[@]}"; do
 
   scraped=0
   for module in $(scrape_modules "$token"); do
+    if [[ "$token" == pc && "$module" == import ]]; then
+      echo "==> [$token] fetching missing logos from steamgriddb..."
+      ~/nixos/scripts/steamgriddb-logos.py "$token" "${romfiles[@]}" ||
+        echo "==> [$token] some logos not fetched, continuing with the rest" >&2
+    fi
     echo "==> [$token] scraping art+metadata from $module..."
     if skyscraper_module "$token" "$module" "${path_args[@]}" "${romfiles[@]}"; then
       scraped=$((scraped + 1))

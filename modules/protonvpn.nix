@@ -30,11 +30,17 @@ in
         ${pkgs.iproute2}/bin/ip rule add fwmark 0x80000/0xff0000 lookup main priority 5100 || true
         ${pkgs.iproute2}/bin/ip rule add to 100.64.0.0/10 lookup 52 priority 5101 || true
         ${pkgs.iproute2}/bin/ip -6 rule add to fd7a:115c:a1e0::/48 lookup 52 priority 5101 || true
+        # The tunnel takes the IPv6 default route but has no IPv6 address, so every IPv6
+        # connection hung until it timed out. Refuse it instead: programs fall back to IPv4 at
+        # once and nothing leaks around the VPN. 51820 is wg-quick's table.
+        ${pkgs.iproute2}/bin/ip -6 route replace unreachable default metric 1 table 51820 || true
       '';
       preStop = ''
         ${pkgs.iproute2}/bin/ip rule del priority 5100 || true
         ${pkgs.iproute2}/bin/ip rule del priority 5101 || true
         ${pkgs.iproute2}/bin/ip -6 rule del priority 5101 || true
+        # left behind, wg-quick would see 51820 as taken and pick another table
+        ${pkgs.iproute2}/bin/ip -6 route del unreachable default metric 1 table 51820 || true
       '';
     });
 

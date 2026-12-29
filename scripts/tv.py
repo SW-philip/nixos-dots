@@ -31,11 +31,12 @@ import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEST_ROOT = Path(os.environ.get("DEST_ROOT", "/srv/Videos/kid_and_henry"))
-TV_ROOT = DEST_ROOT / "television"
+DEST_ROOT = Path(os.environ.get("DEST_ROOT", "/srv/Videos"))
+TV_ROOT = Path(os.environ.get("TV_ROOT", DEST_ROOT / "kid_and_henry/television"))
 GROWN_ROOT = Path(os.environ.get("GROWN_ROOT", "/srv/Videos/mom_and_dad")) / "television"
 LIST_DIR = Path(os.environ.get("LIST_DIR", Path.home() / "nixos/assets/yt-curate"))
 LINEUP = Path(os.environ.get("LINEUP", Path.home() / "nixos/modules/ersatztv-lineup.json"))
+SIDES = ("kids", "adults")
 VIDEO = {".mkv", ".mp4", ".webm", ".avi", ".m4v"}
 
 for var, val in (("DEST_ROOT", DEST_ROOT), ("TV_ROOT", TV_ROOT), ("LIST_DIR", LIST_DIR), ("LINEUP", LINEUP)):
@@ -84,14 +85,24 @@ def find_show(name: str, root=TV_ROOT):
 
 
 def clip_folders():
-    """{name: path below DEST_ROOT}"""
+    """{"kids/crafts": path below DEST_ROOT}"""
     found = {}
-    for parent in ("commercials-split", "bumpers"):
-        if (DEST_ROOT / parent).is_dir():
-            found |= {d.name: f"{parent}/{d.name}" for d in sorted((DEST_ROOT / parent).iterdir()) if d.is_dir()}
-    if (DEST_ROOT / "music-videos").is_dir():
-        found["music-videos"] = "music-videos"
+    for side in SIDES:
+        if (DEST_ROOT / "bumpers" / side).is_dir():
+            found |= {f"{side}/{d.name}": f"bumpers/{side}/{d.name}"
+                      for d in sorted((DEST_ROOT / "bumpers" / side).iterdir()) if d.is_dir() and d.name[0] != "."}
+    if (DEST_ROOT / "kid_and_henry/music-videos").is_dir():
+        found["music-videos"] = "kid_and_henry/music-videos"
     return found
+
+
+def clip_key(name, folders):
+    """The folder a name means: kids/crafts, bumpers/kids/crafts, or crafts when only one side has it."""
+    name = name.strip("/").removeprefix("bumpers/")
+    hits = [f for f in folders if name in (f, f.split("/")[-1])]
+    if len(hits) > 1 and name not in hits:
+        raise Oops(f"{name} could be {' or '.join(hits)}; say which")
+    return name if name in hits else hits[0] if hits else None
 
 
 # ---- what airs where -------------------------------------------------------
@@ -176,8 +187,7 @@ def grownup_places(lineup):
 
 def what_is(name, lineup):
     """(kind, the name ErsatzTV queries, folder or None)"""
-    key = name.rstrip("/").split("/")[-1]
-    if key in clip_folders():
+    if key := clip_key(name, clip_folders()):
         return "clips", key, DEST_ROOT / clip_folders()[key]
     known = {norm(t): t for t in [*lineup["runtime"], *(t for m in places_of(lineup, "shows").values() for t in m)]}
     if d := find_show(name) or find_show(name, GROWN_ROOT):
@@ -186,7 +196,7 @@ def what_is(name, lineup):
     # still takeable off air after its files are gone
     if t := known.get(norm(tv_show.bare(name))):
         return "shows", t, None
-    if any(key in v["folders"] for v in lineup["clips"].values()):
+    if key := clip_key(name, sorted({f for v in lineup["clips"].values() for f in v["folders"]})):
         return "clips", key, None
     raise Oops(f"nothing here called {name!r}; `tv list` shows what there is")
 
@@ -206,13 +216,16 @@ def put_on(name, places):
     if folder is None:
         raise Oops(f"{name} has no files on disk")
     if name == "music-videos":
-        raise Oops("music-videos already airs on channel 5 and isn't used between shows")
+        raise Oops("music-videos isn't used between shows, and its channel is gone")
     if not videos(folder):
         raise Oops(f"no videos in {folder} yet")
     if '"' in name:
         raise Oops(f"{name}: ErsatzTV can't search for a title with a double quote in it")
     if kind == "shows" and folder.parent == GROWN_ROOT and (kids := set(places) - grownup_places(lineup)):
         raise Oops(f"{name} is a grown-up show and {', '.join(sorted(kids))} is for kids")
+    if kind == "clips" and name.startswith("adults/") and \
+            (kids := {n for p in places for n in used_on(lineup, p, kids_only=True)}):
+        raise Oops(f"{name} is for grown-ups and would play on {', '.join(sorted(kids))}")
     new = [p for p in places if p not in airing(lineup, kind, name)]
     if not new:
         print(f"{name} already airs there")
@@ -329,14 +342,16 @@ def get_show(folder_name, urls, season=None, dry=False, places=()):
 
 
 def clip_folder(name):
-    """A folder's path below DEST_ROOT; a new bare name goes under bumpers/."""
+    """A folder's path below DEST_ROOT; a new kids/name or adults/name goes under bumpers/."""
     name = name.strip("/")
-    if name in clip_folders():
-        return clip_folders()[name]
+    if key := clip_key(name, folders := clip_folders()):
+        return folders[key]
     # the folder name becomes an unquoted ErsatzTV search term
-    if not re.fullmatch(r"(bumpers/)?[a-z0-9]+(-[a-z0-9]+)*", name):
-        raise Oops(f"{name!r}: a clip folder is lowercase words joined by dashes, e.g. kid-shorts")
-    return name if "/" in name else f"bumpers/{name}"
+    if not re.fullmatch(r"(bumpers/)?((kids|adults)/)?[a-z0-9]+(-[a-z0-9]+)*", name):
+        raise Oops(f"{name!r}: a clip folder is lowercase words joined by dashes, e.g. kids/kid-shorts")
+    if not re.search(r"(^|/)(kids|adults)/", name):
+        raise Oops(f"{name} is new; say who it's for: kids/{name.split('/')[-1]} or adults/{name.split('/')[-1]}")
+    return name if name.startswith("bumpers/") else f"bumpers/{name}"
 
 
 def get_clips(folder, sources, places=()):
@@ -347,7 +362,7 @@ def get_clips(folder, sources, places=()):
     # NOTE_TAG empty: tv says where it airs itself
     rc = subprocess.run([HERE / "tv-add.sh", dest, *sources], check=False,
                         env={**os.environ, "NOTE_TAG": ""}).returncode
-    name = dest.split("/")[-1]
+    name = dest.split("/", 1)[1]
     if not ((DEST_ROOT / dest).is_dir() and videos(DEST_ROOT / dest)):
         return rc or 1
     changed = put_on(name, places) if places else False
@@ -383,7 +398,8 @@ def update(names, dry):
         chosen = []
         for n in names:
             hit = [x for x in lists if norm(n) in
-                   {norm(x["stem"]), norm(x["name"]), norm(tv_show.bare(x["name"])), norm(x["name"].split("/")[-1])}]
+                   {norm(x["stem"]), norm(x["name"]), norm(tv_show.bare(x["name"])), norm(x["name"].split("/")[-1]),
+                    norm(x["name"].split("/", 1)[-1])}]
             if not hit:
                 raise Oops(f"no saved playlist for {n!r}; saved: {', '.join(x['stem'] for x in lists)}")
             chosen += [x for x in hit if x not in chosen]
@@ -436,7 +452,7 @@ def show_list():
         return title_of(d), str(len(videos(d))), "playlist" if d in saved else "", on
 
     def clip_row(name, folder):
-        on = "channel 5" if name == "music-videos" else ", ".join(airing(lineup, "clips", name)) or "not airing"
+        on = ", ".join(airing(lineup, "clips", name)) or "not airing"
         return name, str(len(videos(folder))), "playlist" if folder in saved else "", on
 
     print("Shows")
@@ -454,10 +470,11 @@ def show_list():
             print(f"  {t}")
 
 
-def used_on(lineup, pool):
+def used_on(lineup, pool, kids_only=False):
     """Channel names whose breaks draw on this clip pool."""
     return [c["name"] for c in lineup["channels"].values()
-            if pool in [*c.get("pattern", []), c.get("padTo", {}).get("content"),
+            if not (kids_only and c.get("grownups"))
+            and pool in [*c.get("pattern", []), c.get("padTo", {}).get("content"), *c.get("christmas", {}).values(),
                         *(x for b in c.get("blocks", []) for x in [*b["pattern"], b["pad"]])]]
 
 
@@ -659,7 +676,7 @@ def remove_block(blocks, i):
 
 def print_block(block, n=""):
     print(f"  {n:>2}  {block['name']}, {span(block)}")
-    print(f"        shows:    {', '.join(block['shows'])}")
+    print(f"        shows:    {'a movie first, then ' if 'movie' in block else ''}{', '.join(block['shows'])}")
     print(f"        between:  {describe_pattern(block['pattern'])}")
     print(f"        gaps:     {block['pad']}")
 
@@ -941,13 +958,13 @@ def guided_clips(sources):
     print("\nWhich folder?")
     options = [(n, n) for n in clip_folders()]
     while True:
-        folder = choose("Number, or type a new folder name", options)
+        folder = choose("Number, or type a new name: kids/NAME or adults/NAME", options)
         try:
             dest = clip_folder(folder)
             break
         except Oops as err:
             print(err)
-    name = dest.split("/")[-1]
+    name = dest.split("/", 1)[1]
     airs = name == "music-videos" or airing(load(), "clips", name)
     return get_clips(dest, sources, [] if airs else choose_place("clips"))
 
@@ -981,8 +998,8 @@ def parser():
     p = cmd("clips", "Download videos that play between shows, or copy in your own files.",
             "  tv clips crafts 'https://youtube.com/playlist?list=…'\n"
             "  tv clips kid-shorts ~/Videos/edits/\n"
-            "  tv clips space-songs URL --on science")
-    p.add_argument("folder", help="an existing folder (see `tv list`) or a new name")
+            "  tv clips kids/space-songs URL --on science")
+    p.add_argument("folder", help="an existing folder (see `tv list`) or a new kids/NAME or adults/NAME")
     p.add_argument("source", nargs="+", help="links, files, or a folder of files")
     p.add_argument("--on", action="append", default=[], metavar="PLACE", help="also air it there (see `tv where`)")
 
@@ -1012,8 +1029,8 @@ def parser():
     p.add_argument("place", nargs="*", help="none = everywhere it airs")
 
     p = cmd("ads", "Download commercial compilations and cut them into spots.\n"
-            "No channel airs commercials right now.", "  tv ads halloween URL")
-    p.add_argument("pool")
+            "No channel airs commercials right now.", "  tv ads kids/halloween URL")
+    p.add_argument("pool", help="kids/NAME or adults/NAME")
     p.add_argument("source", nargs="+")
 
     p = cmd("help", "Help for one command.")

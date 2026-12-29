@@ -9,7 +9,7 @@ Web:
     private: [tor-browser, mullvad-browser]
   Messaging:
     mail: [thunderbird, org.gnome.Geary, evolution]
-    chat: [element-desktop, discord, signal-desktop, org.telegram.desktop]
+    chat: [element-desktop, discord, signal-desktop, org.telegram.desktop, Fluffychat]
   Downloads:
     torrents: [torrent, torbox, org.qbittorrent.qBittorrent, transmission-gtk]
 
@@ -27,14 +27,17 @@ Media:
   Audio:
     players: [spotify, sqlch-gui, rhythmbox, audacious]
   Reading:
-    ebooks: [koreader, calibre]
+    ebooks: [rocks.koreader.KOReader, calibre]
     documents: [org.pwmt.zathura, okular]
   Photos:
     managers: [org.kde.digikam, shotwell]
+    editors: [org.darktable.darktable, org.kde.showfoto]
   Visuals:
     visualizers: [projectm, karmaviz]
   Remote:
     remotes: [uniremote]
+  Channels:
+    schedules: [tv-gui]
 
 Create:
   icon: "󰏘"
@@ -45,12 +48,15 @@ Create:
     activities: [org.kde.gcompris]
   Eggclock:
     eggs: [org.eggclock.MyEggs]
+  Writing:
+    drafts: [io.github.sw_philip.vespr]
   Office:
     suites: [startcenter, onlyoffice-desktopeditors]
   Video:
     editors: [org.kde.kdenlive, losslesscut, shotcut]
   Music:
-    production: [Helio, org.hydrogenmusic.Hydrogen, net.sourceforge.VMPK, ardour, audacity]
+    production: [Helio, org.hydrogenmusic.Hydrogen, net.sourceforge.VMPK, ardour9, audacity]
+    synths: [surge-xt, dexed, org.rncbc.qsynth]
 
 System:
   icon: "󰒓"
@@ -64,11 +70,10 @@ System:
     routing: [org.rncbc.qpwgraph, helvum]
   Devices:
     bluetooth: [blueman-manager]
-    phone: [org.kde.kdeconnect.app]
   Network:
-    sync: [tether-gtk, syncthing-ui]
+    sync: [syncthing-ui]
   Tools:
-    duplicates: [io.github.qarmin.krokiet]
+    duplicates: [io.github.qarmin.krokiet, com.github.qarmin.czkawka]
   Hardware:
     lights: [org.openrgb.OpenRGB]
     graphics: [nvidia-settings]
@@ -80,20 +85,20 @@ Dev:
   Terminals:
     terminals: [com.mitchellh.ghostty, kitty, alacritty]
   Editors:
-    editors: [dev.zed.Zed, nvim, code]
+    editors: [dev.zed.Zed, org.neovim.nvim, Helix, micro, code]
   Machines:
     vms: [virt-manager]
   Network:
     dns: [dnslog]
 
-# The dial. _half: the four tiles on the half sun (a role name for a label).
+# The dial. _half: the half sun's four tiles until others are opened more (a role name for a label).
 _half:
   floorp: "󰖟 Browser"
   com.mitchellh.ghostty: "󰆍 Terminal"
   thunderbird: "󰇮 Mail"
   org.pegasus_frontend.Pegasus: "󰊗 Games"
 
-# _apps: the tiles pinned to the dial, in section order. Anything above and not here
+# _apps: the tiles pinned to the dial, most launched first, then in section order. Anything above and not here
 # is only found by typing. Each is "glyph Label".
 _apps:
   floorp: "󰖟 Floorp"
@@ -101,7 +106,8 @@ _apps:
   firefox: "󰈹 Firefox"
   tor-browser: "󰗹 Tor"
   thunderbird: "󰇮 Mail"
-  element-desktop: "󰭹 Element"
+  org.telegram.desktop: "󰭹 Telegram"
+  Fluffychat: "󰍩 FluffyChat"
   torrent: "󰇚 Torrent"
   torbox: "󰅢 TorBox"
   org.pegasus_frontend.Pegasus: "󰊗 Pegasus"
@@ -111,17 +117,19 @@ _apps:
   dev.lizardbyte.app.Sunshine: "󰖨 Sunshine"
   mpv: "󰐌 mpv"
   vlc: "󰻏 VLC"
-  spotify: "󰓇 Spotify"
   sqlch-gui: "󰐹 Radio"
-  koreader: "󱓷 Books"
+  rocks.koreader.KOReader: "󱓷 Books"
   org.kde.digikam: "󰋹 digiKam"
+  org.darktable.darktable: "󰄄 darktable"
   projectm: "󱑽 projectM"
   karmaviz: "󰥛 KarmaViz"
   uniremote: "󰻅 Remote"
+  tv-gui: "󰔃 TV Blocks"
   org.kde.krita: "󰃣 Krita"
   tuxpaint: "󰏫 Tux Paint"
   org.kde.gcompris: "󰐱 GCompris"
   org.eggclock.MyEggs: "󰪯 My Eggs"
+  io.github.sw_philip.vespr: "󰛓 Vespr"
   com.github.xournalpp.xournalpp: "󰽉 Notes"
   startcenter: "󰈙 Office"
   org.kde.kdenlive: "󰿎 Kdenlive"
@@ -129,6 +137,9 @@ _apps:
   Helio: "󰌳 Helio"
   org.hydrogenmusic.Hydrogen: "󰝚 Hydrogen"
   net.sourceforge.VMPK: "󰙽 Piano"
+  ardour9: "󰻂 Ardour"
+  surge-xt: "󰎄 Surge XT"
+  dexed: "󰙪 Dexed"
   nemo: "󰉋 Files"
   yazi: "󰥨 yazi"
   btop: "󰨇 btop"
@@ -136,8 +147,6 @@ _apps:
   com.github.wwmm.easyeffects: "󰺢 Effects"
   org.rncbc.qpwgraph: "󰕙 Patchbay"
   blueman-manager: "󰂯 Bluetooth"
-  org.kde.kdeconnect.app: "󰄡 Connect"
-  tether-gtk: "󰛈 Tether"
   syncthing-ui: "󰓦 Syncthing"
   io.github.qarmin.krokiet: "󱉶 Dupes"
   org.openrgb.OpenRGB: "󰌬 RGB"
@@ -145,7 +154,9 @@ _apps:
   nwg-look: "󰉼 GTK look"
   com.mitchellh.ghostty: "󰆍 Ghostty"
   dev.zed.Zed: "󰅩 Zed"
-  nvim: "󰞷 Neovim"
+  org.neovim.nvim: "󰞷 Neovim"
+  Helix: "󰚄 Helix"
+  micro: "󰙏 Micro"
   virt-manager: "󰍺 VMs"
   dnslog: "󰇖 DNS log"
 

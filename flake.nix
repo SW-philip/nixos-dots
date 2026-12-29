@@ -31,10 +31,6 @@
     nirinit.inputs.nixpkgs.follows = "nixpkgs";
     sqlch.url = "github:SW-philip/sqlch/unstable";
     sqlch.inputs.nixpkgs.follows = "nixpkgs";
-    tether.url = "github:zackb/tether";
-    tether.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    parsly.url = "git+ssh://git@github.com/SW-philip/parsly";
-    parsly.inputs.nixpkgs.follows = "nixpkgs-unstable";
     # Built from main with local patches (overlays/pinnacle.nix); nixpkgs only has 0.2.4.
     pinnacle = {
       url = "github:pinnacle-comp/pinnacle/12d0241ea6ef612d7e31596e4b2efb4c38565e83";

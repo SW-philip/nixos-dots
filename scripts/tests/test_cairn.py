@@ -242,7 +242,7 @@ class Modes(unittest.TestCase):
         self.assertEqual(c.sound_for(cr, quiet=False, muted={"Signal"}), "alert")
         self.assertIsNone(c.sound_for(bat, quiet=False, muted=set()))
         self.assertIsNone(c.sound_for(999, quiet=False, muted=set()))
-        for app in ("usb", "monitor", "Tether"):
+        for app in ("usb", "monitor"):
             s, _ = note(c, app=app)
             self.assertIsNone(c.sound_for(s, quiet=False, muted=set()))
         anchored, _ = note(c, app="batteryd")

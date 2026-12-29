@@ -110,7 +110,11 @@ in
         icon = "com.mitchellh.ghostty";
         exec = [ "ghostty" "--gtk-single-instance=true" ];
         keywords = [ "terminal" "console" "shell" ];
-        remoteExec = [ "ghostty" "--gtk-single-instance=false" ];
+        # flipped colours mark the window as another host's; tmux reads the variable (home/tmux/theme.nix)
+        remoteExec = [
+          "sh" "-c"
+          ''GHOSTTY_FLIPPED=1 exec ghostty --gtk-single-instance=false "--config-file=?$HOME/.config/ghostty/remote"''
+        ];
         hosts = [ "desktop" "surface" ];
       };
       # a running Firefox swallows a second launch (shared user D-Bus), so remote gets its own profile.
@@ -178,11 +182,10 @@ in
       # LibreOffice modules; the start centre ("startcenter") stays and opens any of them
       "base" "calc" "draw" "impress" "math" "writer"
       # plumbing
-      "nvim" "mpv" "nwg-look"
-      "org.kde.kdeconnect.nonplasma" "org.kde.kdeconnect.sms"
+      "org.neovim.nvim" "mpv" "nwg-look"
       # emulators: Pegasus is the front end
       "dev.eden_emu.eden" "dolphin-emu" "info.cemu.Cemu" "org.azahar_emu.Azahar"
-      "PCSX2" "xemu" "ppsspp" "vita3k"
+      "PCSX2" "xemu" "ppsspp" "org.vita3k.vita3k"
       # desktop admin tools
       "winetricks" "remote-viewer" "nvidia-settings"
     ];

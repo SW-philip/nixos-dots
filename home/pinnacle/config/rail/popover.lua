@@ -13,6 +13,7 @@ local feed = require("rail.feed")
 local markup = require("rail.markup")
 local modules = require("rail.modules")
 local view = require("rail.view")
+local songs = require("rail.songs")
 local theme = require("rail.theme")
 local sky = require("rail.sky")
 local skyjob = require("rail.skyjob")
@@ -113,7 +114,9 @@ local function program_for(name)
             if msg.expand then M.cairn.expanded[msg.expand] = true; return end
             if msg.cairn then
                 local ok, err = pcall(function()
-                    local args = cairn.command(msg, feed.latest.notification or {})
+                    local frame = feed.latest.notification or {}
+                    require("rail.raise")(msg, frame)
+                    local args = cairn.command(msg, frame)
                     local cli = (feed.defs.notification or {}).cli
                     if args and cli then feed.run(cli .. " " .. args) end
                 end)
@@ -121,9 +124,17 @@ local function program_for(name)
                 return
             end
         end
+        if name == "music" and type(msg) == "table" and msg.play then
+            local ok, err = pcall(function()
+                local cmd = songs.command(msg, feed.defs.music)
+                if cmd then feed.run(cmd, function() feed.poke(name) end) end
+            end)
+            if not ok then print("popover songs: " .. tostring(err)) end
+            return
+        end
         if type(msg) ~= "table" or type(msg.action) ~= "number" then return end
         local ok, err = pcall(function()
-            local b = modules.buttons(name, feed.defs[name])[msg.action]
+            local b = modules.buttons(name, feed.defs[name], feed.latest[name])[msg.action]
             if b and b.panel then
                 if M.open_panel then M.open_panel(b.panel) end
             elseif b then
@@ -160,13 +171,17 @@ local function program_for(name)
                 B = sky.colors(sky.box(C), family, M.flash)
                 overlay = type(frame.mood) == "table" and frame.mood.overlay or nil
             end
+            if name == "music" and type(frame.lists) == "table" and frame.lists[1] then
+                return view.songs(W, C, theme.sizes, frame, M.tab[name], modules.buttons(name, feed.defs[name], frame),
+                    modules.head(name, frame), overlay)
+            end
             if type(pop) == "table" then
                 return view.panel(W, C, theme.sizes, pop, M.tab[name] or 1,
                     modules.buttons(name, feed.defs[name]), B, overlay, modules.head(name, frame))
             end
             local tooltip = type(frame.tooltip) == "string" and frame.tooltip or ""
             return view.popover(W, C, theme.sizes, markup.parse(tooltip),
-                modules.buttons(name, feed.defs[name]), modules.head(name, frame), overlay)
+                modules.buttons(name, feed.defs[name], frame), modules.head(name, frame), overlay)
         end)
         if ok then return def end
         print("popover view: " .. tostring(def))

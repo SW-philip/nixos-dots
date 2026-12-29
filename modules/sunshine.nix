@@ -24,14 +24,14 @@ let
   '';
   streamBegin = pkgs.writeShellScript "stream-begin" ''
     touch "$XDG_RUNTIME_DIR/sunshine-streaming"
-    # 1.75 is for the 65" TV; the Surface asks for 720p and wants 1.25.
+    # 1.25 leaves 1536x864: at 1.75 (1097x617) windows ran off the bottom of the TV.
     if [ "$XDG_CURRENT_DESKTOP" = pinnacle ]; then
       ${monitorPorts}
       # Surface (below 1080p) streams the left monitor; the TV keeps the right.
       if [ "''${SUNSHINE_CLIENT_HEIGHT:-1080}" -lt 1080 ]; then
         exec ${wlrRandr} --output "$right" --off --output "$left" --pos 0,0 --scale 1.25
       fi
-      exec ${wlrRandr} --output "$left" --off --output "$right" --pos 0,0 --scale 1.75
+      exec ${wlrRandr} --output "$left" --off --output "$right" --pos 0,0 --scale 1.25
     fi
     exec ${kanshictl} switch desktop-stream
   '';
@@ -119,7 +119,7 @@ in
 
   # The upstream module's mkDefault true ties with roles/base.nix's mkDefault
   # false. Clients reach Sunshine at its tailnet IP, so mDNS discovery is unused.
-  # Above mkDefault only, so a module that needs mDNS (tether) still wins.
+  # Above mkDefault only, so a module that needs mDNS still wins.
   services.avahi.enable = lib.mkOverride 900 false;
 
   services.sunshine = {

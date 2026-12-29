@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # tv-add <folder> <url|file>... — put videos where the ErsatzTV channels
-# pick them up. <folder> is relative to kid_and_henry, e.g.
-# bumpers/crafts or bumpers/kid-shorts.
+# pick them up. <folder> is relative to /srv/Videos, e.g.
+# bumpers/kids/crafts or bumpers/adults/christmas.
 #
-#   tv-add bumpers/crafts 'https://www.youtube.com/playlist?list=…'
-#   tv-add bumpers/kid-shorts ~/Videos/edits/   # every file in the folder
+#   tv-add bumpers/kids/crafts 'https://www.youtube.com/playlist?list=…'
+#   tv-add bumpers/kids/kid-shorts ~/Videos/edits/   # every file in the folder
 #
 # URLs (single videos or whole playlists) are appended to the yt-curate list
 # that files into <folder> (created if none does) and fetched by
@@ -13,13 +13,13 @@
 # Anything already listed or copied is skipped up front, and only the URLs
 # new to the list are fetched.
 # ErsatzTV tags a video with every folder in its path; the folder only airs
-# once a pool in modules/ersatztv-lineup.json names one of them (`tv air`)
-# ($NOTE_TAG, default the folder's name; empty skips the check).
+# once a pool in modules/ersatztv-lineup.json names it (`tv air`)
+# ($NOTE_TAG, default the folder without its first part, e.g. kids/crafts; empty skips the check).
 # `tv clips` (scripts/tv.py) wraps this. Whole shows meant to air as a channel's main show go through tv-show instead.
 set -euo pipefail
 
 LIST_DIR="${LIST_DIR:-$HOME/nixos/assets/yt-curate}"
-DEST_ROOT="${DEST_ROOT:-/srv/Videos/kid_and_henry}"
+DEST_ROOT="${DEST_ROOT:-/srv/Videos}"
 LINEUP="${LINEUP:-$HOME/nixos/modules/ersatztv-lineup.json}"
 here="$(dirname "$(readlink -f "$0")")"
 
@@ -28,13 +28,13 @@ dest="${1:?$usage}"; shift
 (($#)) || { echo "$usage" >&2; exit 1; }
 dest="${dest%/}"
 tag="${dest##*/}"
-note_tag="${NOTE_TAG-$tag}"
+note_tag="${NOTE_TAG-${dest#*/}}"
 
 list="$(grep -lE "^#\s*dest:\s*${dest}\s*$" "$LIST_DIR"/*.txt | head -1 || true)"
 if [[ -z "$list" ]]; then
   list="$LIST_DIR/$tag.txt"
-  # bumpers/halloween owns halloween.txt, so commercials/halloween gets
-  # commercials-halloween.txt
+  # bumpers/kids/halloween owns halloween.txt, so bumpers/adults/halloween gets
+  # bumpers-adults-halloween.txt
   [[ -e "$list" ]] && list="$LIST_DIR/${dest//\//-}.txt"
   [[ -e "$list" ]] && { echo "$list already files elsewhere; pick another folder name" >&2; exit 1; }
   printf '# dest: %s\n' "$dest" > "$list"

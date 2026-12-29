@@ -14,7 +14,7 @@ git push -q "$host:nixos" "HEAD:refs/offload/$rev"
 # shellcheck disable=SC2087  # $rev/$1 expand here on purpose; the rest runs remotely
 ssh "$host" bash -s -- "$rev" "$(printf '%q' "$1")" <<'EOF'
 set -u
-# private flake inputs (parsly, sqlch) fetch over ssh with desktop's own key,
+# private flake inputs (sqlch) fetch over ssh with desktop's own key,
 # which only its logged-in session's agent holds unlocked
 [ -S "${SSH_AUTH_SOCK:-}" ] || export SSH_AUTH_SOCK=/run/user/$(id -u)/gcr/ssh
 rev=$1 cmd=$2 dir=/tmp/offload-$1

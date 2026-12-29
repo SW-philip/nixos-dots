@@ -9,6 +9,7 @@ printf '#!/usr/bin/env bash\ncat "%s/heads"\n' "$T" > "$T/shim/wlr-randr"
 printf '#!/usr/bin/env bash\necho "$1" >> "%s/set"\n' "$T" > "$T/shim/set-sink"
 # one line per hotplug event: the next screen list to report
 printf '#!/usr/bin/env bash\nfor f in %s/event-*; do cp "$f" "%s/heads"; echo "UDEV [1.0] change /devices/x/drm/card1 (drm)"; sleep 0.2; done\n' "$T" "$T" > "$T/shim/udevadm"
+printf '#!/usr/bin/env bash\necho "[$(cat "%s/bt" 2>/dev/null)]"\n' "$T" > "$T/shim/pw-dump"
 chmod +x "$T"/shim/*
 export PATH="$T/shim:$PATH" XDG_RUNTIME_DIR="$T/run" SET_SINK="$T/shim/set-sink" SETTLE=0
 export LEFT_SERIAL=L1 RIGHT_SERIAL=R1 TV_ID="Acme TV 0x01" TV_SINK=hdmi DESK_SINK=spdif
@@ -30,6 +31,11 @@ eq "no screens changes nothing"         ""       "$(once)"
 touch "$T/run/sunshine-streaming"
 eq "a stream owns the sink"             ""       "$(once "$left" "$right")"
 rm "$T/run/sunshine-streaming"
+
+echo '{"info":{"props":{"media.class":"Audio/Sink","node.name":"bluez_output.AA.1"}}}' > "$T/bt"
+eq "a connected speaker keeps the sound at login" "" "$(once "$left" "$right")"
+eq "the TV still takes it"              "hdmi "  "$(once "$tv")"
+rm "$T/bt"
 
 # watching: acts at start, then only when the answer changes
 screens "$left" "$right" > "$T/heads"; rm -f "$T/set"

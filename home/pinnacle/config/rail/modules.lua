@@ -46,6 +46,7 @@ local defs = {
         end,
         buttons = {
             { label = "−5", cmd = VOL .. "5%-" }, { label = "+5", cmd = VOL .. "5%+" },
+            { label = "Test", cmd = "sfx volume" },
             { label = "Mute", key = "click" }, { label = "Mixer", key = "middle" },
         },
     },
@@ -108,8 +109,9 @@ local defs = {
                 or has(f, "down") and "dim" or "text"
             return { glyph = NOTE, role = role }
         end,
-        buttons = { { label = "Play / Pause", key = "toggle" }, { label = "Next", key = "next" } },
-        playlists = true, -- the feed's playlists = { { label, cmd } } follow as buttons
+        buttons = { { label = "Play / Pause", key = "toggle" }, { label = "Next", key = "next" },
+            { label = "🎧 Headphones", key = "headphones" } },
+        playlists = true, -- the feed's playlists = { { label, cmd } } follow as buttons; a frame's { label, uri } win
     },
     eggclock = {
         title = "Egg clock",
@@ -231,8 +233,26 @@ function M.present(name, frame)
     return not f or f(frame)
 end
 
--- feed: that module's feeds.lua entry. Buttons whose command is missing are dropped.
-function M.buttons(name, feed)
+-- A frame's playlists as { label, cmd }. The uri comes from Spotify and ends up
+-- in a shell command, so only a plain playlist uri gets through.
+local function live_playlists(feed, frame)
+    local out = {}
+    local list = type(frame) == "table" and frame.playlists
+    if type(list) ~= "table" or not (feed and feed.play) then return out end
+    for _, p in ipairs(list) do
+        if type(p) == "table" and type(p.label) == "string" and type(p.uri) == "string"
+            and p.uri:match("^spotify:playlist:%w+$") then
+            local label = p.label
+            if (utf8.len(label) or 0) > 24 then label = label:sub(1, utf8.offset(label, 24) - 1) .. "…" end
+            out[#out + 1] = { label = label, cmd = feed.play .. " " .. p.uri }
+        end
+    end
+    return out
+end
+
+-- feed: that module's feeds.lua entry; frame: its latest reading. Buttons whose
+-- command is missing are dropped. list = true marks a playlist (view.card wraps them).
+function M.buttons(name, feed, frame)
     local out = {}
     for _, b in ipairs((defs[name] or {}).buttons or {}) do
         local cmd = b.cmd or (feed or {})[b.key]
@@ -240,8 +260,12 @@ function M.buttons(name, feed)
         elseif cmd then out[#out + 1] = { label = b.label, cmd = cmd } end
     end
     if (defs[name] or {}).playlists then
-        for _, p in ipairs((feed or {}).playlists or {}) do
-            if type(p) == "table" and p.label and p.cmd then out[#out + 1] = { label = p.label, cmd = p.cmd } end
+        local list = live_playlists(feed, frame)
+        if #list == 0 then list = (feed or {}).playlists or {} end
+        for _, p in ipairs(list) do
+            if type(p) == "table" and p.label and p.cmd then
+                out[#out + 1] = { label = p.label, cmd = p.cmd, list = true }
+            end
         end
     end
     return out

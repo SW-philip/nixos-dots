@@ -20,11 +20,12 @@ class Overlay(unittest.TestCase):
         length = int.from_bytes(png[start - 4:start], "big")
         raw = zlib.decompress(png[start + 4:start + 4 + length])
         rows = [raw[y * 257 + 1:(y + 1) * 257] for y in range(64)]
-        self.assertEqual(rows[0][:3], b"\x10\x20\x30")
+        if family != "rain":
+            self.assertEqual(rows[0][:3], b"\x10\x20\x30")
         return b"".join(r[3::4] for r in rows)
 
     def test_mostly_clear_and_never_opaque(self):
-        for family in ("rain", "snow"):
+        for family in ("snow",):
             a = self.alphas(family, "heavy")
             self.assertTrue(any(a))
             self.assertLess(sum(1 for v in a if v) / len(a), 0.15)
@@ -48,7 +49,50 @@ class Overlay(unittest.TestCase):
             self.assertLess(max(medium), max(heavy))
 
     def test_heavier_has_more_marks(self):
-        self.assertGreater(sum(self.alphas("rain", "heavy")), sum(self.alphas("rain", "light")))
+        self.assertGreater(sum(self.alphas("snow", "heavy")), sum(self.alphas("snow", "light")))
+
+
+class RainBox(unittest.TestCase):
+    W, H = 96, 400
+
+    def rows(self, intensity, colour="#b5e7e9"):
+        png = m.overlay_png("rain", intensity, colour, size=(self.W, self.H))
+        start = png.index(b"IDAT")
+        length = int.from_bytes(png[start - 4:start], "big")
+        raw = zlib.decompress(png[start + 4:start + 4 + length])
+        stride = self.W * 4 + 1
+        return [raw[y * stride + 1:(y + 1) * stride] for y in range(self.H)]
+
+    def test_cloud_bank_on_top_thin_enough_to_read_through(self):
+        rows = self.rows("heavy")
+        top = [a for r in rows[:40] for a in r[3::4]]
+        low = [a for r in rows[200:] for a in r[3::4]]
+        self.assertGreater(sum(top) / len(top), 2 * sum(low) / len(low))
+        self.assertLess(sum(top) / len(top), 110)  # it lies over the text
+        self.assertLess(max(low), 90)
+
+    def test_rain_is_separate_streaks_not_a_wash(self):
+        low = [a for r in self.rows("medium")[200:] for a in r[3::4]]
+        self.assertGreater(sum(1 for a in low if a == 0) / len(low), 0.6)
+        self.assertGreater(sum(1 for a in low if a > 25) / len(low), 0.03)
+
+    def test_clouds_are_darker_than_the_rain(self):
+        rows = self.rows("heavy")
+        self.assertLess(sum(rows[4][1::4]) / self.W, 0xe7 * 0.6)
+
+    def test_rain_has_no_hard_edges(self):
+        for r in self.rows("heavy")[200:]:
+            a = r[3::4]
+            self.assertLess(max(abs(x - y) for x, y in zip(a, a[1:])), 70)
+
+    def test_heavier_is_thicker(self):
+        totals = [sum(sum(r[3::4]) for r in self.rows(i)) for i in ("light", "medium", "heavy")]
+        self.assertEqual(totals, sorted(totals))
+
+    def test_light_theme_gets_thinner_clouds(self):
+        # a dark rain colour means dark text on a light card
+        top = lambda c: sum(sum(r[3::4]) for r in self.rows("heavy", c)[:40])
+        self.assertLess(top("#1d4f73"), top("#b5e7e9") * 0.75)
 
 
 class Tiles(unittest.TestCase):

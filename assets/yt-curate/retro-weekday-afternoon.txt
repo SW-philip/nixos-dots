@@ -1,4 +1,4 @@
-# dest: retro/weekday-afternoon
+# dest: kid_and_henry/retro/weekday-afternoon
 # maxheight: 720
 # full weekday-afternoon broadcasts with original commercials
 https://www.youtube.com/watch?v=SrN41-I33oc  # Toon Disney 2000s 3:26

@@ -1,4 +1,4 @@
-# dest: retro/preschool
+# dest: kid_and_henry/retro/preschool
 # maxheight: 720
 # full preschool-block broadcasts with original commercials
 https://www.youtube.com/watch?v=SPaoVCyDa-k  # Playhouse Disney 3:10

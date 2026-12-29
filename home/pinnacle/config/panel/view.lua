@@ -17,11 +17,11 @@ local function flat(st) return { active = st, hovered = st, pressed = st } end
 local function gap(W, px) return W.column({ height = W.length.Fixed(px), children = {} }) end
 local function rule(W, C)
     return W.container({ width = W.length.Fill, height = W.length.Fixed(1),
-        style = { background_color = C.hairline }, child = W.column({ children = {} }) })
+        style = { background = { color = C.hairline } }, child = W.column({ children = {} }) })
 end
 -- An unlit row or segment: bare at rest, filled under the pointer.
 local function hovering(C, st)
-    local over = { background_color = st.background_color == C.none and C.hover or st.background_color,
+    local over = { background = { color = st.background.color == C.none and C.hover or st.background.color },
         text_color = st.text_color, border = st.border }
     return { active = st, hovered = over, pressed = over }
 end
@@ -46,7 +46,7 @@ local function meter(W, C, frac, color)
     local p = math.floor(math.max(0, math.min(1, frac)) * 100 + 0.5)
     local function seg(portion, bg)
         return W.container({ width = W.length.FillPortion(portion), height = W.length.Fixed(4),
-            style = { background_color = bg, border = { radius = { top_left = 2, top_right = 2, bottom_right = 2, bottom_left = 2 } } },
+            style = { background = { color = bg }, border = { radius = { top_left = 2, top_right = 2, bottom_right = 2, bottom_left = 2 } } },
             child = W.column({ children = {} }) })
     end
     local kids = {}
@@ -77,12 +77,12 @@ function R.palettes(W, C, S, r)
         local c, bars = card.colors or {}, {}
         for _, key in ipairs({ "SUN", "MOON", "STAR", "METEOR" }) do
             bars[#bars + 1] = W.container({ width = W.length.Fixed(12), height = W.length.Fixed(8),
-                style = { background_color = theme.rgba(c[key]) or C.chip, border = { radius = S.radius } },
+                style = { background = { color = theme.rgba(c[key]) or C.chip }, border = { radius = S.radius } },
                 child = W.column({ children = {} }) })
         end
         return W.row({ spacing = 10, item_alignment = W.alignment.CENTER, children = {
             W.container({ padding = { top = 5, right = 6, bottom = 5, left = 6 },
-                style = { background_color = theme.rgba(c.PIT) or C.rail, border = { color = C.rim, width = 1, radius = S.button } },
+                style = { background = { color = theme.rgba(c.PIT) or C.rail }, border = { color = C.rim, width = 1, radius = S.button } },
                 child = W.row({ spacing = 3, children = bars }) }),
             txt(W, card.slug, C.text, 13, SANS, weight),
         } })
@@ -123,7 +123,7 @@ function R.choice(W, C, S, r)
         local child = W.row({ spacing = 10, item_alignment = W.alignment.CENTER, children = {
             txt(W, o.on and "●" or "○", o.on and C.accent or C.dim, 12, MONO),
             txt(W, o.label, fg, 13, SANS, o.on and W.font.weight.SEMIBOLD or nil, W.length.Fill) } })
-        local st = { background_color = o.on and C.chip or C.none, text_color = fg, border = { radius = S.radius } }
+        local st = { background = { color = o.on and C.chip or C.none }, text_color = fg, border = { radius = S.radius } }
         local pad = { top = 6, right = 10, bottom = 6, left = 10 }
         kids[i] = o.msg and W.button({ width = W.length.Fill, padding = pad, on_press = o.msg, style = hovering(C, st), child = child })
             or W.container({ width = W.length.Fill, padding = pad, style = st, child = child })
@@ -141,7 +141,7 @@ function R.keys(W, C, S, r)
     local chips = {}
     for i, c in ipairs(r.chips or {}) do
         chips[i] = W.container({ padding = { top = 2, right = 8, bottom = 2, left = 8 },
-            style = { background_color = C.chip, border = { radius = S.radius } }, child = txt(W, c, C.light, 12, MONO) })
+            style = { background = { color = C.chip }, border = { radius = S.radius } }, child = txt(W, c, C.light, 12, MONO) })
     end
     return W.row({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 6, children = {
         txt(W, r.desc, C.text, 13, SANS, nil, W.length.Fill),
@@ -181,7 +181,7 @@ local function card(W, C, S, g)
     end
     local box = W.container({ width = W.length.Fill,
         padding = { top = 12, right = 14, bottom = 12, left = 14 },
-        style = { background_color = C.well, border = { color = C.rim, width = 1, radius = S.pill } },
+        style = { background = { color = C.well }, border = { color = C.rim, width = 1, radius = S.pill } },
         child = W.column({ width = W.length.Fill, spacing = g.tight and 8 or 12, children = kids }) })
     if not g.title then return box end
     return W.column({ width = W.length.Fill, spacing = 6, children = {
@@ -190,7 +190,7 @@ local function card(W, C, S, g)
 end
 
 local function nav_button(W, C, S, s, on)
-    local st = { background_color = on and C.chip or C.none, text_color = on and C.light or C.text, border = { radius = S.radius } }
+    local st = { background = { color = on and C.chip or C.none }, text_color = on and C.light or C.text, border = { radius = S.radius } }
     return W.button({ width = W.length.Fill, padding = { top = 4, right = 10, bottom = 4, left = 10 },
         on_press = { section = s.id }, style = hovering(C, st),
         child = W.row({ spacing = 10, item_alignment = W.alignment.CENTER, children = {
@@ -204,17 +204,17 @@ function M.panel(W, C, S, list, current, rows)
         if s.group ~= group_name then
             group_name = s.group
             nav[#nav + 1] = W.container({ padding = { top = #nav == 0 and 2 or 8, right = 10, bottom = 2, left = 10 },
-                style = { background_color = C.none },
+                style = { background = { color = C.none } },
                 child = txt(W, group_name:upper(), C.dim, 10, SANS, W.font.weight.SEMIBOLD) })
         end
         nav[#nav + 1] = nav_button(W, C, S, s, s.id == current)
         if s.id == current then here = s end
     end
     nav[#nav + 1] = W.column({ height = W.length.Fill, children = {} })
-    nav[#nav + 1] = W.container({ padding = { top = 0, right = 10, bottom = 2, left = 10 }, style = { background_color = C.none },
+    nav[#nav + 1] = W.container({ padding = { top = 0, right = 10, bottom = 2, left = 10 }, style = { background = { color = C.none } },
         child = W.row({ spacing = 6, item_alignment = W.alignment.CENTER, children = {
             W.container({ padding = { top = 1, right = 6, bottom = 1, left = 6 },
-                style = { background_color = C.chip, border = { radius = S.radius } }, child = txt(W, "Esc", C.text, 10, MONO) }),
+                style = { background = { color = C.chip }, border = { radius = S.radius } }, child = txt(W, "Esc", C.text, 10, MONO) }),
             txt(W, "to close", C.dim, 11) } }) })
 
     local body = {}
@@ -223,7 +223,7 @@ function M.panel(W, C, S, list, current, rows)
     local head = ui.header(W, C, S, here and here.glyph, here and here.name, { close = true })
 
     local content = W.column({ width = W.length.Fill, height = W.length.Fill, spacing = 14, children = {
-        W.container({ width = W.length.Fill, padding = { top = 4, right = 12, bottom = 0, left = 4 }, style = { background_color = C.none }, child = head }),
+        W.container({ width = W.length.Fill, padding = { top = 4, right = 12, bottom = 0, left = 4 }, style = { background = { color = C.none } }, child = head }),
         W.scrollable({ width = W.length.Fill, height = W.length.Fill,
             direction = { vertical = { width_pixels = 4, scroller_width_pixels = 4 } },
             child = W.column({ width = W.length.Fill, spacing = 16,
@@ -231,23 +231,23 @@ function M.panel(W, C, S, list, current, rows)
     } })
 
     local divider = W.container({ width = W.length.Fixed(1), height = W.length.Fill,
-        style = { background_color = C.hairline }, child = W.column({ children = {} }) })
+        style = { background = { color = C.hairline } }, child = W.column({ children = {} }) })
 
     local inner = W.container({
         width = W.length.Fixed(M.WIDTH), height = W.length.Fixed(M.HEIGHT),
         padding = { top = 16, right = 14, bottom = 14, left = 12 },
-        style = { background_color = C.rail, border = { color = C.edge, width = 1, radius = S.leaf } },
+        style = { background = { color = C.rail }, border = { color = C.edge, width = 1, radius = S.leaf } },
         child = W.row({ spacing = 16, children = {
             W.column({ width = W.length.Fixed(M.NAV), height = W.length.Fill, spacing = 2, children = nav }),
             divider,
             content,
         } }),
     })
-    return W.container({ padding = { top = 8, right = 8, bottom = 8, left = 8 }, style = { background_color = C.none }, child = inner })
+    return W.container({ padding = { top = 8, right = 8, bottom = 8, left = 8 }, style = { background = { color = C.none } }, child = inner })
 end
 
 function M.broken(W, C, S)
-    return W.container({ padding = PAD, style = { background_color = C.rail, border = { radius = S.leaf } },
+    return W.container({ padding = PAD, style = { background = { color = C.rail }, border = { radius = S.leaf } },
         child = txt(W, "Panel failed to draw: see the pinnacle log", C.dim, 13) })
 end
 

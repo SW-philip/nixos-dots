@@ -4,10 +4,22 @@ let
   secret = name: osConfig.sops.secrets.${name}.path;
 
 
+  icloudpd = pkgs.icloudpd.overridePythonAttrs (old: {
+    # HAS_IPV6: protonvpn-* takes the v6 default route but has no v6 address, so every
+    # AAAA hangs until it times out.
+    postPatch = (old.postPatch or "") + ''
+      cat >> src/pyicloud_ipd/session.py <<'EOF'
+
+      import urllib3.util.connection
+      urllib3.util.connection.HAS_IPV6 = False
+      EOF
+    '';
+  });
+
   # Re-runnable: icloudpd skips anything already on disk.
   icloud-pull = pkgs.writeShellApplication {
     name = "icloud-pull";
-    runtimeInputs = [ pkgs.icloudpd ];
+    runtimeInputs = [ icloudpd ];
     text = ''
       exec icloudpd --username "$(cat ${secret "icloud_apple_id"})" --directory /srv/prepko/Pictures/icloud "$@"
     '';

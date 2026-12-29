@@ -29,6 +29,7 @@ in
     ../../home/dnslog.nix
     ../../home/agent-pick.nix
     ../../home/floorp
+    ../../home/cardputer
     inputs.sqlch.homeManagerModules.default
   ];
 

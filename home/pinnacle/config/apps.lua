@@ -6,7 +6,8 @@
 local M = {}
 
 -- The dial's tiles come from apps.yaml (categories.lua): the four on the half
--- sun, and per section the pinned apps in the order the file lists them.
+-- sun, and per section the pinned apps. The file's order only breaks ties: resolve
+-- puts the most launched first (launches.lua).
 local categories = require("categories")
 
 local function lists()
@@ -29,6 +30,7 @@ local function lists()
 end
 
 M.half, M.sections = lists()
+M.HALF = 4
 
 -- Pure: the launch command from a desktop entry's text, or nil. Only the
 -- [Desktop Entry] group counts: actions have their own Exec lines.
@@ -75,10 +77,36 @@ function M.command(id)
     end
 end
 
--- The lists with what this machine has: each app gains its command, and a
--- section with nothing in it drops out. `command` is for tests.
-function M.resolve(command)
+-- Pure: the list most launched first; a tie keeps the file's order.
+function M.by_use(list, counts)
+    local at, out = {}, {}
+    for i, a in ipairs(list) do at[a], out[i] = i, a end
+    table.sort(out, function(a, b)
+        local x, y = counts[a.id] or 0, counts[b.id] or 0
+        if x ~= y then return x > y end
+        return at[a] < at[b]
+    end)
+    return out
+end
+
+-- Pure: the half sun's tiles, the most launched of its own and every section's.
+-- Its own fill in until enough others have been opened.
+function M.half_by_use(half, sections, counts)
+    local pool, taken = {}, {}
+    for _, a in ipairs(half) do pool[#pool + 1], taken[a.id] = a, true end
+    for _, s in ipairs(sections) do
+        for _, a in ipairs(s.apps) do
+            if not taken[a.id] and (counts[a.id] or 0) > 0 then pool[#pool + 1], taken[a.id] = a, true end
+        end
+    end
+    return { table.unpack(M.by_use(pool, counts), 1, M.HALF) }
+end
+
+-- The lists with what this machine has, most used first: each app gains its
+-- command, and a section with nothing in it drops out. The arguments are for tests.
+function M.resolve(command, counts)
     command = command or M.command
+    counts = counts or require("launches").load()
     local seen = {}
     local function have(list)
         local out = {}
@@ -93,9 +121,11 @@ function M.resolve(command)
     local sections = {}
     for _, s in ipairs(M.sections) do
         local apps = have(s.apps)
-        if #apps > 0 then sections[#sections + 1] = { name = s.name, icon = s.icon, apps = apps } end
+        if #apps > 0 then
+            sections[#sections + 1] = { name = s.name, icon = s.icon, apps = M.by_use(apps, counts) }
+        end
     end
-    return have(M.half), sections
+    return M.half_by_use(have(M.half), sections, counts), sections
 end
 
 -- Each launch gets its own scope under app.slice, named the way desktops name

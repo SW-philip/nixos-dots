@@ -1,4 +1,4 @@
-# dest: retro/saturday-morning
+# dest: kid_and_henry/retro/saturday-morning
 # maxheight: 720
 # full Saturday-morning broadcasts with original commercials
 https://www.youtube.com/watch?v=8bclMpe2Npg  # Cartoon Network 2007 2:29

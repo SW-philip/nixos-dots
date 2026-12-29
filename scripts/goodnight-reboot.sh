@@ -8,6 +8,8 @@
 #            sweeps in a row (zombies that survive its nudge, D state; failed units don't count)
 #   blocks:  unreachable · a shutdown inhibitor · a build/backup/sync job · a live Sunshine stream ·
 #            battery below REBOOT_MIN_BATTERY, default 30 (a firmware hang with a flat battery is unrecoverable)
+# A host in REBOOT_MANUAL (default retro) is never rebooted from here, only reported as "manual":
+# retro went down for a reboot on 2026-12-29 and stayed down for four hours.
 # Page cache is deliberately not a reason: Linux fills it on purpose and gives it back on demand.
 #   GOODNIGHT_STATE=dir  state dir (default ~/.local/state/goodnight)
 #   REAPER_JSON=path     reaper's sweep result (default ~/.cache/reaper.json)
@@ -19,6 +21,7 @@ REBOOT_SWAP_PCT=${REBOOT_SWAP_PCT:-50}
 REBOOT_STRIKES=${REBOOT_STRIKES:-2}
 REBOOT_MIN_BATTERY=${REBOOT_MIN_BATTERY:-30}
 REBOOT_ORDER=${REBOOT_ORDER:-surface retro pi desktop}
+REBOOT_MANUAL=${REBOOT_MANUAL-retro}
 
 probe() {
   shopt -s nullglob
@@ -138,6 +141,7 @@ plan_host() {
   fi
 
   if (( ${#reasons[@]} == 0 )); then action=fine
+  elif [[ " $REBOOT_MANUAL " == *" $host "* ]]; then action=manual blocks=()
   elif (( ${#blocks[@]} == 0 )); then action=reboot
   else action="wait"; fi
   jq -n --arg h "$host" --arg a "$action" --argjson days "$uptime_days" --arg bat "$battery" \

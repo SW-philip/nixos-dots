@@ -37,9 +37,9 @@ case \$cmd in
   "cut -d. -f1 /proc/uptime") cat "\$T/uptime/\$host" 2>/dev/null || echo 99999; exit 0 ;;
   *nixos-version*) cat "\$T/rev/\$host" 2>/dev/null; exit 0 ;;
   *"/mnt/backup/btrbk/"*) n=\$(sed -E 's#.*btrbk/([a-z]+).*#\1#' <<<"\$cmd"); cat "\$T/btrbk/\$n" 2>/dev/null; exit 0 ;;
-  "cat /etc/goodnight/jobs.json"*) cat "\$T/jobs/\$host-system.json" 2>/dev/null; exit 0 ;;
-  *"/.config/goodnight/jobs.json"*) cat "\$T/jobs/\$host-user.json" 2>/dev/null; exit 0 ;;
-  *"start --wait"*) u=\${cmd##* }; u=\${u%.service}; echo "\$host \$u" >> "\$T/started.log"; exit \$(cat "\$T/units/\$host-\$u.rc" 2>/dev/null || echo 0) ;;
+  "cat /etc/goodnight/jobs.json"*) cat "\$T/jobs/\$host-system.json" 2>/dev/null || echo '{}'; exit 0 ;;
+  *"/.config/goodnight/jobs.json"*) cat "\$T/jobs/\$host-user.json" 2>/dev/null || echo '{}'; exit 0 ;;
+  *"start --wait"*) u=\${cmd##* }; u=\${u%.service}; [[ -e \$T/spy ]] && cp "\$T/state/current.json" "\$T/spied.json"; echo "\$host \$u" >> "\$T/started.log"; echo "\$cmd" >> "\$T/startcmd.log"; cat "\$T/units/\$host-\$u.err" 2>/dev/null; exit \$(cat "\$T/units/\$host-\$u.rc" 2>/dev/null || echo 0) ;;
   *"show -p Result -p ExecMainExitTimestamp"*) u=\${cmd##* }; u=\${u%.service}; cat "\$T/units/\$host-\$u.sd" 2>/dev/null; exit 0 ;;
   *"show -p Result -p InvocationID"*) u=\${cmd##* }; echo "Result=\$(cat "\$T/units/\$host-\$u" 2>/dev/null || echo success)"; echo "InvocationID=inv-\${u%.service}"; exit 0 ;;
   *"journalctl"*"_SYSTEMD_INVOCATION_ID=inv-"*) echo "last words of \${cmd#*inv-}"; exit 0 ;;
@@ -92,7 +92,7 @@ fresh_world() {
 }
 gn() { # args... ; runs goodnight against the fixture, prints combined output
   PATH="$T/bin:$PATH" GOODNIGHT_STATE="$T/state" GOODNIGHT_REPO="$T/repo" GOODNIGHT_WAKE_WAIT=0 GOODNIGHT_STREAM_WAIT=0 \
-    GOODNIGHT_AUDIT="$T/audit-stub" GOODNIGHT_NOTIFY=1 FLEET_JSON="$ROOT/hosts/inventory.json" \
+    GOODNIGHT_AUDIT="$T/audit-stub" GOODNIGHT_NOTIFY=1 GOODNIGHT_FLEET_STATUS="$T/fleet-status.json" FLEET_JSON="$ROOT/hosts/inventory.json" \
     bash "$SCRIPT" "$@" 2>&1
 }
 # a planner stub: canned plan per host from $T/plan/<host> (default fine)
@@ -279,5 +279,128 @@ out=$(GOODNIGHT_REBOOT=1 SETTLE=120 gnr run reboot)
 fresh_world; echo SWphil > "$T/me"; rm -f "$T/plan"/*; echo reboot > "$T/plan/desktop"; touch "$T/down/pi"
 out=$(GOODNIGHT_REBOOT=1 SETTLE=120 gnr run reboot)
 [[ ! -s $T/self-reboot.log ]] && echo "PASS: self: an unreachable pi still blocks" || { echo "FAIL: self rebooted with pi unreachable"; fail=1; }
+
+# ---- 10. live state and history ------------------------------------------------
+J=$T/state/jobs.json
+hist() { cat "$T"/state/history/*.json 2>/dev/null | jq -s "$1" -r; }
+jobs_world
+# the fake ssh copies current.json as a job starts, to see the run from inside
+touch "$T/spy"; out=$(gn run data); rm -f "$T/spy"
+assert_eq "now: current.json names the phase and job" "data desktop icloud-pull" "$(jq -r '"\(.phase.name) \(.job.host) \(.job.unit)"' "$T/spied.json")"
+[[ ! -e $T/state/current.json ]] && echo "PASS: now: gone after the run" || { echo "FAIL: now: current.json left behind"; fail=1; }
+assert_eq "history: one entry with phase and jobs" "1 ok false btrbk-daily,icloud-pull" "$(hist '"\(length) \(.[0].phases.data.status) \(.[0].interrupted) \([.[0].jobs[].unit] | join(","))"')"
+assert_eq "history: durations" "number number" "$(hist '"\(.[0].phases.data.secs | type) \(.[0].jobs[0].secs | type)"')"
+assert_has "now: last run" "$(gn now)" "last run finished"
+
+jobs_world; mkdir -p "$T/state"
+echo '{"pid":1,"boot_id":"gone","started":1700000000,"dry":false,"phases":["upkeep"],"phase":{"name":"upkeep","started":1700000000},"job":{"host":"pi","unit":"nix-gc","started":1700000000},"done":{},"jobs":[]}' > "$T/state/current.json"
+assert_has "now: a dead run is interrupted" "$(gn now)" "interrupted during upkeep (pi/nix-gc)"
+assert_eq "now --json: interrupted" "false true" "$(gn now --json | jq -r '"\(.running) \(.interrupted)"')"
+gn run data >/dev/null
+assert_eq "history: the next run files the dead one" "2 true" "$(hist '"\(length) \(.[0].interrupted)"')"
+
+fresh_world; mkdir -p "$T/state/history"
+for i in $(seq 100 170); do echo '{}' > "$T/state/history/20200101T000$i.json"; done
+gn run backups >/dev/null
+assert_eq "history: newest 60 kept" 60 "$(find "$T/state/history" -name '*.json' | wc -l)"
+
+jq -n --argjson p $$ --arg b "$(cat /proc/sys/kernel/random/boot_id)" --argjson t "$(date +%s)" \
+  '{pid: $p, boot_id: $b, started: $t, dry: false, phases: ["data"], phase: {name: "data", started: $t}, job: null, done: {}, jobs: []}' > "$T/state/current.json"
+assert_has "now: live" "$(gn now)" "running: data"
+
+# ---- 11. job records -------------------------------------------------------------
+job_state() { gn jobs --json | jq -r --arg k "$1" '.[] | select("\(.host)/\(.unit)" == $k) | .state'; }
+jobs_world; echo 3 > "$T/units/desktop-btrbk-daily.rc"; echo exit-code > "$T/units/desktop-btrbk-daily.service"
+gn run data >/dev/null
+assert_eq "record: failure" "exit-code null day data system" "$(jq -r '."desktop/btrbk-daily" | "\(.result) \(.ok) \(.every) \(.stage) \(.scope)"' "$J")"
+assert_eq "jobs: failed, ok, never" "failed ok never" "$(job_state desktop/btrbk-daily) $(job_state desktop/icloud-pull) $(job_state desktop/btrfs-scrub@-)"
+assert_has "jobs: table" "$(gn jobs)" "desktop/btrbk-daily"
+rm -f "$T/started.log"; out=$(gn log btrbk-daily)
+assert_has "log: the job's own journal" "$out" "last words of btrbk-daily"
+assert_has "log: newest run log" "$(gn log)" "jobs: desktop btrbk-daily"
+
+rm -f "$T/units/desktop-btrbk-daily.rc" "$T/started.log"; out=$(gn retry); rc=$?
+assert_eq "retry: only the failed job, rc 0" "desktop btrbk-daily 0" "$(cat "$T/started.log") $rc"
+assert_eq "retry: now ok" ok "$(job_state desktop/btrbk-daily)"
+rm -f "$T/started.log"; assert_has "retry: nothing failed" "$(gn retry)" "nothing to retry"
+gn retry icloud-pull >/dev/null; assert_eq "retry: a named job runs whatever its state" "desktop icloud-pull" "$(cat "$T/started.log")"
+assert_has "retry: a user job starts in the user manager" "$(tail -n1 "$T/startcmd.log")" "systemctl --user start"
+gn retry btrbk-daily >/dev/null
+[[ $(tail -n1 "$T/startcmd.log") != *--user* ]] && echo "PASS: retry: a system job does not" || { echo "FAIL: retry: system job started with --user"; fail=1; }
+gn retry nope >/dev/null; assert_eq "retry: unknown job, rc 2" 2 $?
+( flock 8; gn retry icloud-pull > "$T/retry.out"; echo $? > "$T/retry.rc" ) 8>"$T/state/lock"
+assert_eq "retry: refuses while a run holds the lock" 1 "$(cat "$T/retry.rc")"
+
+echo '{"icloud-pull":{"every":"day","stage":"data"}}' > "$T/jobs/desktop-system.json"; rm "$T/jobs/desktop-user.json"
+jq '. + {"desktop/legacy": {ok: 5}, "retro/away": {ok: 5}}' "$J" > "$J.x" && mv "$J.x" "$J"; touch "$T/down/retro"
+gn run wake data >/dev/null
+assert_eq "record: dropped jobs go, an unreachable host's stay" "desktop/icloud-pull pi/git-maintain pi/nix-gc retro/away" "$(jq -r 'keys | join(" ")' "$J")"
+
+echo '{"ok":5}' | jq '{"desktop/retired": .} + $j[0]' --slurpfile j "$J" > "$J.x" && mv "$J.x" "$J"; rm -f "$T/started.log"
+assert_has "retry: a retired job is dropped, not run" "$(gn retry retired)" "no longer one of desktop's jobs"
+[[ ! -e $T/started.log && $(jq 'has("desktop/retired")' "$J") == false ]] && echo "PASS: retry: nothing started" || { echo "FAIL: retry: retired job ran or stayed"; fail=1; }
+echo 1 > "$T/units/pi-nix-gc.rc"; echo "Failed to start nix-gc.service: Access denied" > "$T/units/pi-nix-gc.err"
+out=$(gn retry nix-gc); assert_eq "retry: refused start, rc 1" 1 $?
+assert_has "retry: says why it was refused" "$out" "NOT STARTED: Failed to start nix-gc.service: Access denied"
+[[ $out != *journalctl* ]] && echo "PASS: retry: no pointer to an empty journal" || { echo "FAIL: retry: $out"; fail=1; }
+
+# overdue: only once twice the interval has passed since it was first seen
+jobs_world; rm -f "$T/plan"/*; echo reboot > "$T/plan/desktop"
+GOODNIGHT_REBOOT=1 gnr run reboot long >/dev/null
+assert_eq "overdue: a new job waiting is fine" ok "$(phase_status long)"
+jq '."desktop/btrfs-scrub@-".seen = 1' "$J" > "$J.x" && mv "$J.x" "$J"
+out=$(GOODNIGHT_REBOOT=1 gnr run reboot long)
+assert_eq "overdue: warns though it is made to wait" warn "$(phase_status long)"
+assert_has "overdue: says so" "$out" "desktop btrfs-scrub@-: overdue, never succeeded"
+
+# ---- 12. skip ----------------------------------------------------------------------
+jobs_world; gn run --dry-run data >/dev/null; gn skip btrbk-daily >/dev/null
+gn run --dry-run data >/dev/null
+assert_eq "skip: a dry run leaves it" "desktop/btrbk-daily" "$(cat "$T/state/skip")"
+out=$(gn run data)
+assert_eq "skip: the others run" "desktop icloud-pull" "$(cat "$T/started.log")"
+assert_has "skip: reported" "$out" "desktop btrbk-daily: skipped"
+rm -f "$T/started.log"; gn run data >/dev/null
+assert_eq "skip: used up, still due" "desktop btrbk-daily" "$(cat "$T/started.log")"
+gn skip icloud-pull >/dev/null; gn unskip icloud-pull >/dev/null
+assert_eq "unskip" "" "$(cat "$T/state/skip")"
+fresh_world; rm -f "$T/plan"/*; echo reboot > "$T/plan/pi"; echo reboot > "$T/plan/desktop"
+gn skip reboot >/dev/null; gnr run reboot >/dev/null
+assert_eq "skip reboot: a report-only run leaves it" reboot "$(cat "$T/state/skip")"
+GOODNIGHT_REBOOT=1 gnr run reboot >/dev/null
+assert_eq "skip reboot: nothing rebooted, used up" "skipped  " "$(phase_status reboot) $(cat "$T/reboot.log" "$T/self-reboot.log" 2>/dev/null) $(cat "$T/state/skip")"
+
+echo '{"pi/nix-gc":{"ok":5}}' > "$J"
+assert_eq "jobs: no known interval is not overdue" ok "$(job_state pi/nix-gc)"
+echo '{"pi/nix-gc":{},"desktop/nix-gc":{}}' > "$J"
+out=$(gn skip nix-gc); assert_eq "names: ambiguous is refused" 2 $?
+assert_has "names: lists the matches" "$out" "desktop/nix-gc pi/nix-gc"
+
+# ---- 13. status --------------------------------------------------------------------
+fresh_world; assert_has "status: no report" "$(gn status)" "no report yet"
+jobs_world; echo 3 > "$T/units/desktop-btrbk-daily.rc"; echo exit-code > "$T/units/desktop-btrbk-daily.service"
+gn run data backups >/dev/null
+mkdir -p "$T/state/audits/pi"
+echo '{"findings":[{"section":"Disk","level":"warn","text":"90% full"},{"section":"RAM","level":"pass","text":"fine"}]}' > "$T/state/audits/pi/20260102T030405.json"
+jq '. + {generated_at: 100, hosts: {pi: {status: "ok", ts: "20260102T030405", grade: "A (92/100) — System healthy.", new: [{level: "warn", section: "Disk", text: "90% full"}], resolved: 0, still: 0, unchecked: 0},
+  retro: {status: "unreachable", last_ok: "20260102T030405"}, surface: {status: "unreachable", last_ok: null}}}' "$T/state/report.json" > "$T/r" && mv "$T/r" "$T/state/report.json"
+echo '{"generated_at":200,"hosts":[{"host":"retro","up":true},{"host":"surface","up":false}]}' > "$T/fleet-status.json"
+out=$(gn status)
+assert_has "status: the failed phase" "$out" "[warn] data: 1 of 2 job(s) failed"
+assert_has "status: failed job, never ok" "$out" "failed  desktop/btrbk-daily: exit-code"
+assert_has "status: its last words" "$out" "| last words of btrbk-daily"
+assert_has "status: finding text, marked new" "$out" "~ NEW Disk: 90% full"
+assert_has "status: a host that is back" "$out" "last audited Fri Jan 02 03:04; up again"
+assert_eq "status: a host that is still away" "  surface  unreachable at the audit, last audited never" "$(grep '^  surface' <<<"$out")"
+rm -f "$T/units/desktop-btrbk-daily.rc"; gn retry >/dev/null; out=$(gn status)
+assert_has "status: a retry clears it" "$out" "failed, all fine since"
+[[ $out != *"last words"* ]] && echo "PASS: status: no stale words" || { echo "FAIL: status: $out"; fail=1; }
+
+fresh_world; rm -f "$T/plan"/*; echo manual > "$T/plan/retro"
+GOODNIGHT_REBOOT=1 gnr run reboot >/dev/null
+assert_eq "manual reboot: never rebooted" "ok " "$(phase_status reboot) $(cat "$T/reboot.log" 2>/dev/null)"
+assert_has "manual reboot: summary" "$(jq -r .phases.reboot.summary "$T/state/report.json")" "needs a reboot by hand: retro"
+jq '.hosts = {retro: {status: "unreachable", last_ok: null}}' "$T/state/report.json" > "$T/r" && mv "$T/r" "$T/state/report.json"
+assert_has "manual reboot: status says so" "$(gn status)" "~ needs a reboot by hand (test)"
 
 exit $fail

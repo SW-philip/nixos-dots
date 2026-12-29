@@ -70,17 +70,21 @@ in
     };
 
     systemd.user.timers.radar-cache = {
+      # Started with the session, not at boot: a run before the compositor exports
+      # WAYLAND_DISPLAY is skipped, and OnUnitActiveSec then never arms.
       Unit = {
         Description = "Weather radar cache timer";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
       };
       Timer = {
-        OnBootSec = "2min";
+        OnActiveSec = "1min";
         OnUnitActiveSec = "30min";
         AccuracySec = "1min";
         Persistent = true;
       };
       Install = {
-        WantedBy = [ "timers.target" ];
+        WantedBy = [ "graphical-session.target" ];
       };
     };
   };

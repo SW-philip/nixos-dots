@@ -1,6 +1,7 @@
 { pkgs, lib, allThemes, inventory, ... }:
 let
   p = allThemes.slate-lavender.palette;
+  retroMenu = import ../../lib/retro-menu.nix { inherit pkgs p; };
   # Moonlight hard-codes the page background its "starting stream" screen and
   # error dialogs sit on; --replace-fail makes a version bump that moves it break the build.
   moonlight = pkgs.moonlight-qt.overrideAttrs (old: {
@@ -48,7 +49,7 @@ let
 
   # "christmas" dresses the menu like Jellyfin's custom CSS (assets/jellyfin/christmas.css):
   # night sky, a red bar hung with lights, ribboned tiles. null after the holidays.
-  season = "christmas";
+  season = null;
 
   # The woff2 Jellyfin's CSS inlines, as a TTF fontconfig can hand to GTK.
   christmasFont = pkgs.runCommand "mountains-of-christmas" {
@@ -140,59 +141,16 @@ let
     .hint { font-size: 22px; color: #cfe3d4; }
   '';
 
-  plainCss = ''
-    window { background: ${p.NIGHT}; }
-    button.tile {
-      min-width: 520px;
-      min-height: 320px;
-      border-radius: 28px;
-      border: 4px solid transparent;
-      background: ${p.DUSK};
-      background-image: none;
-      box-shadow: none;
-      outline: none;
-      transition: background 120ms, border-color 120ms;
-    }
-    button.tile:focus, button.tile:focus-visible {
-      background: ${p.FADE};
-      border-color: ${p.SUN};
-    }
-    .name { font-size: 64px; font-weight: 600; color: ${p.LIGHT}; }
-    .blurb { font-size: 26px; color: ${p.HAZE}; }
-    .status { font-size: 28px; color: ${p.STAR}; min-height: 36px; }
-    .hint { font-size: 22px; color: ${p.HAZE}; }
-  '';
-
-  menuCss = pkgs.writeText "retro-menu.css" (if season == "christmas" then christmasCss else plainCss);
-
-  menu = pkgs.stdenvNoCC.mkDerivation {
-    pname = "retro-menu";
-    version = "1";
-    dontUnpack = true;
-    nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
-    buildInputs = [ pkgs.gtk4 (pkgs.python3.withPackages (ps: [ ps.pygobject3 ps.evdev ])) ];
-    installPhase = ''
-      install -Dm755 ${../../scripts/retro-menu.py} $out/bin/retro-menu
-      patchShebangs $out/bin
-    '';
-    preFixup = ''
-      gappsWrapperArgs+=(
-        --set RETRO_MENU_CSS ${menuCss}
-        --set RETRO_PEGASUS ${pegasus}
-        --set RETRO_DESKTOP ${desktop}
-        --set RETRO_JELLYFIN ${jellyfin}
-        --set RETRO_STREAM_QUIT ${streamQuit}
-        ${lib.optionalString (season != null) "--set RETRO_MENU_FESTIVE 1"}
-      )
-    '';
+  menu = retroMenu.mkMenu {
+    apps = [
+      { name = "Play"; blurb = "Games, streamed from desktop"; command = "${pegasus}"; streamed = true; }
+      { name = "Watch"; blurb = "Movies, shows and live TV"; command = "${jellyfin}"; }
+      { name = "Desktop"; blurb = "Your PC, on the big screen"; command = "${desktop}"; streamed = true; }
+    ];
+    css = if season == "christmas" then christmasCss else retroMenu.plainCss;
+    env = { RETRO_STREAM_QUIT = "${streamQuit}"; }
+      // lib.optionalAttrs (season != null) { RETRO_MENU_FESTIVE = "1"; };
   };
-
-  # A crashed menu just restarts. The loop ends with its sway ($PPID): logind keeps
-  # a closed session's processes, and an orphaned loop put a stale menu (old
-  # launchers, reading the same pads) on the next session's socket.
-  menuLoop = pkgs.writeShellScript "retro-menu-loop" ''
-    while kill -0 "$PPID" 2>/dev/null; do ${menu}/bin/retro-menu; sleep 1; done
-  '';
 
   # No bindings at all: nothing on a pad or a stray keyboard can open, move or
   # close a window. Every window is fullscreen, so whichever app is running
@@ -207,7 +165,7 @@ let
     # The HDMI 1.4 port can't do 4K60 and the TV's preferred mode is 4K30.
     output * mode 1920x1080@60Hz
     for_window [app_id=".*"] fullscreen enable
-    exec ${menuLoop}
+    exec ${retroMenu.mkLoop menu}
   '';
 
   # greetd's PAM session has a minimal PATH, so everything here is by store path.

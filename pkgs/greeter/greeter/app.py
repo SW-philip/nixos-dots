@@ -1,7 +1,6 @@
 """GTK4 greeter window — flat, matches the hyprlock lock screen."""
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from importlib import resources
@@ -10,7 +9,9 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+gi.require_version("Gdk", "4.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 try:
     gi.require_version("Gtk4LayerShell", "1.0")
@@ -21,19 +22,18 @@ except (ValueError, ImportError):
 
 from .clock import clock_text, date_text
 from .colors import css_rgba, hex_to_rgb
-from .mark import tint_svg
+from .info import battery_text, weather_text
+from .mark import scene_svg
 from .palette import Palette
 from .sessions import pinned_index
 from .snark import pick_snark_line
 
-WALLPAPER = "/run/greeter/wallpaper-img"
-NIX_MARK_PX = 48.0
-_SCRIM_PAD = 20       # px (× field_scale) of band around the mark/clock/date
-_AUTH_BLOCK_PX = 180  # rough height of the user+password+session+status stack;
-                      # only used to bias the band onto the screen centre — tune
-                      # if the band reads high or low
+WEATHER = Path("/run/greeter/weather.json")  # modules/greetd.nix copies it in
+_EDGE = 46         # px from the screen's edge to the clock, battery and power buttons
+_AUTH_BOTTOM = 76  # px below the user/password/session stack
+_SQUEEZED_PX = 700  # a window this short has a keyboard under it
 _CLOCK_TICK_S = 10
-_WIDGET_SHRINK = 0.8  # fields/chips/power buttons vs the clock band, both × field_scale
+_WIDGET_SHRINK = 0.8  # fields/chips/power buttons vs the clock, both × field_scale
 
 
 def _css_rgb(hex_color: str) -> str:
@@ -97,12 +97,9 @@ class GreeterWindow(Gtk.ApplicationWindow):
         css = f"""
         .root  {{ background-color: {_css_rgb(p.ground)}; }}
         label  {{ color: {_css_rgb(p.ink)}; }}
-        .clock {{ color: {_css_rgb(p.ink)}; font-size: {px(96)}px; font-weight: 600;
-                  text-shadow: 0 0 {px(24)}px {css_rgba(p.ground, 0.9)}, 0 {px(2)}px {px(8)}px {css_rgba(p.ground, 0.95)}; }}
-        .date  {{ color: {_css_rgb(p.date)}; font-size: {px(32)}px;
-                  text-shadow: 0 0 {px(12)}px {css_rgba(p.ground, 0.95)}; }}
-        .scrim {{ padding: {px(_SCRIM_PAD)}px 0; }}
-        .scrim image {{ -gtk-icon-shadow: 0 0 {px(10)}px {css_rgba(p.ground, 0.95)}; }}
+        .clock {{ color: {_css_rgb(p.ink)}; font-size: {px(56)}px; font-weight: 600; }}
+        .info  {{ color: {_css_rgb(p.ink)}; font-size: {px(24)}px; }}
+        .clock, .info {{ text-shadow: 0 0 {px(12)}px {css_rgba(p.ground, 0.6)}; }}
         .field, .chip, .pbtn {{
             background-image: none;
             background-color: {_css_rgb(p.field)};
@@ -131,57 +128,60 @@ class GreeterWindow(Gtk.ApplicationWindow):
             Gdk.Display.get_default(), provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-    def _nix_mark_path(self) -> str:
-        """The shared nix-flake SVG recoloured to the palette's muted ink
-        (HAZE role, self.palette.date), written to the runtime dir. Falls
-        back to the untinted asset on any read/write error."""
-        src = resources.files("greeter") / "assets" / "nix-flake.svg"
+    def _scene_texture(self, h, *place):
+        # Three times as wide as high: with the keyboard up the window is short and wide,
+        # and a cover fit must still crop the sides, never the mark.
+        src = resources.files("greeter") / "assets" / "horizn-mark.svg"
+        out = Path(GLib.get_user_runtime_dir()) / "greeter-horizn-scene.svg"
+        out.write_text(scene_svg(src.read_text(), self.palette, h * 3, h, *place))
+        return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file(str(out)))
+
+    def _scene(self) -> Gtk.Widget:
+        """The horizn picture; a flat ground if it can't be drawn."""
         try:
-            svg = tint_svg(src.read_text(), self.palette.date)
-            out = Path(GLib.get_user_runtime_dir()) / "greeter-nix-mark.svg"
-            out.write_text(svg)
-            return str(out)
-        except OSError as e:
-            print(f"greeter: nix-mark tint failed ({e}); using untinted asset",
-                  file=sys.stderr)
-            return str(src)
+            full = self._scene_texture(1824 if self.windowed or self.scale > 1 else 1080)
+            squeezed = self._scene_texture(1080, 0.50, 0.32) if self.windowed else full
+        except (OSError, GLib.Error) as e:
+            print(f"greeter: no horizn scene ({e})", file=sys.stderr)
+            return Gtk.Box(hexpand=True, vexpand=True)
+        scene = Gtk.Picture.new_for_paintable(full)
+        scene.set_can_shrink(True)
+        scene.set_content_fit(Gtk.ContentFit.COVER)
+        if self.windowed:
+            def fit(_surface, _w, h):
+                scene.set_paintable(squeezed if h < _SQUEEZED_PX else full)
+            self.connect("realize", lambda _w: self.get_surface().connect("layout", fit))
+        return scene
 
     def _build(self):
         s = self.field_scale
+        edge = round(_EDGE * s)
 
-        # ── band layer: mark + clock + date, full-bleed scrim, screen-centred ──
-        band = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=round(14 * s))
-        band.add_css_class("scrim")
-        band.set_halign(Gtk.Align.FILL)      # full-bleed width
-        band.set_valign(Gtk.Align.CENTER)    # centred on the screen
+        def label(css):
+            lbl = Gtk.Label(xalign=0)
+            lbl.add_css_class(css)
+            return lbl
 
-        mark = Gtk.Image.new_from_file(self._nix_mark_path())
-        mark.set_pixel_size(round(NIX_MARK_PX * self.scale))
-        mark.set_halign(Gtk.Align.CENTER)
-        band.append(mark)
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=round(4 * s))
+        info.set_halign(Gtk.Align.START)
+        info.set_valign(Gtk.Align.END)
+        info.set_margin_start(edge)
+        info.set_margin_bottom(edge)
+        self.clock_lbl, self.date_lbl, self.weather_lbl = label("clock"), label("info"), label("info")
+        for lbl in (self.clock_lbl, self.date_lbl, self.weather_lbl):
+            info.append(lbl)
 
-        self.clock_lbl = Gtk.Label(label=clock_text())
-        self.clock_lbl.add_css_class("clock")
-        self.clock_lbl.set_halign(Gtk.Align.CENTER)
-        band.append(self.clock_lbl)
+        self.battery_lbl = label("info")
+        self.battery_lbl.set_halign(Gtk.Align.END)
+        self.battery_lbl.set_valign(Gtk.Align.START)
+        self.battery_lbl.set_margin_end(edge)
+        self.battery_lbl.set_margin_top(edge)
+        self.tick_clock()
 
-        self.date_lbl = Gtk.Label(label=date_text())
-        self.date_lbl.add_css_class("date")
-        self.date_lbl.set_halign(Gtk.Align.CENTER)
-        band.append(self.date_lbl)
-
-        # ── auth layer: chips + password + status, just below the band ──
-        # valign=center only shifts a widget down by margin_top/2, so clearing
-        # the band (half of it below centre) plus the auth block's own height
-        # needs the full sum, not half.
-        band_h = round(NIX_MARK_PX * self.scale
-                       + (14 + 96 + 14 + 32) * s
-                       + 2 * _SCRIM_PAD * s)
         auth = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=round(14 * s))
         auth.set_halign(Gtk.Align.CENTER)
-        auth.set_valign(Gtk.Align.CENTER)
-        # +24*s == 2× the ~12px band→auth gap (valign=CENTER applies half of margin_top)
-        auth.set_margin_top(band_h + round(_AUTH_BLOCK_PX * s * _WIDGET_SHRINK) + round(24 * s))
+        auth.set_valign(Gtk.Align.END)
+        auth.set_margin_bottom(round((_EDGE if self.windowed else _AUTH_BOTTOM) * s))
 
         self.user_btn = Gtk.Button(label=f"{self.users[self.user_idx]}  ▾")
         self.user_btn.add_css_class("chip")
@@ -217,35 +217,17 @@ class GreeterWindow(Gtk.ApplicationWindow):
         auth.append(self.session_btn)
         self._sync_pin()
 
-        # ── overlay: wallpaper (or .root ground) · band · auth · power ──
         overlay = Gtk.Overlay()
         overlay.add_css_class("root")
-        if os.path.exists(WALLPAPER):
-            paper = Gtk.Picture.new_for_filename(WALLPAPER)
-            paper.set_can_shrink(True)
-            paper.set_content_fit(Gtk.ContentFit.COVER)
-            overlay.set_child(paper)
-        else:
-            overlay.set_child(Gtk.Box(hexpand=True, vexpand=True))
-        if self.windowed:
-            # The window can lose half its height to a keyboard, so one centred
-            # column: the offsets above assume the whole screen.
-            band.remove_css_class("scrim")
-            auth.set_margin_top(round(14 * s))
-            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            column.set_valign(Gtk.Align.CENTER)
-            column.append(band)
-            column.append(auth)
-            overlay.add_overlay(column)
-        else:
-            overlay.add_overlay(band)
-            overlay.add_overlay(auth)
+        overlay.set_child(self._scene())
+        for layer in (info, self.battery_lbl, auth):
+            overlay.add_overlay(layer)
 
         power = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=round(10 * s))
         power.set_halign(Gtk.Align.END)
         power.set_valign(Gtk.Align.END)
-        power.set_margin_end(round(18 * s))
-        power.set_margin_bottom(round(16 * s))
+        power.set_margin_end(edge)
+        power.set_margin_bottom(edge)
         for label, cmd in (("⏻", ["systemctl", "poweroff"]),
                            ("⟳", ["systemctl", "reboot"])):
             b = Gtk.Button(label=label)
@@ -258,6 +240,9 @@ class GreeterWindow(Gtk.ApplicationWindow):
     def tick_clock(self):
         self.clock_lbl.set_label(clock_text())
         self.date_lbl.set_label(date_text())
+        for lbl, text in ((self.weather_lbl, weather_text(WEATHER)), (self.battery_lbl, battery_text())):
+            lbl.set_label(text)
+            lbl.set_visible(bool(text))
         return GLib.SOURCE_CONTINUE
 
     def _sync_pin(self):

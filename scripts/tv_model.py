@@ -47,6 +47,14 @@ def day(lineup, record):
             at += cost[step]
         return out
     end = record["until"] * 60
+    if "movie" in record:
+        film = min(record["movieMins"], end - at)
+        out.append((at, "main", film))
+        at += film
+        while at + episode <= end:
+            out.append((at, "main", episode))
+            at += episode
+        return out + ([(at, "pad", end - at)] if end - at > 0.5 else [])
     budget = 0.95 * (end - at)
     per_round = sum(cost[s] for s in pattern)
     steps = pattern * int(budget // per_round)

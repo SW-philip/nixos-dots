@@ -23,8 +23,6 @@ in
 
   boot.extraModprobeConfig = ''
     options snd_hda_intel power_save=1 power_save_controller=Y
-    # bluetooth disable_ertm is deliberately unset here: tetherd needs L2CAP
-    # ERTM for iPhone Messages/Contacts (MAP/PBAP).
   '';
 
   # ACTION=="add" alone covers this: systemd-udevd replays "add" for every

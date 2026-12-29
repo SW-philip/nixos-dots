@@ -26,6 +26,7 @@ in
       "i2c"
       "bluetooth"
       "lp"
+      "dialout" # USB serial (ESP32 boards)
     ];
     openssh.authorizedKeys.keys = [
       # Passphrase-protected interactive keys, kept as a break-glass path.

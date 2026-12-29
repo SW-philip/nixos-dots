@@ -149,7 +149,7 @@ check("every dial tile has a glyph and a label", (function()
     return true
 end)())
 check("a section keeps the yaml's order", dial.sections[3].name == "Media" and dial.sections[3].apps[1].id == "mpv"
-    and dial.sections[3].apps[5].id == "koreader")
+    and dial.sections[3].apps[4].id == "rocks.koreader.KOReader")
 
 -- browsers, and words in the middle of others
 check("chrome finds google-chrome, installed or not", categories.known(cats, "chrome") == "google-chrome")

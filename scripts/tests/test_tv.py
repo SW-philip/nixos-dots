@@ -32,12 +32,12 @@ class Tv(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.t = Path(tmp.name)
-        for d in ("bin", "lists", "media/bumpers/crafts", "media/television"):
+        for d in ("bin", "lists", "media/bumpers/kids/crafts", "media/television"):
             (self.t / d).mkdir(parents=True)
         for name, text in (("yt-dlp", FAKE_YTDLP), ("ffprobe", "#!/bin/sh\necho 600\n")):
             (self.t / "bin" / name).write_text(text)
             (self.t / "bin" / name).chmod(0o755)
-        (self.t / "media/bumpers/crafts/a.mkv").write_text("x")
+        (self.t / "media/bumpers/kids/crafts/a.mkv").write_text("x")
         for name in ("nh", "git"):
             (self.t / "bin" / name).write_text(f'#!/bin/sh\necho {name} "$@" >> "{self.t}/ran"\n'
                                                f'[ "$4" = --show-current ] && echo wip\n'
@@ -55,7 +55,7 @@ class Tv(unittest.TestCase):
                 "4": {"name": "Old Toons", "shows": ["Kept"]},
                 "21": {"name": "Movies", "grownups": True, "query": "type:movie"},
                 "22": {"name": "Sitcoms", "grownups": True, "shows": ["Cheers"]}},
-            "clips": {"crafts": {"folders": ["crafts"], "mins": 5.0},
+            "clips": {"crafts": {"folders": ["kids/crafts"], "mins": 5.0},
                       "songs": {"folders": ["x"], "mins": 2.0},
                       "vhsTrailers": {"folders": ["trailers"]}},
             "runtime": {"Bill Nye": {"eps": 1, "mins": 10.0}, "Gone": {"eps": 1, "mins": 10.0}}}))
@@ -64,7 +64,7 @@ class Tv(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", SCRIPT, *args], input=stdin, text=True, check=False,
                            capture_output=True, env={
                                **os.environ, "PATH": f"{self.t}/bin:{os.environ['PATH']}",
-                               "DEST_ROOT": f"{self.t}/media", "GROWN_ROOT": f"{self.t}/grown", "LIST_DIR": f"{self.t}/lists",
+                               "DEST_ROOT": f"{self.t}/media", "TV_ROOT": f"{self.t}/media/television", "GROWN_ROOT": f"{self.t}/grown", "LIST_DIR": f"{self.t}/lists",
                                "LINEUP": str(self.lineup), "LOG": f"{self.t}/log", **env})
         return r.returncode, r.stdout + r.stderr
 
@@ -113,17 +113,41 @@ class Tv(unittest.TestCase):
         self.assertIn("year", out)
 
     def test_clips_new_folder_and_air(self):
-        rc, out = self.tv("clips", "space-songs", PL, "--on", "songs")
+        rc, out = self.tv("clips", "kids/space-songs", PL, "--on", "songs")
         self.assertEqual(rc, 0, out)
-        self.assertTrue((self.t / "media/bumpers/space-songs/Clip.mkv").exists())
-        self.assertEqual(self.data()["clips"]["songs"]["folders"], ["x", "space-songs"])
+        self.assertTrue((self.t / "media/bumpers/kids/space-songs/Clip.mkv").exists())
+        self.assertEqual(self.data()["clips"]["songs"]["folders"], ["x", "kids/space-songs"])
 
     def test_clips_existing_folder_found_by_name(self):
         self.assertEqual(self.tv("clips", "crafts", PL)[0], 0)
-        self.assertIn("# dest: bumpers/crafts", (self.t / "lists/crafts.txt").read_text())
+        self.assertIn("# dest: bumpers/kids/crafts", (self.t / "lists/crafts.txt").read_text())
 
     def test_clip_folder_name_is_checked(self):
         self.assertEqual(self.tv("clips", "Space Songs", PL)[0], 1)
+
+    def test_new_clip_folder_needs_a_side(self):
+        rc, out = self.tv("clips", "space-songs", PL)
+        self.assertEqual(rc, 1)
+        self.assertIn("kids/space-songs or adults/space-songs", out)
+        self.assertEqual(self.fetched(), [])
+
+    def test_adults_clips_stay_off_kids_channels(self):
+        d = self.t / "media/bumpers/adults/office"
+        d.mkdir(parents=True)
+        (d / "a.mkv").write_text("x")
+        before = self.lineup.read_text()
+        rc, out = self.tv("air", "office", "songs")
+        self.assertEqual(rc, 1)
+        self.assertIn("Science!", out)
+        self.assertEqual(self.lineup.read_text(), before)
+
+    def test_same_name_on_both_sides_asks_which(self):
+        for side in ("kids", "adults"):
+            d = self.t / f"media/bumpers/{side}/christmas"
+            d.mkdir(parents=True)
+            (d / "a.mkv").write_text("x")
+        self.assertIn("kids/christmas or adults/christmas", self.tv("air", "christmas", "songs")[1])
+        self.assertEqual(self.tv("air", "kids/christmas", "songs")[0], 0)
 
     def test_air_uses_the_nfo_title(self):
         self.show("Frog & Toad (2023)", "Frog and Toad")
@@ -150,8 +174,8 @@ class Tv(unittest.TestCase):
         self.assertEqual(self.lineup.read_text(), before)
 
     def test_update_skips_deleted_folders_and_single_videos(self):
-        (self.t / "lists/crafts.txt").write_text(f"# dest: bumpers/crafts\nhttps://youtu.be/A\n{PL}&si=z  # x\n")
-        (self.t / "lists/gone.txt").write_text(f"# dest: bumpers/gone\n{PL}\n")
+        (self.t / "lists/crafts.txt").write_text(f"# dest: bumpers/kids/crafts\nhttps://youtu.be/A\n{PL}&si=z  # x\n")
+        (self.t / "lists/gone.txt").write_text(f"# dest: bumpers/kids/gone\n{PL}\n")
         rc, out = self.tv("update")
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.fetched(), [f"{PL}&si=z"])
@@ -177,9 +201,9 @@ class Tv(unittest.TestCase):
         self.assertEqual(list((self.t / "lists").iterdir()), [])
 
     def test_guided_clips(self):
-        rc, out = self.tv("add", PL, stdin="\nspace-songs\n2\n")
+        rc, out = self.tv("add", PL, stdin="\nkids/space-songs\n2\n")
         self.assertEqual(rc, 0, out)
-        self.assertIn("space-songs", self.data()["clips"]["songs"]["folders"])
+        self.assertIn("kids/space-songs", self.data()["clips"]["songs"]["folders"])
 
     def test_guided_without_answers(self):
         rc, out = self.tv("add")

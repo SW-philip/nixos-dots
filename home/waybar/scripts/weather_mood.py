@@ -125,16 +125,73 @@ def _marks(family, intensity, width, height, cells, length, seed):
                         alpha[i] = max(alpha[i], round(255 * peak * min(1.0, cover)))
     return alpha
 
+# Rain on the box and popovers: the rail's slashes (lean, length, spacing) with
+# soft edges, under a cloud bank. The picture lies over the text, so both stay faint.
+# intensity: (cloud peak alpha, streak peak alpha)
+STORMY = {"light": (0.22, 0.24), "medium": (0.30, 0.30), "heavy": (0.38, 0.36)}
+CLOUD_DEPTH = 120                    # px the bank has faded out by
+CLOUD_PATCH = (110, 46)
+CLOUD_SHADES = ((0.45, 1.0), (0.10, 0.8))  # (of the rain colour, of the peak): lit, then shadow
+# A light theme's rain colour is dark, and so is its text: thin the bank there.
+DARK_COLOUR, LIGHT_THEME_CLOUD = 0.4, 0.3
+STREAK_LENGTH, STREAK_HALF, STREAK_FEATHER = 13, 0.7, 1.1
+
+
+def _streaks(intensity, width, height, peak):
+    cell = RAIL_CELL.get(intensity, RAIL_CELL["medium"])
+    reach = STREAK_HALF + STREAK_FEATHER
+    alpha = [0.0] * (width * height)
+    rand = random.Random(f"rain {intensity} box")
+    for top in range(-STREAK_LENGTH, height, cell):
+        for left in range(0, width + int(STREAK_LENGTH * RAIN_LEAN), cell):
+            x, y = left + rand.random() * cell, top + rand.random() * cell
+            ex, ey = x - STREAK_LENGTH * RAIN_LEAN, y + STREAK_LENGTH
+            strength = peak * rand.uniform(0.6, 1.0)  # some drops nearer than others
+            for py in range(max(0, int(y - reach)), min(height, int(ey + reach + 1))):
+                for px in range(max(0, int(ex - reach)), min(width, int(x + reach + 1))):
+                    cover = (reach - _distance(px + 0.5, py + 0.5, x, y, ex, ey)) / (2 * STREAK_FEATHER)
+                    if cover > 0:
+                        i = py * width + px
+                        alpha[i] = max(alpha[i], strength * _smooth(min(1.0, cover)))
+    return alpha
+
+
+def _rain_box_png(intensity, rgb, width, height, strength):
+    cloud_peak, rain_peak = STORMY.get(intensity, STORMY["medium"])
+    if (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 < DARK_COLOUR:
+        cloud_peak *= LIGHT_THEME_CLOUD
+    banks = [(bytes(round(c * shade) for c in rgb), cloud_peak * share,
+              _noise(width, height, *CLOUD_PATCH, random.Random(f"bank {n}")))
+             for n, (shade, share) in enumerate(CLOUD_SHADES)]
+    streaks = _streaks(intensity, width, height, rain_peak)
+    pixels = bytearray(width * height * 4)
+    for y in range(height):
+        fade = max(0.0, 1 - y / CLOUD_DEPTH) ** 0.8
+        for x in range(width):
+            i = y * width + x
+            alpha, colour = streaks[i], list(rgb)
+            if fade:
+                for shade, peak, noise in banks:  # each bank goes over what's there
+                    a = peak * fade * (0.35 + 0.65 * _smooth(max(0.0, min(1.0, (noise[i] - 0.45) / 0.8))))
+                    both = a + alpha * (1 - a)
+                    if both:
+                        colour = [(s * a + c * alpha * (1 - a)) / both for s, c in zip(shade, colour)]
+                    alpha = both
+            pixels[i * 4:i * 4 + 4] = bytes((*(round(c) for c in colour), round(255 * alpha * strength)))
+    return _rgba_png(width, height, pixels)
+
 
 def overlay_png(family: str, intensity: str, colour: str, size=OVERLAY_SIZE,
                 small=False, variant=0, strength=1.0) -> bytes:
     """A transparent PNG of the sky in colour ("#rrggbb"): cloud or fog patches,
-    rain slashes or snow dots. small: a forecast tile. variant: a different
+    snow dots, a rain cloud over soft-edged streaks (hard slashes on a small tile). small: a forecast tile. variant: a different
     scatter of the same sky, so neighbouring tiles don't repeat.
     strength: scales the alpha, for a popover further down the rail from the weather icon."""
     width, height = size
     rgb = bytes.fromhex(colour.lstrip("#"))
     seed = f" {variant}" if variant else ""
+    if family == "rain" and not small:
+        return _rain_box_png(intensity, rgb, width, height, min(1.0, strength))
     if family in PATCH:
         alpha = _patches(family, intensity, width, height, (TILE_PATCH if small else PATCH)[family], seed)
     else:
@@ -193,11 +250,15 @@ def rail_png(family: str, intensity: str, colour: str, width: int, height: int, 
 
 
 def _png(width, height, rgb, alpha) -> bytes:
+    pixels = bytearray((rgb + b"\0") * (width * height))
+    pixels[3::4] = alpha
+    return _rgba_png(width, height, pixels)
+
+
+def _rgba_png(width, height, pixels) -> bytes:
     rows = bytearray()
     for py in range(height):
-        row = bytearray((rgb + b"\0") * width)
-        row[3::4] = alpha[py * width:(py + 1) * width]
-        rows += b"\0" + row
+        rows += b"\0" + pixels[py * width * 4:(py + 1) * width * 4]
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))

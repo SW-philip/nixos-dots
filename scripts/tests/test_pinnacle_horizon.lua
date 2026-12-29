@@ -77,49 +77,30 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
         for i = 2, #segs do if segs[i].a0 < segs[i - 1].a1 - 1e-9 then return false end end
         return #segs > 0 and segs[#segs].a1 - segs[1].a0 <= 360 + 1e-9
     end
-    local function hits_inside(g)
+    -- a press all over a segment's tile finds it, and nothing off the tile does
+    local function presses_right(g)
         for _, t in ipairs(all(g)) do
             if t.seg then
-                for _, sq in ipairs(horizon.segment_hits(g.band, t.seg, g.radius)) do
-                    for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-                        local x, y = sq.x + c[1] * sq.w, -(sq.y + c[2] * sq.h)
-                        local d, a = math.sqrt(x * x + y * y), math.deg(math.atan(y, x))
-                        a = t.seg.a0 + (a - t.seg.a0) % 360
-                        if d < g.band.ri or d > g.band.ro or a < t.seg.a0 or a > t.seg.a1 then return false end
-                    end
-                end
-            end
-        end
-        return true
-    end
-    -- every point well inside a segment's tile presses it: no seams between boxes
-    local function hits_cover(g)
-        local gap, room = horizon.HIT, horizon.HIT + 4
-        for _, t in ipairs(all(g)) do
-            if t.seg then
-                local boxes = horizon.segment_hits(g.band, t.seg, g.radius)
-                local mid = (g.band.ri + g.band.ro) / 2
-                for r = g.band.ri + room, g.band.ro - room, 1.5 do
-                    local pad = math.deg(room / r)
-                    for a = t.seg.a0 + pad, t.seg.a1 - pad, math.deg(1.5 / mid) do
+                for r = g.band.ri - 6, g.band.ro + 6, 3 do
+                    for a = t.seg.a0 - 4, t.seg.a1 + 4, 0.7 do
                         local x, y = r * math.cos(math.rad(a)), -r * math.sin(math.rad(a))
-                        local hit = false
-                        for _, b in ipairs(boxes) do
-                            if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then hit = true; break end
+                        local hit = horizon.inside(horizon.segment_outline(g.band, t.seg, g.radius), x, y)
+                        local pad = math.deg(8 / r)
+                        local deep = r > g.band.ri + 8 and r < g.band.ro - 8 and a > t.seg.a0 + pad and a < t.seg.a1 - pad
+                        local off = r < g.band.ri or r > g.band.ro or a < t.seg.a0 or a > t.seg.a1
+                        if (deep and not hit) or (off and hit) then
+                            return false, string.format("r %.1f a %.1f in %s..%s", r, a, t.seg.a0, t.seg.a1)
                         end
-                        if not hit then return false, string.format("%.1f,%.1f in %s..%s", x, y, t.seg.a0, t.seg.a1) end
                     end
                 end
             end
         end
         return true
     end
-    check("half: a segment presses all over" .. at, hits_cover(half))
-    check("full: a segment presses all over" .. at, hits_cover(sections))
+    check("half: a segment presses all over, and only there" .. at, presses_right(half))
+    check("full: a segment presses all over, and only there" .. at, presses_right(sections))
     check("half: its rim segments are apart" .. at, segments_apart(half))
     check("full: its rim segments are apart" .. at, segments_apart(sections))
-    check("half: a segment's presses land inside it" .. at, hits_inside(half))
-    check("full: a segment's presses land inside it" .. at, hits_inside(sections))
     check("a segment has an outline" .. at, select(2, horizon.segment_shape(half.band, half.apps[1].seg, half.radius, 2)) ~= nil)
     -- the plate's foot, pressed only inside it
     for _, g in ipairs({ half, sections }) do
@@ -128,45 +109,36 @@ for _, s in ipairs({ { 708, 1140 }, { 1088, 760 }, { 1316, 912 } }) do
         local c = plan and plan.foot.cap
         local where = (g.full and " full" or " half") .. at
         check("the foot has an outline" .. where, c and horizon.cap_shape(c, g.radius, 1) ~= nil)
-        local inside = c ~= nil
-        for _, r in ipairs(c and horizon.cap_hits(c, g.radius) or {}) do
-            for _, p in ipairs({ { r.x, r.y }, { r.x + r.w, r.y }, { r.x, r.y + r.h }, { r.x + r.w, r.y + r.h } }) do
-                if p[1] ^ 2 + p[2] ^ 2 > c.rp ^ 2 or p[2] < c.chord or (c.half and p[1] > 0) then inside = false end
+        local right = c ~= nil
+        for y = c and c.chord - 6 or 0, c and c.rp + 6 or -1, 2 do
+            for x = -c.rp - 6, c.rp + 6, 2 do
+                local d, hit = math.sqrt(x * x + y * y), horizon.inside(horizon.cap_outline(c, g.radius), x, y)
+                local off = d > c.rp or y < c.chord or (c.half and x > 0)
+                local deep = d < c.rp - 10 and y > c.chord + 1 and not (c.half and x > -1)
+                if (off and hit) or (deep and not hit) then right = false end
             end
         end
-        check("the foot's presses land inside it" .. where, inside)
-        local covered = c ~= nil
-        if c then
-            local hits = horizon.cap_hits(c, g.radius)
-            for y = c.chord + 1, c.rp - 10, 1 do
-                local hw = math.sqrt(math.max(0, (c.rp - 10) ^ 2 - y * y))
-                for x = -hw, c.half and -1 or hw, 1 do
-                    local hit = false
-                    for _, b in ipairs(hits) do
-                        if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then hit = true; break end
-                    end
-                    if not hit then covered = false end
-                end
-            end
-        end
-        check("the foot presses all over" .. where, covered)
-        -- parted into the two arrows, apart, with the words' own boxes above them
+        check("the foot presses all over, and only there" .. where, right)
+        -- parted into the two arrows, apart, with the words above them
         local function side(name) return { rp = c.rp, chord = c.chord, half = c.half, side = name } end
         local edge, start, area = -math.huge, math.huge, { prev = 0, next = 0 }
         for _, name in ipairs({ "prev", "next" }) do
             check(name .. " has an outline" .. where, horizon.cap_shape(side(name), g.radius, 1) ~= nil)
-            for _, b in ipairs(horizon.cap_hits(side(name), g.radius)) do
-                area[name] = area[name] + b.w * b.h
-                if name == "prev" then edge = math.max(edge, b.x + b.w) else start = math.min(start, b.x) end
+            for y = math.ceil(c.chord), c.rp, 2 do
+                for x = -c.rp, c.rp, 2 do
+                    if horizon.inside(horizon.cap_outline(side(name), g.radius), x, y) then
+                        area[name] = area[name] + 1
+                        if name == "prev" then edge = math.max(edge, x) else start = math.min(start, x) end
+                    end
+                end
             end
         end
         check("the arrows are apart" .. where, edge < start, edge .. " " .. start)
         check("the arrows are near enough the same size" .. where,
             math.min(area.prev, area.next) > 0.6 * math.max(area.prev, area.next), area.prev .. " " .. area.next)
-        local above = true
-        local story = horizon.story_hits(c, g.radius)
-        for _, b in ipairs(story) do if b.y + b.h > c.chord then above = false end end
-        check("the story's presses end above the arrows" .. where, above and #story > 0 and #story < 80, tostring(#story))
+        local function story(x, y) return horizon.inside(horizon.story_outline(c), x, y) end
+        check("the story's presses end above the arrows" .. where, story(-5, c.chord - 5)
+            and not story(-5, c.chord + 1) and not story(-c.rp, c.chord - 5))
         check("the words end above the foot" .. where, plan and plan.lines[#plan.lines].y - g.cy + plan.lh <= c.chord)
     end
     -- a section's plate: its name up top, Back its foot, room between for a line
@@ -233,7 +205,7 @@ check("an action's exec is not the app's",
 check("%% is a percent", parse("[Desktop Entry]\nExec=sh -c 'date +%%H'\n") == "sh -c 'date +%H'")
 
 local have = { floorp = "floorp", ["org.pegasus_frontend.Pegasus"] = "pegasus-fe", mpv = "mpv" }
-local half, sections = apps.resolve(function(id) return have[id] end)
+local half, sections = apps.resolve(function(id) return have[id] end, {})
 check("the half keeps what is installed", #half == 2 and half[1].command == "floorp" and half[2].label == "Games")
 local names = {}
 for _, sec in ipairs(sections) do names[#names + 1] = sec.name end
@@ -255,7 +227,7 @@ check("half: its apps, the parked, More, the quote", #tiles == 2 and parked and 
 token.full = true
 tiles, parked, hub, image, quote = horizon.items(token)
 check("full: the sections and the quote", #tiles == 3 and tiles[2].label == "Games" and tiles[2].msg.section == 2
-    and not parked and hub == nil and image == "slices_image" and quote)
+    and not parked and hub == nil and image == "full_image" and quote)
 token.section = 2
 tiles, parked, hub, image, quote = horizon.items(token)
 check("a section: its apps and Back, no quote", #tiles == 1 and tiles[1].label == "Pegasus" and tiles[1].msg.app == 1
@@ -381,9 +353,16 @@ check("a crescent is cut back, a gibbous filled out",
     and mask(0.9, 100).ellipse == "black" and mask(0.6, 100).ellipse == "white")
 check("quarters are straight down the middle", mask(0.25, 100).rx == 0)
 do
-    local grey, black = { red = 0.74, green = 0.78, blue = 0.86 }, { red = 0, green = 0, blue = 0 }
-    check("black reads on a bright accent", horizon.readable({ red = 0.95, green = 0.55, blue = 0.45 }, { grey, black }) == black)
-    check("grey reads on a dark accent", horizon.readable({ red = 0.2, green = 0.25, blue = 0.4 }, { grey, black }) == grey)
+    local dark = { LIGHT = "#e8e7e7", NIGHT = "#19110b", FADE = "#592b22", SUN = "#65d7c9", MOON = "#f1d78c",
+        STAR = "#f694c2", METEOR = "#f7c4bc" }
+    local function sum(hex) return tonumber(hex:sub(2, 3), 16) + tonumber(hex:sub(4, 5), 16) + tonumber(hex:sub(6, 7), 16) end
+    check("neighbouring buttons differ in colour", horizon.hue(dark, 1) ~= horizon.hue(dark, 2)
+        and horizon.hue(dark, 1) == horizon.hue(dark, 5) and horizon.hue(dark, nil) == nil)
+    for n = 1, 4 do
+        local rest, lit = horizon.look(dark, horizon.hue(dark, n)), horizon.look(dark, horizon.hue(dark, n), "hover")
+        check("button " .. n .. ": its rim is paler than its fill, and lightens lit",
+            sum(rest.rim_top) > sum(rest.top) and sum(lit.rim_top) > sum(rest.rim_top) and sum(lit.top) > sum(rest.top))
+    end
 end
 check("mixing goes the share of the way", horizon.mix("#000000", "#ffffff", 0.5) == "#808080"
     and horizon.mix("#102030", "#102030", 0.7) == "#102030")
@@ -396,6 +375,36 @@ do
         horizon.cap(nil, { rp = 180, chord = 60, half = false }, 200, 2.4)
     end)
     check("buttons render at a fractional scale", ok, tostring(err))
+end
+
+-- The login warm-up draws what a first tap will ask for: the tablet's screen at
+-- both its scales, and a plain sun to stand in until today's spots are drawn.
+do
+    local tmp = os.tmpname(); os.remove(tmp)
+    local dir = tmp .. "/pinnacle-horizon"
+    os.execute("mkdir -p '" .. dir .. "' && touch '" .. dir .. "/sunspots-" .. os.date("%Y%m%d") .. ".jpg'")
+    local real, drawn = os.getenv, {}
+    os.getenv = function(k) if k == "XDG_CACHE_HOME" then return tmp end return real(k) end
+    package.loaded["pinnacle.process"] = { spawn = function(a)
+        assert(#a[#a] < 128 * 1024, "shell argument too long: " .. #a[#a])
+        for f in a[#a]:gmatch("png:'([^']-)'%.%$%$") do drawn[#drawn + 1] = f:match("[^/]+$") end
+    end }
+    package.loaded["pinnacle.output"] = { get_all_enabled = function()
+        return { { name = "eDP-1", logical_size = function() return { width = 1440, height = 912 } end,
+            scale = function() return 2 end } }
+    end }
+    horizon.setup({})
+    os.getenv = real
+    os.execute("rm -rf '" .. tmp .. "'")
+    local function has(pattern)
+        for _, f in ipairs(drawn) do if f:match(pattern) then return true end end
+        return false
+    end
+    local stamp = os.date("%Y%m%d")
+    check("warm-up draws the desk scale", has("^sun%-" .. stamp .. "%-x200%-273%-.*half"))
+    check("warm-up draws the tablet scale", has("^sun%-" .. stamp .. "%-x240%-273%-.*half"))
+    check("warm-up draws a plain sun to fall back on", has("^sun%-x240%-273%-.*half"))
+    check("and its full disc", has("^sun%-x240%-232%-.*full"))
 end
 
 -- The views through Snowcap's real encoder: a field of the wrong shape only fails
@@ -415,25 +424,61 @@ for _, mode in ipairs({ { "half", false }, { "sections", true }, { "section", tr
         day = true, centre = { { kind = "news", glyph = "x", label = "NPR", text = "A headline about a thing", sub = "3 h ago",
             link = "https://x" }, { kind = "tips", text = "t", keys = "Mod + V" } }, pick = mode[4] or 1,
         half = half, sections = sections, parked = { { id = 1, app_id = "nemo" } },
-        half_image = "/x.png", full_image = "/x.png", slices_image = "/x.png", pill = function() return "/p.png" end,
+        half_image = "/x.png", full_image = "/x.png", pill = function() return "/p.png" end,
         segment = function() return "/s.png", { x = -10, y = -10, w = 20, h = 20 } end,
         cap = function() return "/c.png", { x = -10, y = 10, w = 20, h = 20 } end })
     local ok, err = pcall(pb.encode, ".snowcap.widget.v1.WidgetDef", W.widget_def_into_api(def))
     check(mode[1] .. " view encodes", ok, tostring(err))
+    check(mode[1] .. " view is one mouse area", def.mouse_area and def.mouse_area.child.stack ~= nil)
+end
+-- what a press finds: each button at its middle, the disc between them, outside off it
+do
+    local token = { w = 708, h = 1140, full = false, colors = theme.colors(nil), day = true, pick = 1, half = half,
+        sections = sections, parked = { { id = 1, app_id = "nemo" } }, half_image = "/x.png",
+        centre = { { kind = "tips", text = "t" }, { kind = "tips", text = "u" } },
+        segment = function() return "/s.png", { x = -10, y = -10, w = 20, h = 20 } end,
+        cap = function() return "/c.png", { x = -10, y = 10, w = 20, h = 20 } end }
+    horizon.view(token)
+    local g = horizon.geometry(708, 1140, false, #horizon.items(token), 1, false)
+    local function at(x, y) local t = horizon.target(token.targets, x, y); return t and t.key end
+    for i, t in ipairs(g.apps) do
+        check("app " .. i .. " is found at its middle", at(t.x + t.size / 2, t.y + t.size / 2) == "app" .. i)
+    end
+    check("the parked window is found", at(g.parked[1].x + g.parked[1].size / 2, g.parked[1].y + g.parked[1].size / 2) == "parked1")
+    check("the words are found", at(g.cx - 20, g.cy) == "story", at(g.cx - 20, g.cy))
+    check("off the disc closes", at(5, 5) == "outside")
+    check("between the buttons is the disc", at(g.disc.x + 1, g.cy) ~= "outside")
 end
 -- mid-spin, under the pointer and a press, and a search with its halo and a
 -- missing app: the turned pictures and the hover areas encode too
 do
     local a1, a2 = half[1], half[2]
     local def = horizon.view({ w = 708, h = 1140, full = true, colors = theme.colors(nil), day = false, pick = 1,
-        half = half, sections = sections, parked = {}, query = "zen", spin = 0.3, hot = "app1#1", down = "app1",
+        half = half, sections = sections, parked = {}, query = "zen", spin = 0.3, hot = "app1", down = "app1",
         matches = { a1 }, suggest = true, missing = "Zen isn't installed here",
         halo = { role = { a2 }, kind = { a1 }, chip = { index = 1, name = "Web" } },
-        half_image = "/x.png", full_image = "/x.png", slices_image = "/x.png",
+        half_image = "/x.png", full_image = "/x.png",
         segment = function() return "/s.png", { x = -10, y = -10, w = 20, h = 20 } end,
         cap = function() return "/c.png", { x = -10, y = 10, w = 20, h = 20 } end })
     local ok2, err2 = pcall(pb.encode, ".snowcap.widget.v1.WidgetDef", W.widget_def_into_api(def))
     check("a search mid-spin, hovered and pressed, encodes", ok2, tostring(err2))
+end
+-- drawn by Snowcap, where its client can: every ring button moves, by one key
+if W.animate then
+    local def = horizon.view({ w = 708, h = 1140, full = true, colors = theme.colors(nil), day = true, pick = 1, motion = 7,
+        half = half, sections = sections, parked = {}, full_image = "/y.png",
+        segment = function() return "/s.png", { x = -10, y = -10, w = 20, h = 20 } end,
+        cap = function() return "/c.png", { x = -10, y = 10, w = 20, h = 20 } end })
+    local ok3, bytes = pcall(pb.encode, ".snowcap.widget.v1.WidgetDef", W.widget_def_into_api(def))
+    check("a view in motion encodes", ok3, tostring(bytes))
+    local moving = 0
+    local function count(t)
+        if type(t) ~= "table" then return end
+        if t.animate then moving = moving + 1; assert(t.animate.key == 7) end
+        for _, v in pairs(t) do count(v) end
+    end
+    count(pb.decode(".snowcap.widget.v1.WidgetDef", bytes))
+    check("the disc, tiles and labels all move", moving == 1 + 2 * #sections, tostring(moving))
 end
 local rail = require("rail.view").rail(W, theme.colors(nil), theme.sizes, { side = "right", mid = true,
     tags = { { name = "1", active = true } }, clock = { hh = "18", mm = "42", dow = "Sun", day = "30" } })

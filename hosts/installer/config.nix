@@ -58,7 +58,7 @@ in
     pciutils usbutils lshw smartmontools nvme-cli
     rsync curl wget
   ];
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.experimental-features = [ "nix-command" "flakes" ]; # grade:host-specific
   # A serial shell too, for driving it from a VM; tty0 last keeps the screen primary.
   boot.kernelParams = [ "console=ttyS0,115200n8" "console=tty0" ];
 

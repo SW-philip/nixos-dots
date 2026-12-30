@@ -53,6 +53,17 @@ def test_moon_sits_inside_the_disc():
     assert _inside_disc(render.MOON_X, render.MOON_Y, render.MOON_R)
 
 
+def test_only_the_dot_on_the_i_and_os_are_gold():
+    fills = [p.get("fill") for p in ET.fromstring(render.name()).iter("{http://www.w3.org/2000/svg}path")]
+    # H o r, the i's stem and dot in either order, z n, O S
+    assert sorted(fills[3:5]) == sorted([render.MOON, render.SUN])
+    assert fills[:3] + fills[5:] == [render.MOON] * 5 + [render.SUN] * 2
+
+
+def test_name_is_narrower_than_the_disc():
+    assert float(ET.fromstring(render.name()).get("width")) < render.D
+
+
 def test_script_template_is_fully_filled():
     out = render.fill((HERE / "horizn.script").read_text())
     assert "@" not in out

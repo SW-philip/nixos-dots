@@ -1,8 +1,8 @@
 diff --git a/snowcap/api/lua/snowcap/widget.lua b/snowcap/api/lua/snowcap/widget.lua
-index 156b25da..066ed426 100644
+index 156b25da..18bc731d 100644
 --- a/snowcap/api/lua/snowcap/widget.lua
 +++ b/snowcap/api/lua/snowcap/widget.lua
-@@ -40,6 +40,19 @@
+@@ -40,6 +40,21 @@
  ---@field text_input snowcap.widget.TextInput?
  ---@field touch_area snowcap.widget.TouchArea?
  ---@field stack snowcap.widget.Stack?
@@ -19,10 +19,12 @@ index 156b25da..066ed426 100644
 +---@field center_y number?
 +---@field rotate boolean? Images in it turn too, rather than staying upright.
 +---@field fade boolean?
++---@field delay_ms number? How long after the key's start this one sets off.
++---@field ease_in number? How gently it sets off: 1 (the default) at full speed, 2 slowly.
  
  ---@class snowcap.widget.Stack
  ---@field children snowcap.widget.WidgetDef[]
-@@ -202,6 +215,7 @@ local content_fit = {
+@@ -202,6 +217,7 @@ local content_fit = {
  ---@field on_move (fun(point: snowcap.widget.mouse_area.MoveEvent): any)? Message to emit when the mouse move in the area.
  ---@field on_exit any? Message to emit when the mouse pointer exit the area.
  ---@field interaction snowcap.widget.mouse.Interaction? mouse.Interaction to use when hovering the area
@@ -30,7 +32,7 @@ index 156b25da..066ed426 100644
  ---@field package widget_id integer?
  
  ---@class snowcap.widget.mouse_area.Callbacks
-@@ -882,6 +896,7 @@ local function mouse_area_into_api(def)
+@@ -882,6 +898,7 @@ local function mouse_area_into_api(def)
          on_exit = def.on_exit ~= nil,
          interaction = def.interaction, --[[@as snowcap.widget.v1.MouseArea.Interaction]]
          widget_id = def.widget_id,
@@ -38,7 +40,7 @@ index 156b25da..066ed426 100644
      }
  end
  
-@@ -935,6 +950,22 @@ local function stack_into_api(def)
+@@ -935,6 +952,24 @@ local function stack_into_api(def)
      return { children = children }
  end
  
@@ -55,13 +57,15 @@ index 156b25da..066ed426 100644
 +        center_y = def.center_y,
 +        rotate = def.rotate,
 +        fade = def.fade,
++        delay_ms = def.delay_ms,
++        ease_in = def.ease_in,
 +    }
 +end
 +
  ---@param def snowcap.widget.WidgetDef
  ---@return snowcap.widget.v1.WidgetDef
  function widget.widget_def_into_api(def)
-@@ -974,6 +1005,9 @@ function widget.widget_def_into_api(def)
+@@ -974,6 +1009,9 @@ function widget.widget_def_into_api(def)
      if def.stack then
          def.stack = stack_into_api(def.stack)
      end
@@ -71,7 +75,7 @@ index 156b25da..066ed426 100644
  
      return def --[[@as snowcap.widget.v1.WidgetDef]]
  end
-@@ -1144,6 +1178,15 @@ function widget.stack(stack)
+@@ -1144,6 +1182,15 @@ function widget.stack(stack)
      }
  end
  
@@ -87,7 +91,7 @@ index 156b25da..066ed426 100644
  ---@private
  ---@lcat nodoc
  ---@param wgt snowcap.widget.WidgetDef
-@@ -1175,6 +1218,8 @@ function widget._traverse_widget_tree(wgt, callbacks, with_widget)
+@@ -1175,6 +1222,8 @@ function widget._traverse_widget_tree(wgt, callbacks, with_widget)
          for _, w in ipairs(wgt.stack.children or {}) do
              widget._traverse_widget_tree(w, callbacks, with_widget)
          end
@@ -97,7 +101,7 @@ index 156b25da..066ed426 100644
  end
  
 diff --git a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
-index a02b9362..72eb644a 100644
+index a02b9362..a15b37ac 100644
 --- a/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
 +++ b/snowcap/api/protobuf/snowcap/widget/v1/widget.proto
 @@ -170,6 +170,7 @@ message WidgetDef {
@@ -108,7 +112,7 @@ index a02b9362..72eb644a 100644
    }
  }
  
-@@ -178,6 +179,23 @@ message Stack {
+@@ -178,6 +179,27 @@ message Stack {
    repeated WidgetDef children = 1;
  }
  
@@ -127,12 +131,16 @@ index a02b9362..72eb644a 100644
 +  // Images in it turn too, rather than staying upright.
 +  bool rotate = 7;
 +  bool fade = 8;
++  // How long after the key's start this one sets off.
++  float delay_ms = 9;
++  // How gently it sets off: 1 (or unset) at full speed, 2 slowly.
++  float ease_in = 10;
 +}
 +
  message Text {
    string text = 1;
    optional Length width = 2;
-@@ -358,6 +376,16 @@ message MouseArea {
+@@ -358,6 +380,16 @@ message MouseArea {
    bool on_exit = 12;
    optional Interaction interaction = 13;
    optional uint32 widget_id = 14;
@@ -162,7 +170,7 @@ index abd80741..4a2a3b38 100644
      }
  }
 diff --git a/snowcap/src/api/widget/v1.rs b/snowcap/src/api/widget/v1.rs
-index d420fe42..75c10d9d 100644
+index d420fe42..df931499 100644
 --- a/snowcap/src/api/widget/v1.rs
 +++ b/snowcap/src/api/widget/v1.rs
 @@ -112,7 +112,10 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
@@ -225,7 +233,7 @@ index d420fe42..75c10d9d 100644
              });
  
              Some(f)
-@@ -704,6 +718,37 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+@@ -704,6 +718,43 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
  
              Some(f)
          }
@@ -239,6 +247,8 @@ index d420fe42..75c10d9d 100644
 +                center_y,
 +                rotate,
 +                fade,
++                delay_ms,
++                ease_in,
 +            } = *animate;
 +
 +            let child_widget_fn = child.and_then(|def| widget_def_to_fn(*def))?;
@@ -254,6 +264,10 @@ index d420fe42..75c10d9d 100644
 +                    center: iced::Vector::new(center_x, center_y),
 +                    rotate,
 +                    fade,
++                    delay: std::time::Duration::from_secs_f32(
++                        (delay_ms / 1000.0).clamp(0.0, 60.0),
++                    ),
++                    ease_in,
 +                }
 +                .into()
 +            });
@@ -263,7 +277,7 @@ index d420fe42..75c10d9d 100644
          widget_def::Widget::InputRegion(input_region) => {
              let widget::v1::InputRegion {
                  add,
-@@ -751,8 +796,20 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+@@ -751,8 +802,20 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
                  on_exit,
                  interaction,
                  widget_id,
@@ -284,7 +298,7 @@ index d420fe42..75c10d9d 100644
              let child_widget_fn = child.and_then(|def| widget_def_to_fn(*def));
  
              let f: ViewFn = Box::new(move || {
-@@ -864,7 +921,14 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
+@@ -864,7 +927,14 @@ pub fn widget_def_to_fn(def: WidgetDef) -> Option<ViewFn> {
                          mouse_area.interaction(iced::mouse::Interaction::from_api(interaction));
                  }
  
@@ -414,10 +428,10 @@ index 1d4b8d1c..64e12dfb 100644
  use iced::{Color, Theme, event::Status};
 diff --git a/snowcap/src/widget/animate.rs b/snowcap/src/widget/animate.rs
 new file mode 100644
-index 00000000..11d4a7a3
+index 00000000..d1f2d505
 --- /dev/null
 +++ b/snowcap/src/widget/animate.rs
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,380 @@
 +//! Motion drawn by Snowcap, in step with the output, from one description sent by the
 +//! client: the child starts turned about a point and faded, and settles into place.
 +
@@ -475,15 +489,24 @@ index 00000000..11d4a7a3
 +    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
 +}
 +
-+/// How far along `key` is, 0 to 1; 0 while it waits for its pictures.
-+fn progress(key: u64, duration: Duration) -> f32 {
++/// Sets off gently for a `gentle` above 1, and settles as `ease_out` does.
++fn ease(t: f32, gentle: f32) -> f32 {
++    ease_out(t.clamp(0.0, 1.0).powf(gentle.max(1.0)))
++}
++
++/// How far along `key` is, 0 to 1, for a widget that sets off `delay` after it starts;
++/// 0 while it waits for its pictures.
++fn progress(key: u64, delay: Duration, duration: Duration) -> f32 {
 +    CLOCKS.with_borrow(|clocks| {
 +        let Some(start) = clocks.get(&key).and_then(|clock| clock.start) else {
 +            return 0.0;
 +        };
 +        // The frame's own time, so that everything in it agrees
 +        let now = clocks[&key].frame.unwrap_or(start);
-+        let elapsed = now.saturating_duration_since(start).as_secs_f32();
++        let elapsed = now
++            .saturating_duration_since(start)
++            .saturating_sub(delay)
++            .as_secs_f32();
 +        (elapsed / duration.as_secs_f32().max(0.001)).min(1.0)
 +    })
 +}
@@ -526,6 +549,9 @@ index 00000000..11d4a7a3
 +    /// Whether pictures turn with it, or stay upright.
 +    pub rotate: bool,
 +    pub fade: bool,
++    /// How long after the key's start it sets off.
++    pub delay: Duration,
++    pub ease_in: f32,
 +}
 +
 +fn content_layout(layout: Layout<'_>) -> Layout<'_> {
@@ -580,8 +606,8 @@ index 00000000..11d4a7a3
 +                clock.start.is_some()
 +            })
 +        });
-+        let t = progress(self.key, self.duration);
-+        let angle = self.turn * (1.0 - ease_out(t));
++        let t = progress(self.key, self.delay, self.duration);
++        let angle = self.turn * (1.0 - ease(t, self.ease_in));
 +        // What fades in is out of sight until it starts; the rest is there, still turned
 +        let alpha = if self.fade { ease_out(t * 1.6) } else { 1.0 };
 +
@@ -652,7 +678,7 @@ index 00000000..11d4a7a3
 +    ) {
 +        if let Event::Window(iced::window::Event::RedrawRequested(now)) = event {
 +            tick(self.key, *now);
-+            if progress(self.key, self.duration) < 1.0 {
++            if progress(self.key, self.delay, self.duration) < 1.0 {
 +                shell.request_redraw();
 +            }
 +        }

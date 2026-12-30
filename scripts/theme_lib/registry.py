@@ -51,10 +51,10 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
 
     existing_sh = theme_dir / f"palette-{slug}.sh"
     if already and existing_sh.exists() and not force:
-        print(f"  ℹ️  Preserving existing palette for {slug} (use --force to regenerate)")
+        print(f"  Preserving existing palette for {slug} (use --force to regenerate)")
     else:
         for msg in legibility_problems(palette):
-            print(f"  ⚠️  {slug}: {msg}")
+            print(f"  {slug}: {msg}")
         sky = to_sky(palette)
         source_dict = raw_seeds if raw_seeds is not None else palette
         seeds = {k: source_dict[k] for k in SEED_KEYS if k in source_dict}
@@ -77,9 +77,9 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
                 check=False,
             )
             if result.returncode != 0:
-                print(f"⚠️  Wallpaper generation failed (exit {result.returncode})")
+                print(f"Wallpaper generation failed (exit {result.returncode})")
         except subprocess.TimeoutExpired:
-            print("⚠️  Wallpaper generation timed out after 60s, skipping")
+            print("Wallpaper generation timed out after 60s, skipping")
 
     return slug, already
 

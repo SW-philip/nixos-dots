@@ -5,31 +5,23 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-############################################################
-  # Initrd / Kernel modules
-  ############################################################
+  # ── Initrd / Kernel modules ──
   boot.initrd.availableKernelModules = [ "xhci_pci" "nvme" "usb_storage" "sd_mod" ];
   boot.initrd.kernelModules = [ ];
 
   boot.kernelModules = [ "kvm-intel" "coretemp" ];
 
-  ############################################################
-  # Kernel (linux-surface forced in features.nix)
-  ############################################################
+  # ── Kernel (linux-surface forced in features.nix) ──
   hardware.cpu.intel.updateMicrocode = true;
 
-  ############################################################
-  # TPM2
-  ############################################################
+  # ── TPM2 ──
   security.tpm2 = {
     enable = true;
     pkcs11.enable = true;
     tctiEnvironment.enable = true;
   };
 
-  ############################################################
-  # LUKS
-  ############################################################
+  # ── LUKS ──
   boot.initrd.luks.devices."cryptroot" = {
     device = "/dev/disk/by-uuid/de445ba9-d179-4470-a560-6c06f52a6481";
     allowDiscards = true;
@@ -39,9 +31,7 @@
     ];
   };
 
-  ############################################################
-  # Filesystems
-  ############################################################
+  # ── Filesystems ──
   fileSystems."/" = {
     device = "/dev/mapper/cryptroot";
     fsType = "btrfs";
@@ -74,13 +64,9 @@
     options = [ "fmask=0077" "dmask=0077" ];
   };
 
-  ############################################################
-  # Swap
-  ############################################################
+  # ── Swap ──
   swapDevices = [ ];
 
-  ############################################################
-  # Platform
-  ############################################################
+  # ── Platform ──
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 }

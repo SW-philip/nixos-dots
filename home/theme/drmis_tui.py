@@ -26,7 +26,7 @@ def scaffold_theme(name, family, extra_args=None):
     if result.returncode != 0:
         sys.exit(result.returncode)
     print(f"\nScaffolded: {dest}")
-    print(f"  run nrs to make the theme available")
+    print("  run nrs to make the theme available")
 
 
 def print_palette(slug):

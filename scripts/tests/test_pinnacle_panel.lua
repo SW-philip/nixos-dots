@@ -318,6 +318,16 @@ test("press: wifi ssid is quoted, bt mac validated, forget needs two clicks", fu
     eq(sec2.press({ act = "bt_forget", mac = "AA:BB:CC:DD:EE:FF" }, {}, ui).sh, "bluetoothctl remove AA:BB:CC:DD:EE:FF")
 end)
 
+test("wifi forget: one row per SSID, two clicks, only a saved one", function()
+    local st = { wifi_radio = false,
+        wifi_saved = read2.wifi_saved("aa-1:Cafe: Guest\nbb-2:Home\ncc-3:Home\n") }
+    eq(#st.wifi_saved, 2); eq(st.wifi_saved[1].ssid, "Cafe: Guest")
+    local ui = {}
+    eq(sec2.press({ act = "wifi_forget", ssid = "evil" }, st, ui), nil)
+    eq(sec2.press({ act = "wifi_forget", ssid = "Home" }, st, ui).redraw, true)
+    eq(sec2.press({ act = "wifi_forget", ssid = "Home" }, st, ui).sh, "nmcli con delete uuid bb-2 uuid cc-3")
+end)
+
 test("press: vpn only picks a listed row", function()
     local st = { vpn_script = "/v.sh", vpn = read2.vpn("    Canada\n") }
     eq(sec2.press({ act = "vpn", row = "evil" }, st, {}), nil)

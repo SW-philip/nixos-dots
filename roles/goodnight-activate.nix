@@ -15,12 +15,12 @@ in
 
   environment.systemPackages = [ activate ];
 
-  security.sudo.extraRules = [{
+  security.sudo.extraRules = [ {
     users = [ config.myConfig.user ];
     commands = [
       { command = "/run/current-system/sw/bin/goodnight-activate"; options = [ "NOPASSWD" ]; }
       # goodnight's reboot phase; sudoers matches the arguments exactly, so only a plain reboot
       { command = "/run/current-system/sw/bin/systemctl reboot"; options = [ "NOPASSWD" ]; }
     ];
-  }];
+  } ];
 }

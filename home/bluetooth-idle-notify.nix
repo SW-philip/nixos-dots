@@ -15,9 +15,7 @@ let
         bluetoothctl show | grep -q "Powered: yes"
       }
 
-      # See modules/bluetooth-idle-off.nix (git history) for why `jobs -rp`
-      # rather than `kill -0` and why the timer wraps sleep in its own trap —
-      # same pid-recycling and orphan-child hazards apply here.
+      # `jobs -rp` and the trap around sleep: see modules/bluetooth-idle-off.nix.
       cancel_timer() {
         if [[ -n "$timer_pid" ]] && jobs -rp | grep -qx "$timer_pid"; then
           kill "$timer_pid" 2>/dev/null || true

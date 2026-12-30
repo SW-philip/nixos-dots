@@ -1,4 +1,4 @@
-{ pkgs, lib, config, ... }:
+{ config, lib, pkgs, ... }:
 {
   myConfig.lockScreenScript = lib.mkDefault (import ./launcher.nix { inherit pkgs; });
 

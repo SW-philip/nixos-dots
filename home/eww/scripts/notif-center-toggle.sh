@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Toggle the eww notif-center on the focused output; the flag file gates notif-controls feed. EWW, NIRI, JQ, NOTIF_HISTORY_BIN come from the Nix wrapper.
+# no pipefail: grep -q quits early, and the SIGPIPE would turn a match into a failure
+set -u
 : "${EWW:?}"
 flag="${XDG_RUNTIME_DIR:-/tmp}/notif-center-open"
 # `eww open` with no daemon becomes an unmanaged daemon itself, and eww.service then dies on "already running".

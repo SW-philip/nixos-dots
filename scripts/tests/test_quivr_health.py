@@ -118,7 +118,7 @@ class Sampler(unittest.TestCase):
                 f.write("#!/bin/sh\n" + body)
             os.chmod(p, 0o755)
         shim("systemctl", "echo 'bad.service loaded failed failed Bad thing'\n")
-        shim("journalctl", "printf 'boom\\nboom\\nother\\n'\n")
+        shim("journalctl", "printf 'boom\\nboom\\nother\\nNo matching connection for device\\n'\n")
         shim("lsblk", "echo '/dev/sda disk'; echo '/dev/zram0 disk'; echo '/dev/sda1 part'\n")
         shim("findmnt", "echo '/dev/x[/@] /'; echo '/dev/x[/@nix] /nix'\n")
         shim("sudo", "case $3 in smart) printf 'SMART overall-health self-assessment test result: PASSED\\n"

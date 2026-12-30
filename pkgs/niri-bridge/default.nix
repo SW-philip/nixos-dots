@@ -1,4 +1,3 @@
-# pkgs/niri-bridge/default.nix
 { lib, rustPlatform, fetchFromGitHub, pkg-config, wayland }:
 
 rustPlatform.buildRustPackage rec {
@@ -32,7 +31,7 @@ rustPlatform.buildRustPackage rec {
   buildInputs = [ wayland ];
 
   # Upstream's integration tests open real evdev/uinput/wayland devices and
-  # a live compositor connection -- not runnable in the Nix build sandbox.
+  # a live compositor connection — not runnable in the Nix build sandbox.
   doCheck = false;
 
   meta = {

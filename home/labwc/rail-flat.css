@@ -1,0 +1,21 @@
+/* The rail along the top or bottom: rail.css with the margins turned on their side. */
+@import "style.css";
+
+#custom-apps { margin: 5px 6px 5px 8px; }
+#clock { margin: 5px 8px 5px 0; padding: 0 10px; }
+
+#spaces, #connect { margin: 6px 2px; }
+#workspaces button { margin: 3px 0; padding: 0; min-width: 28px; }
+#custom-space-prev, #custom-space-next { padding: 0; min-width: 24px; }
+
+#taskbar { margin: 0 0 0 8px; }
+#taskbar button { margin: 6px 2px; padding: 0 8px; }
+
+#custom-sqlch, #custom-weather, #custom-notification, #custom-battery, #custom-settings, #custom-power {
+  margin: 6px 2px;
+  padding: 0 4px;
+  min-width: 32px;
+}
+#connect #custom-network, #connect #custom-bluetooth, #connect #custom-volume { padding: 0 4px; min-width: 28px; }
+#connect #custom-volume { padding-right: 8px; }
+#custom-power { margin-right: 10px; }

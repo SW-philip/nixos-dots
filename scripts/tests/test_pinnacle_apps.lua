@@ -62,4 +62,9 @@ test("the half sun takes the four most launched and keeps its own names", functi
     eq(ids(apps.half_by_use(half, secs, {})), "web mail", "nothing opened yet: just its own")
 end)
 
+test("an entry can name the open window it loads into", function()
+    eq(apps.shares_window("[Desktop Entry]\nExec=firefox https://pbskids.org/\nX-Pinnacle-Raise=firefox\n"), "firefox")
+    eq(apps.shares_window("[Desktop Entry]\nExec=krita\n"), nil)
+end)
+
 if failures > 0 then os.exit(1) end

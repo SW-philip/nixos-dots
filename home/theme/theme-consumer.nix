@@ -8,8 +8,8 @@
     Unit.Description = description;
     Service = {
       Type = "oneshot";
-      # "-": a failure is logged to the journal without failing the unit (drmis
-      # used to ignore these pokes; an out-of-range mug would stay failed).
+      # "-": a failure is logged to the journal without failing the unit (an
+      # out-of-range mug would otherwise stay failed).
       ExecStart = "-${exec}";
       Environment = lib.mapAttrsToList (k: v: "${k}=${v}") environment;
     };

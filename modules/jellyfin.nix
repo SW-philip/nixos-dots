@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ports, sandbox, ... }:
+{ config, lib, pkgs, ports, sandbox, ... }:
 let
   https = toString ports.tailscale-serve-https;
   ts = "${config.services.tailscale.package}/bin/tailscale";

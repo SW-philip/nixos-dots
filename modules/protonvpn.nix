@@ -1,4 +1,3 @@
-# ~/nixos/modules/protonvpn.nix
 { config, lib, pkgs, ... }:
 let
   cfg = config.protonvpn;
@@ -13,7 +12,7 @@ in
     description = "Regions with a wg-quick config in secrets/shared.yaml as protonvpn_<region>_conf.";
   };
 
-  config = lib.mkIf (cfg.regions != []) {
+  config = lib.mkIf (cfg.regions != [ ]) {
     sops.secrets = lib.genAttrs (map secretOf cfg.regions) (_: { sopsFile = ../secrets/shared.yaml; });
 
     networking.wg-quick.interfaces = lib.listToAttrs (map (r: lib.nameValuePair "protonvpn-${r}" {
@@ -47,7 +46,7 @@ in
     # Not in trustedInterfaces: the tunnel is Proton's network, nothing here takes inbound from it.
     networking.networkmanager.unmanaged = names;
 
-    security.sudo.extraRules = [{
+    security.sudo.extraRules = [ {
       users = [ config.myConfig.user ];
       commands = lib.concatMap (name: [
         {
@@ -59,6 +58,6 @@ in
           options = [ "NOPASSWD" ];
         }
       ]) names;
-    }];
+    } ];
   };
 }

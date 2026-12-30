@@ -1,7 +1,7 @@
 # The floor every host imports: the user option, locale, and the ssh and
 # kernel hardening baseline. Workstation-only config stays in roles/base.nix,
 # the headless pair's in roles/headless.nix.
-{ inputs, config, pkgs, lib, ports, ... }:
+{ config, lib, pkgs, inputs, ports, ... }:
 {
   imports = [
     inputs.sops-nix.nixosModules.sops

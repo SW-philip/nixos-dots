@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 
 # Ardour plus instruments to play from a MIDI keyboard (or Ardour's own Window →
 # Virtual Keyboard). Samples: ~/.local/share/sfz for sfizz, soundfonts for a-fluidsynth.

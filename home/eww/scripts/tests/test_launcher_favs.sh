@@ -36,18 +36,21 @@ echo '[]' > "$TMP/empty.json"
 echo 'not json' > "$TMP/bad.json"
 [ "$(run "$TMP/bad.json")" = "[]" ] && pass "invalid json => []" || fail "invalid json => []"
 
-# The shipped seed must be valid and have 14 tiles (4 rows; the last row is half empty).
+# The shipped seed, whatever its length: full rows, then the remainder.
 SEED="$DIR/../../launcher-favs.json"
+n="$(jq 'length' "$SEED")"
+rows() { jq -nc --argjson n "$n" --argjson c "$1" '[range(0; $n; $c) | [$c, $n - .] | min]'; }
+[ "$n" -gt 0 ] && pass "seed has tiles" || fail "seed has tiles"
 out="$(run "$SEED")"
-[ "$(jq -c '[.[]|length]' <<<"$out")" = "[4,4,4,2]" ] && pass "seed is 4+4+4+2" || fail "seed is 4+4+4+2"
+[ "$(jq -c '[.[]|length]' <<<"$out")" = "$(rows 4)" ] && pass "seed: all $n tiles in rows of 4" || fail "seed: all $n tiles in rows of 4"
 [ "$(jq '[.[][]|select(.cmd|contains("'"'"'"))]|length' <<<"$out")" = "0" ] && pass "seed cmds have no single quote" || fail "seed cmds have no single quote"
-[ "$(jq -r '.[3][1].cmd' <<<"$out")" = "menu" ] && pass "last tile is All apps -> menu" || fail "last tile is All apps -> menu"
+[ "$(jq -r '.[-1][-1].cmd' <<<"$out")" = "menu" ] && pass "last tile is All apps -> menu" || fail "last tile is All apps -> menu"
 
 out="$(PORTRAIT=1 run "$TMP/twelve.json")"
 [ "$(jq -c '[.[]|length]' <<<"$out")" = "[3,3,3,3]" ] && pass "portrait: rows of 3" || fail "portrait: rows of 3"
 [ "$(jq -c '[.[0][].accent]' <<<"$out")" = "[0,1,2]" ] && pass "portrait: accent = column" || fail "portrait: accent = column"
 [ "$(jq -r '.[3][2].cmd' <<<"$out")" = "c11" ] && pass "portrait: order preserved" || fail "portrait: order preserved"
-[ "$(jq -c '[.[]|length]' <<<"$(PORTRAIT=1 run "$SEED")")" = "[3,3,3,3,2]" ] && pass "portrait: seed is 3+3+3+3+2" || fail "portrait: seed is 3+3+3+3+2"
+[ "$(jq -c '[.[]|length]' <<<"$(PORTRAIT=1 run "$SEED")")" = "$(rows 3)" ] && pass "portrait: seed in rows of 3" || fail "portrait: seed in rows of 3"
 
 [ "$fails" -eq 0 ] || { echo "$fails failure(s)"; exit 1; }
 echo "all passed"

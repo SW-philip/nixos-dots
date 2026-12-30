@@ -28,9 +28,3 @@ waybar_snark() {
   fi
   echo "$fallback"
 }
-
-# Escape device-controlled strings before they land in Pango markup. `&`
-# first, or it double-escapes the entities from the later substitutions.
-pango_escape() {
-  sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"
-}

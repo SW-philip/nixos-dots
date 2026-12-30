@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 {
   environment.systemPackages = [ pkgs.sbctl ];
   boot.loader.systemd-boot.configurationLimit = lib.mkDefault 10;

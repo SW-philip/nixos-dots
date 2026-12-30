@@ -1,8 +1,5 @@
 { config, pkgs, ... }:
 {
-  ############################################################
-  # Niri compositor (system-level)
-  ############################################################
   programs.niri = {
     enable = true;
   };
@@ -10,9 +7,6 @@
   environment.systemPackages = [ pkgs.xwayland-satellite ];
   security.pam.services.niri.enableGnomeKeyring = true;
 
-  ############################################################
-  # Session restore
-  ############################################################
   services.nirinit = {
     enable = true;
     settings = {

@@ -3,6 +3,7 @@
 # POSIX sh + awk only (retro/pi have no python3, retro no jq). Raw values: thresholds live in
 # quivr_health.py. Disk reads need root and change slowly, so they run every DISK_EVERY frames.
 # PATH shims and QUIVR_ROOTQ let the tests use fixtures.
+set -u
 INTERVAL=${QUIVR_HEALTH_INTERVAL:-45}
 DISK_EVERY=${QUIVR_DISK_EVERY:-12}
 COUNT=${QUIVR_COUNT:-0}
@@ -19,10 +20,11 @@ units() {
 journal() {
   # cat output has no host or timestamp, so repeats of one message collapse.
   # Skipped: dbus-broker's duplicate-name lines (every package servicedir is also
-  # reachable via system-path, ~50 harmless errors per bus launch) and indented
+  # reachable via system-path, ~50 harmless errors per bus launch),
+  # bluetoothd's complaint after every Ember mug poll, and indented
   # continuation lines (a coredump's stack trace is one error, not one per frame).
   if out=$(timeout 10 journalctl -q -p err --since -1h -o cat --no-pager 2>/dev/null); then
-    printf '%s\n' "$out" | awk 'NF && !/^[ \t]/ && !/^Ignoring duplicate name / { n++; c[substr($0, 1, 160)]++ }
+    printf '%s\n' "$out" | awk 'NF && !/^[ \t]/ && !/^Ignoring duplicate name / && !/^No matching connection for device$/ { n++; c[substr($0, 1, 160)]++ }
       END { printf "errors %d\n", n; for (m in c) printf "%d %s\n", c[m], m }' \
       | { read -r head; echo "$head"; sort -rn | head -n 3 | sed 's/^/errmsg /'; }
   else echo 'errors ?'; fi

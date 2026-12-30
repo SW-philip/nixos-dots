@@ -1,7 +1,7 @@
 # The session every graphical account needs, whatever it runs: the theme engine (drmis),
 # lock and idle, notifications, the rail's feeds, the look. No shells, terminals, file
 # managers or other apps: those are base.nix, which kid leaves out.
-{ inputs, pkgs, lib, config, ... }:
+{ config, lib, pkgs, inputs, ... }:
 {
   imports = [
     ../modules/home-options.nix
@@ -27,12 +27,12 @@
     ../home/polkit-agent.nix
   ];
 
-  ########################################
-  # Session / GTK
-  ########################################
+  # ── Session / GTK ──
   gtk = {
     enable = true;
-    gtk4.theme = config.gtk.theme;
+    # No package: with one, home-manager writes gtk-4.0/gtk.css itself, and drmis owns
+    # that file (home/libadwaita).
+    gtk4.theme = { inherit (config.gtk.theme) name; package = null; };
     theme = {
       name    = "Adwaita-dark";
       package = pkgs.gnome-themes-extra;
@@ -85,7 +85,7 @@
     </mime-info>
   '';
 
-  home.activation.papirus-violet = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  home.activation.papirus-violet = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     export PATH="${pkgs.gawk}/bin:${pkgs.coreutils}/bin:$PATH"
     _ICONS="$HOME/.local/share/icons"
     _THEME="$_ICONS/Papirus-Dark"
@@ -132,9 +132,7 @@
   home.stateVersion = "25.11";
   home.sessionPath = [ "$HOME/.local/bin" ];
 
-  ########################################
-  # systemd user services
-  ########################################
+  # ── systemd user services ──
   systemd.user.startServices = "sd-switch";
 
   systemd.user.services = lib.optionalAttrs config.myConfig.clipboardHistory (lib.genAttrs' [ "text" "image" ] (type: lib.nameValuePair "cliphist-${type}" {

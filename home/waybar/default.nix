@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   isDesktop = config.myConfig.isDesktop;
@@ -45,11 +45,8 @@ let
       printf '%s' "$1"
     }
 
-    # Only the Rose-Pine family ships a real installed GTK theme; every other
-    # drmis-picked theme (Custom, Rose-Pine, ...) has no matching gtk-4.0
-    # widget theme, so leave GTK_THEME unset and let apps fall back to the
-    # actual system default (dconf gtk-theme) instead of forcing a mismatched
-    # one that silently breaks things like GTK4 tooltip rendering.
+    # Only the Rose-Pine family has an installed GTK theme. For any other, leave GTK_THEME unset
+    # and let apps use the dconf theme: a name that doesn't exist breaks GTK4 tooltips.
     case "$(cat "$HOME/.local/state/theme" 2>/dev/null)" in
       midnight-rose)    export GTK_THEME=rose-pine ;;
       indigo-rose)      export GTK_THEME=rose-pine-moon ;;
@@ -89,7 +86,7 @@ in
     enable = true;
     systemd.enable = true;
     settings = {
-      # ── Desktop Bars ──────────────────────────────────────────────────
+      # ── Desktop bars ──
       # Desktop splits the surface's single bar across the two monitors:
       # media/connectivity on the left screen, the rest on the right.
       leftBar = lib.mkIf isDesktop (pills // {
@@ -118,7 +115,7 @@ in
         modules-right  = [ ];
       };
 
-      # ── TV Bar (HDMI-A-1 — 65" Samsung 4K, scale 3.0 handled by niri) ──
+      # ── TV bar (65" Samsung, scale 3.0 set by niri) ──
       tvTopBar = lib.mkIf isDesktop ({
         inherit (pills) "group/pill-conn" "group/pill-audio";
         name = "tv-top";
@@ -132,10 +129,10 @@ in
         modules-center = [ "custom/clock" ];
         # No sys pill: fleet/sync aren't configured on this bar.
         modules-right  = [ "custom/sqlch" "group/pill-conn" "group/pill-audio" ];
-        "custom/clock"       = config.programs.waybar.settings.rightBar."custom/clock" or {};
-        "custom/weather"     = config.programs.waybar.settings.rightBar."custom/weather" or {};
-        "custom/volume"      = config.programs.waybar.settings.leftBar."custom/volume" or {};
-        "custom/sqlch"       = config.programs.waybar.settings.leftBar."custom/sqlch" or {};
+        "custom/clock"       = config.programs.waybar.settings.rightBar."custom/clock" or { };
+        "custom/weather"     = config.programs.waybar.settings.rightBar."custom/weather" or { };
+        "custom/volume"      = config.programs.waybar.settings.leftBar."custom/volume" or { };
+        "custom/sqlch"       = config.programs.waybar.settings.leftBar."custom/sqlch" or { };
         # Mouse-clickable terminal: niri keybinds don't survive the wayvnc
         # modifier-desync over VNC, but the pointer path does.
         "custom/launch-ghostty" = {
@@ -145,7 +142,7 @@ in
         };
       });
 
-      # ── Surface Bars ──────────────────────────────────────────────────
+      # ── Surface bars ──
       surfaceTopBar = lib.mkIf (!isDesktop) (pills // {
         name = "surface-top";
         layer = "top";
@@ -164,11 +161,11 @@ in
   };
 
   xdg.configFile."waybar/config-main".text = builtins.toJSON (
-    builtins.filter (b: b != {}) [
-      (config.programs.waybar.settings.leftBar or {})
-      (config.programs.waybar.settings.rightBar or {})
-      (config.programs.waybar.settings.tvTopBar or {})
-      (config.programs.waybar.settings.surfaceTopBar or {})
+    builtins.filter (b: b != { }) [
+      (config.programs.waybar.settings.leftBar or { })
+      (config.programs.waybar.settings.rightBar or { })
+      (config.programs.waybar.settings.tvTopBar or { })
+      (config.programs.waybar.settings.surfaceTopBar or { })
     ]
   );
 
@@ -187,9 +184,9 @@ in
       }
       // pills
       // lib.genAttrs [ "custom/niri-workspace" "custom/weather" "custom/clock" ]
-           (m: config.programs.waybar.settings.rightBar.${m} or {})
+           (m: config.programs.waybar.settings.rightBar.${m} or { })
       // lib.genAttrs ([ "custom/sqlch" ] ++ pillMods)
-           (m: config.programs.waybar.settings.leftBar.${m} or {}))
+           (m: config.programs.waybar.settings.leftBar.${m} or { }))
     ];
   };
 
@@ -198,7 +195,7 @@ in
     text =
       let
         s = config.programs.waybar.settings.surfaceTopBar;
-        pick = mods: lib.genAttrs mods (m: s.${m} or {});
+        pick = mods: lib.genAttrs mods (m: s.${m} or { });
         base = { layer = "top"; position = "top"; output = "eDP-1"; height = surfaceBarThickness; };
         topLeft = [ "custom/battery" "custom/niri-workspace" ];
         topRight = [ "group/pill-conn" "group/pill-sys" ];
@@ -221,7 +218,7 @@ in
       ];
   };
 
-  # ── Systemd Service Overrides ─────────────────────────────────────
+  # ── Service overrides ──
   systemd.user.services.waybar = {
     Unit = {
       Description = lib.mkForce "Waybar status bar";
@@ -271,7 +268,7 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  # ── File Resources ────────────────────────────────────────────────
+  # ── Files ──
   # Shared read-only snark pool: `<module>.<state>[]` arrays, picked with `shuf`
   # by battery.sh/netstatus.sh/protonvpn-status.sh. Separate from
   # niri-workspace-snark.json (writable per-workspace-tooltip pool, seeded once,
@@ -296,7 +293,7 @@ in
     '';
   };
 
-  # ── Module Enablement ─────────────────────────────────────────────
+  # ── Modules ──
   waybar = {
     battery.enable = true;
     clock.enable = true;

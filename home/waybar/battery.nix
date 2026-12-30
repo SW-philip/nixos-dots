@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # Desktop has no battery; its charge readout is an eww COMMON widget. Surface's

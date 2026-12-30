@@ -3,6 +3,7 @@ local Layer = require("snowcap.layer")
 local Output = require("pinnacle.output")
 local W = require("snowcap.widget")
 local cairn = require("rail.cairn")
+local calendar = require("rail.calendar")
 local picker = require("rail.picker")
 local net = require("panel.net")
 local sections = require("panel.sections")
@@ -33,6 +34,8 @@ local colors = theme.colors(nil)
 
 function M.set_colors(c) colors = c; bigmap.set_colors(c) end
 
+-- Set by rail/init.lua: whether the clock runs on 24 hours.
+M.h24 = nil
 -- Set by init.lua: opens a control-panel section (a button's panel field).
 M.open_panel = nil
 
@@ -94,6 +97,12 @@ local function program_for(name)
             M.tab[name] = msg.tab
             return
         end
+        if name == "calendar" then
+            if type(msg) ~= "table" or not msg.cal or not M.open then return end
+            local ok, err = pcall(calendar.press, M.open.ui, msg.cal)
+            if not ok then print("popover calendar: " .. tostring(err)) end
+            return
+        end
         if name == "weather" and type(msg) == "table" and msg.map == "big" then
             local token = M.open
             local ok, err = pcall(function()
@@ -145,6 +154,11 @@ local function program_for(name)
     end
     function p:view()
         local ok, def = pcall(function()
+            if name == "calendar" then
+                local ui = M.open and M.open.ui
+                if not (ui and ui.day) then ui = calendar.open() end
+                return calendar.view(W, colors, theme.sizes, ui, os.date("%Y-%m-%d"), M.h24 and M.h24())
+            end
             local overlay = nil
             if name ~= "weather" then
                 local tok = M.open
@@ -228,12 +242,20 @@ function M.close()
     if o and M.on_close then M.on_close() end
 end
 
--- side: "left" | "right" (the rail's side), output: output name.
-function M.toggle(name, output, side)
+local function anchor(side, at)
+    local a, right = Layer.anchor, side == "right"
+    if at == "top" then return right and a.TOP_RIGHT or a.TOP_LEFT end
+    if at == "middle" then return right and a.RIGHT or a.LEFT end
+    return right and a.BOTTOM_RIGHT or a.BOTTOM_LEFT
+end
+
+-- side: "left" | "right" (the rail's side), output: output name,
+-- at: "top" | "middle", else the bottom.
+function M.toggle(name, output, side, at)
     local was = M.open and M.open.name
     M.close()
     if was == name then return end
-    local token = { name = name, output = output, ui = {} }
+    local token = { name = name, output = output, ui = name == "calendar" and calendar.open() or {} }
     M.open = token
     hook(name, "open")
     if picker.names[name] then pick_read(token) end
@@ -250,9 +272,11 @@ function M.toggle(name, output, side)
         place({
             program = program_for(name),
             output = output,
-            anchor = side == "right" and Layer.anchor.BOTTOM_RIGHT or Layer.anchor.BOTTOM_LEFT,
+            anchor = anchor(side, at),
             exclusive_zone = "respect",
-            keyboard_interactivity = Layer.keyboard_interactivity.ON_DEMAND,
+            -- the calendar takes typing as soon as it's up
+            keyboard_interactivity = name == "calendar" and Layer.keyboard_interactivity.EXCLUSIVE
+                or Layer.keyboard_interactivity.ON_DEMAND,
             layer = Layer.zlayer.TOP,
         }, function(handle)
             if M.open ~= token then
@@ -276,7 +300,15 @@ function M.toggle(name, output, side)
                 end, function() redraw(token) end)
             end
             handle:on_key_press(function(_, key)
-                if key ~= ESCAPE or M.open ~= token then return end
+                if M.open ~= token then return end
+                if name == "calendar" then
+                    local ok, did = pcall(calendar.key, token.ui, key)
+                    if not ok then print("popover calendar: " .. tostring(did)); return end
+                    if did ~= "close" then
+                        if did then redraw(token) end
+                        return
+                    end
+                elseif key ~= ESCAPE then return end
                 local ok, err = pcall(M.close)
                 if not ok then print("popover escape: " .. tostring(err)) end
             end)

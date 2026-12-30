@@ -1,29 +1,48 @@
 # The gamepad start screen (scripts/retro-menu.py), shared by retro's kiosk and
 # desktop's couch session. apps: [{ name, blurb, command, streamed ? false }].
 # env: extra RETRO_* variables for the script.
-{ pkgs, p }:
+# t: the theme (allThemes.<slug>).
+{ pkgs, t }:
+let
+  p = t.palette;
+  # The login and lock screens' scene, the mark high so the tiles sit on the land.
+  scene = import ../home/horizn-mark/mark.nix {
+    inherit t pkgs;
+    height = 1080;
+    pictures.menu = "0.40 0.27";
+  };
+in
 rec {
+  # Fields and text follow the lock screens' (home/gtklock/style.nix), at couch size.
   plainCss = ''
-    window { background: ${p.NIGHT}; }
+    window {
+      background-color: ${p.NIGHT};
+      font-family: "Josefin Sans";
+      background-image: url("file://${scene}/menu.png");
+      background-size: cover;
+      background-position: center;
+    }
+    .menu { margin-top: 500px; }
     button.tile {
-      min-width: 520px;
-      min-height: 320px;
-      border-radius: 28px;
-      border: 4px solid transparent;
-      background: ${p.DUSK};
+      min-width: 500px;
+      min-height: 250px;
+      border-radius: 16px;
+      border: 2px solid mix(${p.LIGHT}, ${p.NIGHT}, 0.45);
+      background-color: ${p.DUSK};
       background-image: none;
-      box-shadow: none;
+      box-shadow: 0 4px 16px alpha(${p.NIGHT}, 0.65);
       outline: none;
-      transition: background 120ms, border-color 120ms;
+      transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
     }
     button.tile:focus, button.tile:focus-visible {
-      background: ${p.FADE};
+      background-color: ${p.FADE};
       border-color: ${p.SUN};
+      box-shadow: 0 0 0 3px ${p.SUN}, 0 0 36px alpha(${p.SUN}, 0.35);
     }
     .name { font-size: 64px; font-weight: 600; color: ${p.LIGHT}; }
-    .blurb { font-size: 26px; color: ${p.HAZE}; }
+    .blurb { font-size: 26px; color: ${p.DAWN}; }
     .status { font-size: 28px; color: ${p.STAR}; min-height: 36px; }
-    .hint { font-size: 22px; color: ${p.HAZE}; }
+    .hint { font-size: 24px; color: ${p.LIGHT}; }
   '';
 
   mkMenu = { apps, css ? plainCss, env ? { } }: pkgs.stdenvNoCC.mkDerivation {

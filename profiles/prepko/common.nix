@@ -1,7 +1,7 @@
 # prepko's personal layer, shared by both of his hosts: everything that knows
 # his machines, accounts or ~/nixos. profiles/base.nix is the look and the
 # apps, and is what the guest account gets, so anything personal lands here.
-{ inputs, pkgs, lib, config, inventory, ports, ... }:
+{ config, lib, pkgs, inputs, inventory, ports, ... }:
 let
   pythonEnv = import ../python-env.nix pkgs;
 
@@ -30,6 +30,7 @@ in
     ../../home/agent-pick.nix
     ../../home/floorp
     ../../home/cardputer
+    ../../home/calendar-links.nix
     inputs.sqlch.homeManagerModules.default
   ];
 
@@ -97,9 +98,8 @@ in
 
   programs.zsh.shellAliases = {
       lb = "sudo rm -f /boot/EFI/systemd/systemd-bootx64.efi /boot/EFI/BOOT/BOOTX64.EFI && sudo rm -f /boot/EFI/Linux/nixos-*.efi";
-      # -e pins nh's elevation strategy to the real setuid sudo wrapper —
-      # nh's "auto" detection can otherwise resolve the non-setuid
-      # /run/current-system/sw/bin/sudo and fail activation.
+      # -e: nh's own lookup can pick the non-setuid sudo in /run/current-system/sw/bin, and
+      # activation fails.
       nrs = "{ nh os switch -e /run/wrappers/bin/sudo ${config.home.homeDirectory}/nixos && whats-new; } || sfx error";
       nrb = "nh os boot -e /run/wrappers/bin/sudo ${config.home.homeDirectory}/nixos";
       nrt = "nh os test -e /run/wrappers/bin/sudo ${config.home.homeDirectory}/nixos";
@@ -121,10 +121,7 @@ in
 
   programs.ssh = {
     enable = true;
-    # enableDefaultConfig is deprecated upstream; the block it injected just
-    # restates OpenSSH's own compiled-in defaults (ForwardAgent no,
-    # ServerAliveInterval 0, HashKnownHosts no, ControlMaster/Persist no,
-    # etc.) so disabling it changes nothing behaviorally.
+    # Deprecated upstream; the block it adds only restates OpenSSH's own defaults.
     enableDefaultConfig = false;
     # Fleet hosts get the passphrase-free id_fleet (authorized from= our tailnet
     # IPs only, identities/prepko.nix) so overnight jobs run unattended;
@@ -136,6 +133,13 @@ in
     in {
       fleet = lib.hm.dag.entryBefore [ "*" ] {
         header = "Host ${lib.concatStringsSep " " patterns}";
+        IdentityFile = "~/.ssh/id_fleet";
+        IdentitiesOnly = "yes";
+      };
+      # Phil's dad's laptop: reachable, but not in inventory.json (fleet jobs would try it).
+      # The full name, as bare tailnet names don't resolve reliably (roles/ssh-known-hosts.nix).
+      "boone swboone" = lib.hm.dag.entryBefore [ "*" ] {
+        HostName = "swboone.example.ts.net";
         IdentityFile = "~/.ssh/id_fleet";
         IdentitiesOnly = "yes";
       };

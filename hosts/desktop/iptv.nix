@@ -1,7 +1,7 @@
 # IPTV stack (m3u file server + EPG/playlist updaters). Off while the sources
 # are unstable — set `iptv.enable = true` to bring it back. The iptv-serve port (hosts/ports.nix) is opened
 # by hosts/desktop/services.nix when this is on.
-{ config, pkgs, lib, ports, sandbox, ... }:
+{ config, lib, pkgs, ports, sandbox, ... }:
 let
   netOnly = [ "AF_INET" "AF_INET6" ];
 in
@@ -13,9 +13,7 @@ in
   };
 
   config = lib.mkIf config.iptv.enable {
-    ############################################################
-    # IPTV m3u HTTP server
-    ############################################################
+    # ── IPTV m3u HTTP server ──
     systemd.services.iptv-serve = {
       description = "IPTV m3u file server";
       wantedBy = [ "multi-user.target" ];
@@ -40,9 +38,7 @@ in
       "z /srv/tools 0775 prepko users -"
     ];
 
-    ############################################################
-    # EPG updater
-    ############################################################
+    # ── EPG updater ──
     systemd.services.epg-update = {
       description = "Update IPTV EPG from epgshare01";
       after = [ "network-online.target" ];
@@ -94,9 +90,7 @@ in
       };
     };
 
-    ############################################################
-    # M3U playlist updater
-    ############################################################
+    # ── M3U playlist updater ──
     systemd.services.iptv-update = {
       description = "Refresh IPTV M3U playlist from iptv-org tvpass";
       after = [ "network-online.target" ];

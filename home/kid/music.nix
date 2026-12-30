@@ -1,7 +1,8 @@
-# Their music: their own go-librespot (a Spotify Connect device signed into Phil's
-# account), played from the rail. No Spotify app, so no search: only the playlists
-# in the Spotify folder named below, or the built-in ones while it has none. First sign-in: the rail's music popover shows the code for spotify.com/pair.
-{ pkgs, lib, config, ports, ... }:
+# Their music: their own go-librespot (a Spotify Connect device signed into Phil's account), played
+# from the rail. No Spotify app, so no search: only the playlists in the Spotify folder named
+# below, or the built-in ones while it has none. First sign-in: the rail's music popover shows the
+# code for spotify.com/pair.
+{ config, lib, pkgs, ports, ... }:
 let
   url = "http://localhost:${toString config.goLibrespot.port}";
   kidMusic = pkgs.writeShellScript "kid-music" ''

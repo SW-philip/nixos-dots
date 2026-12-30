@@ -2,9 +2,9 @@
 let
   # Bar font: palette ARC + 2px. Parsed here so the 13px light-theme
   # sentinel in the palettes stays intact.
-  fontBar = "${toString (builtins.fromJSON (builtins.replaceStrings ["px"] [""] p.ARC) + 2)}px";
+  fontBar = "${toString (builtins.fromJSON (builtins.replaceStrings [ "px" ] [ "" ] p.ARC) + 2)}px";
 
-  # ── Flat kit — same recipe as home/niri/swaync/style.nix ────────────
+  # ── Flat kit — same recipe as home/niri/swaync/style.nix ──
   # Flat palette fill + one hairline + one soft drop. The house hard-offset
   # survives only under a container shell.
   # Every tint is an alpha over LIGHT (light edge) or UMBRA_RGB (shadow) so
@@ -27,8 +27,8 @@ let
   # LIGHT keyline shared with swaync's .control-center / .notification border.
   thread      = "alpha(${p.LIGHT}, 0.55)";
 
-  # Faint fiber weave — shell grounds only now (it used to sit on every
-  # module: invisible on dark themes, muddy on light ones). rect fill is
+  # Faint fiber weave — shell grounds only: on every module it was
+  # invisible on dark themes and muddy on light ones. rect fill is
   # transparent so an unsupported filter degrades to nothing.
   fiber = ''url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='paper'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' result='noise'/><feColorMatrix type='matrix' values='0 0 0 0 0   0 0 0 0 0   0 0 0 0 0  0 0 0 0.06 0' in='noise' result='grain'/><feBlend mode='multiply' in='SourceGraphic' in2='grain'/></filter><rect width='100%25' height='100%25' filter='url(%23paper)' fill='transparent'/></svg>")'';
 in

@@ -21,7 +21,7 @@ NET_TIMEOUT=${TREE_SYNC_TIMEOUT:-20}
 LOCK=${TREE_SYNC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/tree-sync.lock}
 BRANCH=wip
 CS=$ROOT/.claude-shared
-# one master per run: hub_up, fetch and push each used to pay a full handshake (costly on the pi)
+# one master per run: hub_up, fetch and push would each pay a full handshake (costly on the pi)
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=5 -o ControlMaster=auto -o ControlPersist=60 -o ControlPath=${XDG_RUNTIME_DIR:-/tmp}/tree-sync-ssh-%C"
 export GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-"ssh $SSH_OPTS"}
 export GIT_OPTIONAL_LOCKS=0
@@ -69,7 +69,7 @@ save_tree() {
     tree=$(GIT_INDEX_FILE=$idx git -C "$ROOT" write-tree)
     rm -f "$idx"
     # identical tree to the last autosave: a new commit would only add pi SD churn
-    if [ "$(git -C "$ROOT" rev-parse -q --verify "refs/pi-autosave/$HOST^{tree}" 2>/dev/null)" = "$tree" ]; then
+    if [[ "$(git -C "$ROOT" rev-parse -q --verify "refs/pi-autosave/$HOST^{tree}" 2>/dev/null)" == "$tree" ]]; then
       push_branch
       return 0
     fi

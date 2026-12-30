@@ -1,5 +1,5 @@
 # myln-diagnose — daily LLM error analysis pass
-{ pkgs, cfg, lib, pythonEnv, sqliteVec, embeddingUrl, inferenceUrl, hostName, ... }:
+{ lib, pkgs, cfg, pythonEnv, sqliteVec, embeddingUrl, inferenceUrl, hostName, ... }:
 
 let
   reportsDir = "${cfg.storePath}/reports";

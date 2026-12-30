@@ -1,6 +1,6 @@
 # PS/Home button on any gamepad: start Pegasus if it isn't running, focus it if
 # it is, and from a focused Pegasus jump back to the previous window (the game).
-{ config, osConfig, pkgs, ... }:
+{ config, pkgs, osConfig, ... }:
 let
   niri = "${pkgs.niri}/bin/niri";
   watcher = pkgs.writers.writePython3Bin "pegasus-controller-home" {

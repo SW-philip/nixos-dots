@@ -1,4 +1,4 @@
-{ inputs, config, pkgs, lib, ... }:
+{ config, lib, pkgs, inputs, ... }:
 {
   imports = [
     ./hardware.nix
@@ -13,9 +13,7 @@
   ];
 
   networking.hostName = "SWretro";
-  ############################################################
-  # Boot (lanzaboote via roles/secure-boot.nix) + LUKS (TPM2 auto-unlock; enrolled by hand)
-  ############################################################
+  # ── Boot + LUKS ──
   # A headless box can't sit at a passphrase prompt. The crypttab option is
   # inert until a TPM2 keyslot is enrolled; the passphrase slot stays as recovery.
   boot.initrd.systemd.enable = true;
@@ -25,9 +23,7 @@
   # Holding a key at power-on still opens the menu.
   boot.loader.timeout = 0;
 
-  ############################################################
-  # Users
-  ############################################################
+  # ── Users ──
   # No password, no keys: only ever the kiosk session greetd starts.
   users.users.retro = {
     isNormalUser = true;
@@ -37,9 +33,7 @@
   nix.optimise.automatic = true;
   goodnight.jobs.nix-optimise.every = "day";
 
-  ############################################################
-  # Network
-  ############################################################
+  # ── Network ──
   networking.networkmanager.wifi.powersave = false;
 
   # ath10k stalls on 2.4 GHz while Bluetooth is active.
@@ -47,9 +41,7 @@
 
   services.openssh.settings.AllowUsers = [ config.myConfig.user ];
 
-  ############################################################
-  # Power: docked on a TV; power button suspends, BT pad wakes
-  ############################################################
+  # ── Power (the button suspends, a pad wakes) ──
   services.logind.settings.Login = {
     HandleLidSwitch = "ignore";
     HandleLidSwitchExternalPower = "ignore";

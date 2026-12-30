@@ -62,6 +62,12 @@ class Prefs(unittest.TestCase):
         self.assertIn("lock-sync hold dim 90 --", out)
         self.assertIn("timeout=90", out)
 
+    def test_labwc_listeners_keep_their_own_times(self):
+        base = "\n".join(listener(cmd, n) for cmd, n in (
+            ("/x/bin/brightnessctl -s s 10%", 300), ("loginctl lock-session", 900), ("/x/bin/wlopm --off '*'", 960)))
+        self.assertEqual(dp.hypridle_config(base, {}), base)
+        self.assertEqual(dp.base_times(dp.hypridle_config(base, {"lock": 600})), {"dim": 300, "lock": 600, "off": 960})
+
     def test_no_lock_listener_means_lock_pref_is_ignored(self):
         base = listener("/x-idle-dim dim", 240)
         self.assertEqual(dp.idle_times(base, {"lock": 60, "dim": 600}), {"dim": 600})

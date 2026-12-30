@@ -12,11 +12,11 @@ in
 {
   environment.systemPackages = [ healthRoot ];
 
-  security.sudo.extraRules = [{
+  security.sudo.extraRules = [ {
     users = [ config.myConfig.user ];
-    commands = [{
+    commands = [ {
       command = "/run/current-system/sw/bin/health-check-root";
       options = [ "NOPASSWD" ];
-    }];
-  }];
+    } ];
+  } ];
 }

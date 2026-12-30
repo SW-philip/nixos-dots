@@ -8,9 +8,6 @@ let
   # Dropping to one monitor *before* capture starts, and back after, makes it
   # the captured monitor and keeps the mode from changing under it.
   kanshictl = "${pkgs.kanshi}/bin/kanshictl";
-  # The flag lets `settings` hide monitor switching mid-stream. Path must match
-  # STREAM_FLAG in scripts/settings/display.sh. Sunshine is a user service, so
-  # XDG_RUNTIME_DIR is set.
   # kanshi only runs under niri, and its profiles would impose niri's 1.25
   # scale on Pinnacle (which runs at 1.0). Under Pinnacle, set the outputs
   # directly over the same wlr-output-management protocol, mirroring the
@@ -22,6 +19,9 @@ let
     left=$(${monitorPort} left) || exit 1
     right=$(${monitorPort} right) || exit 1
   '';
+  # The flag lets `settings` hide monitor switching mid-stream. Path must match
+  # STREAM_FLAG in scripts/settings/display.sh. Sunshine is a user service, so
+  # XDG_RUNTIME_DIR is set.
   streamBegin = pkgs.writeShellScript "stream-begin" ''
     touch "$XDG_RUNTIME_DIR/sunshine-streaming"
     # 1.25 leaves 1536x864: at 1.75 (1097x617) windows ran off the bottom of the TV.
@@ -44,21 +44,15 @@ let
     fi
     exec ${kanshictl} switch desktop-dual
   '';
-  soloWhileStreaming = [{
+  soloWhileStreaming = [ {
     do = "${streamBegin}";
     undo = "${streamEnd}";
-  }];
+  } ];
 in
 {
-  # /dev/uinput on this host is only uaccess-tagged by Steam's udev rules
-  # (steam-devices-udev-rules, pulled in via programs.steam.enable) -- that
-  # grants rw solely to whoever logind currently considers the *active*
-  # seat0 session. Fine while physically logged into niri, but sunshine
-  # runs as prepko's user service (graphical-session.target below) and
-  # streaming to it from elsewhere never makes prepko seat-active, so
-  # virtual keyboard/mouse creation hits Permission denied even though
-  # KMS video capture (capSysAdmin, session-independent) keeps working.
-  # A static group grant sidesteps the seat-active requirement entirely.
+  # /dev/uinput is uaccess-tagged (Steam's udev rules) only for the active seat session, and
+  # streaming from elsewhere never makes prepko's active: video would work but virtual input would
+  # get Permission denied. A static group grant doesn't depend on the seat.
   hardware.uinput.enable = true;
   users.users.${config.myConfig.user}.extraGroups = [ "uinput" "uhid" ];
   # Sunshine presents a DualSense client as a virtual PS5 pad via /dev/uhid,
@@ -132,12 +126,8 @@ in
     # Opened on tailscale0 only (above); never on the LAN.
     openFirewall = false;
 
-    # niri's portal config (home/niri/default.nix's niri-portals.conf) never
-    # routes org.freedesktop.impl.portal.ScreenCast anywhere niri-aware -- it
-    # falls through to the `gtk` default, and xdg-desktop-portal-gtk doesn't
-    # implement ScreenCast at all. KMS/DRM capture sidesteps the portal
-    # entirely, so start here instead of a capture path that's untested (and
-    # per current config, unrouted) under this niri build.
+    # KMS, not the portal: niri's portal config (home/niri/default.nix) routes ScreenCast to
+    # nothing that implements it.
     capSysAdmin = true;
   };
 
@@ -147,18 +137,14 @@ in
   security.wrappers.sunshine.capabilities = lib.mkForce "cap_sys_admin,cap_sys_nice+p";
 
   services.sunshine = {
-    # Sunshine's CSRF check only allow-lists localhost variants by default --
-    # pairing/settings POSTs from the web UI fail with "CSRF Protection
-    # Error" when reached at any other origin, including the Tailscale IP
-    # clients actually use.
+    # The CSRF check only allows localhost, so pairing and settings from the web UI fail at the
+    # tailnet address without this.
     settings = {
       # web UI listens on base + 1
       csrf_allowed_origins = "https://${inventory.desktop.ip}:${toString (ports.sunshine + 1)}";
 
-      # Sunshine >=2026.914 tries the xdg-desktop-portal capture path first.
-      # Under niri the only ScreenCast backend is portal-gnome, which has no
-      # RemoteDesktop impl, so init hangs in verify_portal instead of falling
-      # back -- unit "active" but nothing ever binds 47984/47989/47990/48010.
+      # Without this Sunshine (>= 2026.914) tries the portal first and hangs there under niri: the
+      # unit is active but nothing listens.
       capture = "kms";
 
       # Default p1 is NVENC's fastest/worst. The 1660 runs p4 at 1080p60 with ~1 ms
@@ -174,9 +160,7 @@ in
 
     applications.apps = [
       {
-        # The same Pegasus build already indexing every system (including
-        # gamecube-wii, home/emulation/default.nix) -- launched fresh
-        # inside prepko's niri session, same as running it interactively.
+        # Started inside prepko's own session, with the full library.
         name = "Pegasus";
         cmd = "${pkgs.pegasus-frontend}/bin/pegasus-fe";
         image-path = "${artDir}/pegasus.png";

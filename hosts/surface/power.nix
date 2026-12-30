@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   drainDir = "/home/${config.myConfig.user}/.cache/sleep-drain";
@@ -6,10 +6,8 @@ in
 {
   environment.systemPackages = [ pkgs.powertop ];
 
-  # 1s runtime-autosuspend default for every USB device (digitizer/pen stack,
-  # type cover, internal hub) — the PCI-level power/control=auto rule below
-  # doesn't touch USB, so this was the one class of device powertop's
-  # tunables tab would still flag "Bad" on.
+  # Autosuspend every USB device after 1 s (digitizer, Type Cover, internal hub); the PCI rule
+  # below doesn't reach USB.
   boot.kernelParams = lib.mkAfter [ "usbcore.autosuspend=1" ];
 
   boot.kernel.sysctl = {
@@ -25,9 +23,7 @@ in
     options snd_hda_intel power_save=1 power_save_controller=Y
   '';
 
-  # ACTION=="add" alone covers this: systemd-udevd replays "add" for every
-  # coldplugged device during boot, so this rule already applies to devices
-  # present at boot as well as hotplug — no separate boot-time service needed.
+  # udev replays "add" for devices present at boot, so this covers those and hotplug.
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="pci", ATTR{power/control}="auto"
     ACTION=="change", SUBSYSTEM=="pci", ATTR{power/control}="auto"
@@ -40,10 +36,8 @@ in
   services.power-profiles-daemon.enable = true;
   services.thermald.enable = true;
 
-  # thermald needs root + raw /dev/cpu/*/msr + /sys powercap access to
-  # actually throttle — can't drop privileges or lock down kernel/device
-  # access without breaking thermal control on fanless Surface hardware.
-  # Only add what doesn't touch that: no home/tmp/IPC/namespace access needed.
+  # thermald throttles through /dev/cpu/*/msr and /sys powercap as root, so its privileges and
+  # kernel access stay. This drops only what it doesn't use.
   systemd.services.thermald.serviceConfig = {
     ProtectHome = true;
     PrivateTmp = true;
@@ -59,14 +53,8 @@ in
 
   powerManagement.enable = true;
 
-  # Default HandlePowerKey=suspend re-fires on the very press that woke the
-  # machine from s2idle: logind sees "power key pressed" *after* resume
-  # completes and immediately suspends again, flashing the screen on/off
-  # (sometimes several times in a row — confirmed in journalctl: repeated
-  # "PM: suspend entry" within 1-5s of "PM: suspend exit", each preceded by
-  # a matching "Power key pressed short"). Phil only ever touches this
-  # button to wake a stuck display, never to request suspend, so ignoring
-  # the key removes the re-suspend trigger entirely without losing anything.
+  # The press that wakes the machine reaches logind after resume, which suspends it again,
+  # sometimes several times over. The button is only ever used to wake it, so ignore the key.
   services.logind.settings.Login.HandlePowerKey = "ignore";
 
   systemd.services.auto-power-profile = {

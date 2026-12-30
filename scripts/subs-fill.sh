@@ -44,7 +44,7 @@ got=0 i=0
 for f in "${missing[@]}"; do
   i=$((i + 1))
   case "$f" in */movies/*) min=50 ;; *) min=60 ;; esac
-  # one stalled provider used to hang the whole run
+  # without it, one stalled provider hangs the whole run
   out="$(timeout 180 subliminal download -l en -W -m "$min" \
     -p podnapisi -p gestdown -p tvsubtitles -p bsplayer "$f" </dev/null 2>&1)" || true
   if [[ "$out" == *"Downloaded 1 subtitle"* ]]; then

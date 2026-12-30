@@ -102,6 +102,11 @@
 # until the pointer enters it. Redraws every output on unlock. Server only.
 # drop when: SessionLockHandler::unlock schedules a render upstream.
 #
+# log-level.patch: the file log is fixed at debug and ignores RUST_LOG, so
+# every frame's NVIDIA "Buffer detailed info" notes went to disk (99% of the log,
+# up to 1 GB an hour). Info for the libraries, debug for Pinnacle and Snowcap.
+# drop when: the file log's level is configurable upstream.
+#
 # vulkan-loader: upstream leaves it out of runtimeDependencies, so Snowcap finds no
 # GPU and falls back to tiny-skia without a word, drawing everything on the CPU.
 # drop when: upstream's package lists it.
@@ -178,6 +183,7 @@
       ./pinnacle/snowcap-motion.patch
       ./pinnacle/snowcap-gpu-lost.patch
       ./pinnacle/unlock-redraw.patch
+      ./pinnacle/log-level.patch
     ];
     runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [ prev.vulkan-loader ];
     # The server's own nativeBuildInputs (and so its check phase) use the same

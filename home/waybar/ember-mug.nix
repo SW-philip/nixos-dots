@@ -1,22 +1,12 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   scriptsDir = "${config.home.homeDirectory}/.config/waybar/scripts";
   mugMac = "00:00:00:00:00:01";
 
-  # Does the actual BLE fetch and writes ~/.cache/waybar/ember-mug/status.json.
-  # Run on a timer (below) so eww's mug row is a pure cache read -- no BLE
-  # traffic on every bar refresh.
-  #
-  # Also invoked directly by bt-device-probe.sh's connect-event handler,
-  # outside the timer. The mug's own poll connect is itself a BlueZ
-  # "Connected: yes" transition, which is exactly what that handler reacts
-  # to -- without serializing, the timer's routine poll would trigger a
-  # second, overlapping connect-event-driven poll on top of itself, opening
-  # two concurrent BLE sessions against one device (confirmed live: this
-  # produced a crash from both processes racing to rename the same
-  # status.json.tmp, and is the likely cause of the mug's connection
-  # visibly bouncing). flock forces any second caller to wait for the
-  # first to finish instead of racing it.
+  # Reads the mug over BLE into ~/.cache/waybar/ember-mug/status.json; the bar only ever reads
+  # that cache.
+  # flock, because bt-device-probe.sh also runs this on every connect, and polling is itself a
+  # connect: two BLE sessions at once bounce the mug's connection and race on the cache file.
   pollScript = pkgs.writeShellScriptBin "ember-mug-poll" ''
     export PATH="${lib.makeBinPath [ pkgs.python-ember-mug ]}:$PATH"
     lockdir="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar/ember-mug"
@@ -31,9 +21,7 @@ in
   config = lib.mkIf config.waybar.emberMug.enable {
     home.packages = [ pollScript ];
 
-    # Same shape as home/waybar/weather.nix's radar-cache: a oneshot poll
-    # driven by a periodic timer, keeping the actual BLE connect off waybar's
-    # own poll path entirely.
+    # A oneshot on a timer, like the radar cache in weather.nix.
     systemd.user.services.ember-mug-poll = {
       Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
         Description = "Poll Ember mug status into cache";

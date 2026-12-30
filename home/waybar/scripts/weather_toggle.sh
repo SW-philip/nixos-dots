@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ~/.config/waybar/scripts/weather_toggle.sh
 
+set -uo pipefail
+
 STATE_FILE="$HOME/.cache/weather_state"
 
 # create if missing

@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import apps, health
 from . import backend as b
+from . import labwc
 
 LOGOUT = "Until you log out"
 KEPT = "Kept"
@@ -128,8 +129,8 @@ NETWORK = Page("network", "Network", "󰖩",
         Row("Status", "What this computer is connected to right now.", "info", b.network_summary),
         Row("Wi-Fi", "Turns the wireless radio on or off. Off also saves battery.", "toggle", b.wifi_on,
             lambda on: b.handler("network", "wifi_set", "on" if on else "off"), lasts=KEPT, words="wireless internet"),
-        Row("Choose a network", "Lists networks in range. Pick one and enter its password; it's remembered next time.",
-            "action", set=lambda: b.start("quantum-wifimenu"), button="Choose…", words="wireless join connect"),
+        Row("Choose a network", "Lists networks in range. Pick one and enter its password; it's remembered next time, and can be forgotten here.",
+            "action", set=lambda: b.start("quantum-wifimenu"), button="Choose…", words="wireless join connect forget remove saved"),
     ]),
     Group("Private connection", [
         Row("VPN", "Sends your traffic through another server, so sites and the local network can't see where you "
@@ -418,6 +419,108 @@ ABOUT = Page("about", "About", "󰋼",
 PAGES = [START, NETWORK, BLUETOOTH, SOUND, DISPLAY, INPUT, LOOK, NOTIFY, APPS, CLOCK, PRIVACY, POWER, HEALTH, ABOUT]
 
 
+# labwc: a short set of pages for someone who only wants the basics (home/labwc)
+
+def easy_row(key: str, title: str, help: str, names: tuple[str, ...], words: str = "",
+             when: Callable | None = None) -> Row:
+    return Row(title, help, "choice", lambda: labwc.get(key), lambda v: b.run("labwc-prefs", "set", key, v),
+               lambda: list(zip(labwc.KEYS[key][1], names, strict=True)), lasts=KEPT, words=words, when=when)
+
+
+def easy_toggle(key: str, title: str, help: str, words: str = "", when: Callable | None = None) -> Row:
+    return Row(title, help, "toggle", lambda: labwc.get(key) == "1",
+               lambda on: b.run("labwc-prefs", "set", key, "1" if on else "0"), lasts=KEPT, words=words, when=when)
+
+
+def picked(page: Page, *titles: str) -> list[Row]:
+    return [r for g in page.groups for r in g.rows if r.title in titles]
+
+
+EASY = Page("easy", "Accessibility", "󰖤",
+    "Make the screen easier to see and follow. Changes happen right away, and stay after a restart.", [
+    Group("Bigger", [
+        easy_row("scale", "Size of everything", "Makes text, buttons and pictures all bigger. Less fits on the screen at once.",
+                 ("Normal", "Large", "Largest"), "scale zoom bigger display screen resolution accessibility"),
+        easy_row("text", "Text size", "Makes only the words bigger. An app that's already open may need closing and opening again.",
+                 ("Normal", "Large", "Larger", "Largest"), "font letters read bigger accessibility"),
+        easy_row("cursor", "Pointer size", "Makes the mouse arrow bigger. An app that's already open may need closing and opening again.",
+                 ("Normal", "Large", "Larger", "Largest"), "cursor mouse arrow accessibility"),
+        keys("Magnifying glass", "Windows + =", "Enlarges the part of the screen around the pointer. Press it again for more, "
+             "and Windows + - for less, until it goes away.", "magnifier zoom lens accessibility"),
+    ]),
+    Group("Easier on the eyes", [
+        Row("Brightness", "How bright the screen is. Lower saves battery.", "slider", b.brightness, b.set_brightness,
+            lasts=KEPT, words="dim light", requires=("backlight",)),
+        easy_row("depth", "Color depth", "Makes colors stronger and darks darker. Choose less if dark pictures are hard to make out.",
+                 ("Normal", "Deep", "Deeper", "Deepest"), "contrast washed out pale saturation gamma vivid screen"),
+        easy_toggle("motion", "Moving effects", "Lets menus and pages slide and fade. Turn it off if movement bothers you.",
+                    "animation reduce motion accessibility"),
+    ]),
+    Group("Start over", [
+        Row("Put it all back", "Returns this page, the keyboard and pointer page and the bar to how they came. Brightness stays.",
+            "action", set=lambda: b.run("labwc-prefs", "reset"), button="Reset", confirm="Really reset?", words="default undo"),
+    ]),
+])
+
+EASY_BAR = Group("Bar", [
+    easy_row("bar", "Where the bar goes", "Moves the bar with the apps button, clock and open windows to another edge of the screen.",
+             ("Left", "Right", "Top", "Bottom"), "taskbar panel dock start menu position edge side move"),
+])
+
+EASY_INPUT = Page("input", "Keyboard and pointer", "󰌌",
+    "How typing, the mouse and the touchpad feel. Changes happen right away, and stay after a restart.", [
+    Group("Typing", [
+        easy_row("key-delay", "Wait before a held key repeats", "Choose longer if letters double by accident.",
+                 ("Short", "Normal", "Long", "Very long"), "repeat delay hold accessibility"),
+        easy_row("key-rate", "Repeat speed", "How fast a held key repeats, such as when holding Backspace.",
+                 ("Slow", "Normal", "Fast"), "repeat rate keys"),
+    ]),
+    Group("Pointer", [
+        easy_row("pointer-speed", "Pointer speed", "How far the arrow travels when you move your hand.",
+                 tuple(name for _, name in SPEEDS), "sensitivity cursor mouse touchpad"),
+        easy_row("double-click", "Time for a double-click", "Choose longer if double-clicks often count as two single ones.",
+                 ("Short", "Normal", "Long", "Very long"), "double click speed accessibility"),
+        easy_toggle("left-handed", "Left-handed", "Swaps the left and right buttons. To undo it, click this switch with "
+                    "the other button.", "swap buttons mouse"),
+    ]),
+    Group("Touchpad", [
+        easy_toggle("pad-tap", "Tap to click", "A light tap counts as a click. Off means pressing the button.",
+                    "click", b.touchpad_connected),
+        easy_toggle("pad-natural", "Scroll like a phone", "The page follows your fingers. Off scrolls the other way.",
+                    "natural scroll direction", b.touchpad_connected),
+    ]),
+])
+
+# Its idle steps don't look at sqlch, so the notes about that are left off.
+EASY_POWER = Page("power", "Power", "󰐥",
+    "Battery life, and what happens when you walk away.", [
+    Group("Speed", picked(POWER, "Power mode")),
+    Group("When you walk away", [replace(r, help=r.help.split(" Skipped while")[0].split(" Waits while")[0])
+                                 for r in picked(POWER, "Stay awake", "Dim the screen after", "Lock after",
+                                                 "Turn the screen off after")]),
+    Group("Leave", picked(POWER, "Lock, log out, restart or shut down")),
+])
+
+FINGERPRINT = Page("fingerprint", "Fingerprint", "󰈷",
+    "Use a finger in place of your password when you sign in or unlock the screen.", [
+    Group("Your fingers", [
+        Row("Set up a finger", "Add, try or remove a finger. It asks for your password first, and takes about a minute.",
+            "action", set=lambda: b.start("fingerprint-setup"), button="Open", requires=("fingerprint",),
+            words="finger print swipe reader scanner password login sign in unlock"),
+    ]),
+])
+
+
+def unmarked(page: Page) -> Page:
+    """Kept is the rule here, so only the exceptions say how long they last."""
+    return replace(page, groups=[Group(g.title, [replace(r, lasts="" if r.lasts == KEPT else r.lasts) for r in g.rows])
+                                 for g in page.groups])
+
+
+LABWC_PAGES = [unmarked(p) for p in (EASY, EASY_INPUT, SOUND, NETWORK, BLUETOOTH,
+               replace(LOOK, groups=[Group("Theme", picked(LOOK, "Theme")), EASY_BAR]), FINGERPRINT, EASY_POWER)]
+
+
 def capabilities() -> set[str]:
     return set(os.environ.get("SETTINGS_CAPS", "").split())
 
@@ -425,7 +528,7 @@ def capabilities() -> set[str]:
 def visible_pages(caps: set[str]) -> list[Page]:
     """Pages and groups with the rows this computer lacks removed."""
     out = []
-    for p in PAGES:
+    for p in LABWC_PAGES if "labwc" in caps else PAGES:
         groups = [Group(g.title, rows) for g in p.groups
                   if (rows := [r for r in g.rows if set(r.requires) <= caps])]
         if groups:

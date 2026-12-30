@@ -2,6 +2,7 @@
 # quivr-sampler: one stats line per interval on stdout, for the quivr viewer to read over ssh.
 # POSIX sh + awk only: retro and pi have no python3, retro has no jq.
 # PROC_ROOT / SYS_ROOT let the tests point it at fixture trees.
+set -u
 PROC=${PROC_ROOT:-/proc}
 SYS=${SYS_ROOT:-/sys}
 INTERVAL=${QUIVR_INTERVAL:-1}

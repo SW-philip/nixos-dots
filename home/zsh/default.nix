@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 let
   # nix-your-shell's zsh hook is static; generate it at build time instead of
   # forking the binary on every shell start.
@@ -98,7 +98,6 @@ in
         fi
       '')
       (lib.mkAfter ''
-      # 1. Color Refresh Function
       _refresh_colors() {
         # Path where toggle-theme copies the palette
         PALETTE_FILE="$HOME/.config/waybar/palette.sh"

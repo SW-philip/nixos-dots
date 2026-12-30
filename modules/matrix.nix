@@ -2,7 +2,7 @@
 # Spec: docs/superpowers/specs/2026-12-22-family-chat-design.md
 # Accounts are made by hand in the admin room; the first one comes from the one-time
 # registration token Continuwuity prints to the journal on its first start.
-{ config, pkgs, lib, ports, inventory, sandbox, ... }:
+{ config, lib, pkgs, ports, inventory, sandbox, ... }:
 let
   https = toString ports.matrix-serve-https;
   ts = "${config.services.tailscale.package}/bin/tailscale";

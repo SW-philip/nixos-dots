@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # eww deflisten: print the notification history now and after every rewrite.
+set -uo pipefail
 dir="${XDG_RUNTIME_DIR:?}"
 state="$dir/notif-history.json"
 emit() {

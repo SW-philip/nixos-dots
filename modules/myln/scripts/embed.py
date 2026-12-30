@@ -15,11 +15,9 @@ Why sqlite-vec:
 
 import argparse
 import sqlite3
-import json
 import struct
 import hashlib
 import sys
-import os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm

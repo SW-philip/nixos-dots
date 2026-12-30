@@ -22,7 +22,7 @@ in
       path = "default";
       isDefault = true;
       settings = base.settings // lib.optionalAttrs lowMem {
-        # ── Surface (8 GB) memory guards — see `lowMem` note above ──────────
+        # ── Memory guards (see lowMem above) ──
 
         # Content-process pool cap (default 8). Each process carries ~120-180 MB
         # of fixed overhead, so 4 saves ~0.5-0.7 GB at idle. Fission (per-site

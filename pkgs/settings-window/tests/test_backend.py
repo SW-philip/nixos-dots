@@ -79,12 +79,3 @@ def test_eq(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "eq_running", lambda: False)
     with pytest.raises(b.CommandError, match="isn't running"):
         b.eq_preset()
-
-
-def test_theme_is_light(tmp_path):
-    pal = tmp_path / "palette.sh"
-    assert b.theme_is_light(pal) is False  # no palette: dark is the default
-    pal.write_text('export NIGHT="#0a120c"\n')
-    assert b.theme_is_light(pal) is False
-    pal.write_text('# x\nexport NIGHT="#f4ead6"\nexport LIGHT="#111111"\n')
-    assert b.theme_is_light(pal) is True

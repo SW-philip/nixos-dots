@@ -1,7 +1,8 @@
-{ config, pkgs, lib, allThemes, ... }:
+{ config, osConfig, lib, pkgs, allThemes, ... }:
 let
   dir = ../scripts/settings;
   only = config.myConfig.themes;
+  fingerprint = osConfig.services.fprintd.enable;
   # Rows and sections gate on these words (has_cap in lib.sh, "requires" in sections.json).
   caps = lib.concatStringsSep " " (
     lib.optional config.myConfig.isDesktop "desktop"
@@ -10,11 +11,13 @@ let
     ++ [ (if config.myConfig.idleLock then "idlelock" else "noidlelock") ]
     ++ lib.optional (!config.myConfig.isDesktop) "idleoff"
     ++ lib.optional (only == [ ]) "fullthemes"
+    ++ lib.optional config.myConfig.labwc "labwc"
+    ++ lib.optional fingerprint "fingerprint"
   );
   # The welcome card offers the same themes as the window.
   windowEnv = {
     SETTINGS_CAPS = caps;
-    SETTINGS_THEMES = lib.concatStringsSep " " (if only == [ ] then lib.attrNames allThemes else only);
+    SETTINGS_THEMES = lib.concatStringsSep " " (if only == [ ] then lib.attrNames (lib.filterAttrs (_: t: !t.private) allThemes) else only);
     SETTINGS_LOCK = "${config.myConfig.lockScreenScript}";
   };
   # Snowcap draws raster images only, and takes Pinnacle down on one it can't load.
@@ -74,7 +77,20 @@ in
     (mk "settings-audio"     "audio.sh"     [ pkgs.jq pkgs.wireplumber pkgs.pipewire pkgs.pwvucontrol ])
     (mk "settings-display"   "display.sh"   [ pkgs.jq pkgs.kanshi pkgs.brightnessctl ])
     (mk "settings-interface" "interface.sh" [ ])
-  ];
+  ] ++ lib.optional fingerprint (pkgs.writeShellApplication {
+    name = "fingerprint-setup";
+    runtimeEnv = { SETTINGS_CAPS = caps; };
+    text = "exec ${pkgs.settings-window}/bin/fingerprint-setup";
+  });
+
+  xdg.desktopEntries."dev.prepko.fingerprint" = lib.mkIf fingerprint {
+    name = "Fingerprint";
+    genericName = "Sign in with a finger";
+    exec = "fingerprint-setup";
+    icon = "fingerprint";
+    categories = [ "Settings" ];
+    settings.Keywords = "finger;swipe;password;login;unlock;";
+  };
 
   # The card's last page says to find it in the launcher.
   xdg.desktopEntries.horizn-welcome = {

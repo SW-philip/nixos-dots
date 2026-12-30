@@ -47,7 +47,7 @@ let
   };
 
   # Desktop-only themes, distinct from surface/kid's "homage" (a retro
-  # NES-manual look, home/emulation-light) -- gameOS is a modern
+  # NES-manual look, home/emulation-light) — gameOS is a modern
   # dashboard/grid style built for a full library on a big screen.
   # gameOS looks up logospng/<collection shortname>.png; ./logos fills in
   # the collections it doesn't ship (gcwii, cloud). PNGs are rendered from

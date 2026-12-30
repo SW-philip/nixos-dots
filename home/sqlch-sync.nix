@@ -1,18 +1,15 @@
-{ config, pkgs, lib, inventory, ... }:
+{ config, lib, pkgs, inventory, ... }:
 let
   isDesktop = config.myConfig.isDesktop;
-  # ssh alias per hosts/*/config.nix -- from surface it's "desktop", from
-  # desktop it's "swsurface" (tailscale's registered device name, not the
-  # nixos hostname "SWsurface"). Confirmed both directions work passwordless.
+  # ssh aliases: surface knows the peer as "desktop", desktop as "swsurface" (its tailnet name).
   remoteHost = if isDesktop then inventory.${config.myConfig.peer}.ts else config.myConfig.peer;
 
   # Surface holds the curated library; it wins when the same station id
   # differs on both hosts.
   isAuthority = if isDesktop then "0" else "1";
 
-  # Bare invocation (systemd ExecStart) uses the baked-in host/authority; an
-  # explicit `sqlch-sync <host> <0|1>` overrides both -- the script reads argv
-  # positionally, so the override has to replace the args, not follow them.
+  # Run bare (systemd) it uses the built-in host and authority; `sqlch-sync <host> <0|1>` replaces
+  # both.
   syncScript = pkgs.writeShellScriptBin "sqlch-sync" ''
     if [ "$#" -gt 0 ]; then
       exec ${pkgs.python3}/bin/python3 ${./sqlch/sqlch-sync.py} "$@"

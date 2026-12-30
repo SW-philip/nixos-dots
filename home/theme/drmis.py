@@ -57,7 +57,7 @@ def get_all_themes():
     if not THEMES_ROOT.exists():
         return themes
     for fam in sorted(THEMES_ROOT.iterdir()):
-        if not fam.is_dir():
+        if fam.name not in ("Dark", "Light"):  # another folder is one machine's own (lib/themes.nix)
             continue
         for td in sorted(fam.iterdir()):
             if not td.is_dir():
@@ -288,29 +288,35 @@ def do_let(slug, theme_map):
         chrome.mkdir(parents=True, exist_ok=True)
         deploy_file(cfgs[chrome_key],       chrome / "userChrome.css")
         deploy_file(cfgs["userContentCss"], chrome / "userContent.css")
-    zed_settings_path = home / ".config/zed/settings.json"
-    try:
-        with open(zed_settings_path) as f:
-            zed_settings = json.load(f)
-    except (OSError, json.JSONDecodeError):
-        zed_settings = {}
-    appearance = "light" if cfgs.get("isLight") else "dark"
-    zed_settings["theme"] = {"mode": appearance, "light": slug, "dark": slug}
-    zed_settings_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(zed_settings_path, "w") as f:
-        json.dump(zed_settings, f, indent=2)
+    if "zedTheme" in cfgs["files"]:
+        zed_settings_path = home / ".config/zed/settings.json"
+        try:
+            with open(zed_settings_path) as f:
+                zed_settings = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            zed_settings = {}
+        appearance = "light" if cfgs.get("isLight") else "dark"
+        zed_settings["theme"] = {"mode": appearance, "light": slug, "dark": slug}
+        zed_settings_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(zed_settings_path, "w") as f:
+            json.dump(zed_settings, f, indent=2)
     try:
         publish_greeter_palette(Path(theme_file(cfgs, "waybarSh")).read_text())
     except OSError:
         pass
     print(f"drmis let: applied {slug}")
 
-def fade(direction):
-    """Dip the screen through a theme switch; no-op when the overlay isn't installed."""
+def poke(argv, **kw):
+    """Tell a running app about the theme. Not every account has every app, and one that's
+    missing must not stop the rest of the switch."""
     try:
-        subprocess.run(["theme-fade", direction], stderr=subprocess.DEVNULL)
+        subprocess.run(argv, stderr=subprocess.DEVNULL, **kw)
     except FileNotFoundError:
         pass
+
+def fade(direction):
+    """Dip the screen through a theme switch."""
+    poke(["theme-fade", direction])
 
 def bar_surfaces():
     """Count waybar's layer surfaces (namespace gtk-layer-shell, Top layer) across outputs."""
@@ -358,30 +364,27 @@ def apply_set(slug, theme_map):
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(slug)
     do_let(slug, theme_map)
-    subprocess.run(["systemctl", "--user", "restart", "wallpaper-pit", "wallpaper-card", "wallpaper-follow"], stderr=subprocess.DEVNULL)
-    subprocess.run(["pkill", "-USR1", "zsh"],                      stderr=subprocess.DEVNULL)
+    poke(["systemctl", "--user", "restart", "wallpaper-pit", "wallpaper-card", "wallpaper-follow"])
+    poke(["pkill", "-USR1", "zsh"])
     # -x: a bare "waybar" also matches (and kills) the waybar-cache-* helpers
-    subprocess.run(["pkill", "-SIGUSR1", "-x", r"\.?waybar(-wrapped)?"], stderr=subprocess.DEVNULL)
+    poke(["pkill", "-SIGUSR1", "-x", r"\.?waybar(-wrapped)?"])
     # Not running (Pinnacle skips it), swaync-client D-Bus-activates a unit whose
     # condition fails and blocks forever, so theme.applied would never be written.
     if subprocess.run(["systemctl", "--user", "is-active", "-q", "swaync"]).returncode == 0:
         try:
-            subprocess.run(["swaync-client", "-R"],  stderr=subprocess.DEVNULL, timeout=5)
-            subprocess.run(["swaync-client", "-rs"], stderr=subprocess.DEVNULL, timeout=5)
+            poke(["swaync-client", "-R"], timeout=5)
+            poke(["swaync-client", "-rs"], timeout=5)
         except subprocess.TimeoutExpired:
             print("drmis: swaync-client timed out", file=sys.stderr)
-    subprocess.run(["systemctl", "--user", "try-restart", "squeekboard.service"], stderr=subprocess.DEVNULL)
-    subprocess.run(["eww", "reload"],                              stderr=subprocess.DEVNULL)
+    poke(["systemctl", "--user", "try-restart", "squeekboard.service"])
+    poke(["eww", "reload"])
     time.sleep(0.3)
-    subprocess.run(["pkill", "-f", "waybar-weather"],              stderr=subprocess.DEVNULL)
-    subprocess.run(["pkill", "-SIGUSR2", "ghostty"],               stderr=subprocess.DEVNULL)
-    subprocess.run(["tmux", "source-file", str(Path.home() / ".config/tmux/theme.conf")], stderr=subprocess.DEVNULL)
+    poke(["pkill", "-f", "waybar-weather"])
+    poke(["pkill", "-SIGUSR2", "ghostty"])
+    poke(["tmux", "source-file", str(Path.home() / ".config/tmux/theme.conf")])
     # SIGUSR2 reload leaks ~5 zombie children of waybar per call; a restart reaps them all
-    subprocess.run(["systemctl", "--user", "restart", "waybar"],   stderr=subprocess.DEVNULL)
-    try:
-        subprocess.run(["niri", "msg", "action", "load-config-file"], stderr=subprocess.DEVNULL)
-    except FileNotFoundError:
-        pass
+    poke(["systemctl", "--user", "restart", "waybar"])
+    poke(["niri", "msg", "action", "load-config-file"])
     APPLIED_FILE.write_text(slug)
     print(f"✅ Theme set to: {slug}")
 
@@ -405,7 +408,7 @@ def do_step(direction, theme_map):
     if nxt is None:
         print("drmis: no themes found", file=sys.stderr); sys.exit(1)
     do_set(nxt, theme_map)
-    subprocess.run(["notify-send", "-a", "theme", "-u", "low", "Theme", nxt], stderr=subprocess.DEVNULL)
+    poke(["notify-send", "-a", "theme", "-u", "low", "Theme", nxt])
 
 def do_next(theme_map):
     do_step(1, theme_map)

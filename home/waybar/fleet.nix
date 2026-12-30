@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
 
   # Starting the oneshot blocks until the probe finishes; the signal then re-runs the module.

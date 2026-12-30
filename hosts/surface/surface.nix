@@ -1,13 +1,9 @@
 { pkgs, ... }:
 {
-  ############################################################
-  # GVfs — needed for Nemo to mount network shares (SMB etc.)
-  ############################################################
+  # ── GVfs (network shares in Nemo) ──
   services.gvfs.enable = true;
 
-  ############################################################
-  # Steam
-  ############################################################
+  # ── Steam ──
   # Steam itself: roles/base.nix. Scale its UI to match eDP-1's 2.0 compositor
   # scale (2736x1824 → 1368x912 logical).
   # Baked into the package wrapper, not environment.sessionVariables — greetd's PAM stack

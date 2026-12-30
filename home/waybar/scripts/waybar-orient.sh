@@ -2,6 +2,8 @@
 # Polls eDP-1's niri transform; on an orientation change writes the waybar
 # layout mode and restarts waybar (the launcher reads the mode file).
 
+set -uo pipefail
+
 OUTPUT="eDP-1"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-mode"
 

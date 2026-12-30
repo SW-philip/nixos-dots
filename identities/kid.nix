@@ -1,10 +1,8 @@
 { pkgs, ... }:
 {
-  ############################################################
   # Kid — kid account. No sudo (not in wheel); the few NOPASSWD
   # rules (tailscale, goodnight-activate) are scoped to myConfig.user.
   # Only the groups needed to USE the device.
-  ############################################################
   users.users.kid = {
     isNormalUser = true;
     description  = "Kid";

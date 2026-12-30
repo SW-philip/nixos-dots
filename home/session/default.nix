@@ -1,6 +1,6 @@
 # What every graphical session gets besides its compositor: the launcher and
 # screen-capture tools, rofi's config, and the lock after an auto-login.
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   menu = import ../rofi/menu.nix { inherit pkgs; };
   # surface (8 GB) keeps the still pit

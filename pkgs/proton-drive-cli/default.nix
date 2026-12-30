@@ -1,4 +1,4 @@
-# pkgs/proton-drive-cli/default.nix: Proton's official Drive CLI, a Bun-compiled
+# Proton's official Drive CLI, a Bun-compiled
 # binary. rclone's protondrive backend is rejected by Proton (422/2028), so this
 # is the photo library's way onto Proton Drive.
 # Hash is the sha256 of the binary Proton lists with a SHA-512 on

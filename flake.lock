@@ -452,11 +452,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797646974,
-        "narHash": "sha256-onBjLmJUZByIKxSEfTOSSVIjKedndU8VXOVLUfXBV5U=",
+        "lastModified": 1798635763,
+        "narHash": "sha256-n/Xc7a8dcjpm4eC9JYZIKevND2vAH0lXSYwMi9bQA2A=",
         "owner": "SW-philip",
         "repo": "sqlch",
-        "rev": "b3caf872cc7a61e3b35f3f846cd42cb08f5b0b17",
+        "rev": "949b13a5c6bbde54f09d43ff95487ae84b1705fa",
         "type": "github"
       },
       "original": {

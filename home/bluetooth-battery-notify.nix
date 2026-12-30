@@ -9,9 +9,8 @@ let
       mkdir -p "$STATE_DIR"
       THRESHOLD=${toString threshold}
 
-      # Not every device exposes bluez's Battery1 interface — the grep on
-      # "Battery Percentage:" simply won't match for those, and they're
-      # skipped, not treated as an error.
+      # Devices without bluez's Battery1 interface have no "Battery Percentage:" line and are
+      # skipped.
       bluetoothctl devices Connected 2>/dev/null | while IFS= read -r line; do
         mac=$(awk '{print $2}' <<<"$line")
         name=$(cut -d' ' -f3- <<<"$line")

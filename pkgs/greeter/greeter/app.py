@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 import sys
 from importlib import resources
 from pathlib import Path
@@ -11,7 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 
 try:
     gi.require_version("Gtk4LayerShell", "1.0")
@@ -43,10 +44,12 @@ def _css_rgb(hex_color: str) -> str:
 
 class GreeterWindow(Gtk.ApplicationWindow):
     def __init__(self, app, palette: Palette, users, sessions, ipc, on_success,
-                 scale=1.0, field_scale=None, default_user=None, pins=None, windowed=False):
+                 scale=1.0, field_scale=None, default_user=None, pins=None, windowed=False,
+                 password_hint=""):
         super().__init__(application=app)
         self.pins = pins or {}
         self.windowed = windowed
+        self.password_hint = password_hint
         self.palette = palette
         self.users = users or ["user"]
         self.sessions = sessions or [{"id": "niri", "name": "Niri", "exec": "niri-session"}]
@@ -187,21 +190,29 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.user_btn.add_css_class("chip")
         self.user_btn.set_halign(Gtk.Align.CENTER)
         self.user_btn.connect("clicked", self._cycle_user)
+        self.user_btn.set_visible(len(self.users) > 1)
         auth.append(self.user_btn)
 
         self.pw = Gtk.PasswordEntry()
         self.pw.set_show_peek_icon(False)
         self.pw.set_alignment(0.5)
+        if self.password_hint:
+            self.pw.set_property("placeholder-text", self.password_hint)
         self.pw.add_css_class("field")
         self.pw.set_halign(Gtk.Align.CENTER)
         self.pw.connect("activate", self._submit)
         self.pw.connect("changed", lambda _e: self.status.set_visible(False))
 
-        # failure line sits inside the field, over the (now empty) entry
+        # failure line sits inside the field, over the (now empty) entry. It fills the
+        # field so a long PAM message wraps at its edges instead of running past them.
         self.status = Gtk.Label(label="")
         self.status.add_css_class("msg")
-        self.status.set_halign(Gtk.Align.CENTER)
-        self.status.set_valign(Gtk.Align.CENTER)
+        self.status.set_justify(Gtk.Justification.CENTER)
+        self.status.set_wrap(True)
+        self.status.set_lines(2)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.status.set_margin_start(round(8 * s))
+        self.status.set_margin_end(round(8 * s))
         self.status.set_can_target(False)
         self.status.set_visible(False)
         field_box = Gtk.Overlay()
@@ -214,6 +225,7 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.session_btn.add_css_class("chip")
         self.session_btn.set_halign(Gtk.Align.CENTER)
         self.session_btn.connect("clicked", self._cycle_session)
+        self.session_btn.set_visible(len(self.sessions) > 1)
         auth.append(self.session_btn)
         self._sync_pin()
 
@@ -277,6 +289,18 @@ class GreeterWindow(Gtk.ApplicationWindow):
         self.pw.add_css_class("fail")
         self.pw.grab_focus()
 
+    def _show_info(self, msg):
+        """Show a PAM message now: _submit blocks the main loop until PAM moves on."""
+        self.pw.set_property("placeholder-text", "")
+        self.pw.set_text("")
+        self.status.set_label(msg)
+        self.status.set_visible(True)
+        ctx = GLib.MainContext.default()
+        until = time.monotonic() + 0.1
+        while time.monotonic() < until:
+            ctx.iteration(False)
+            time.sleep(0.005)
+
     def _submit(self, _entry):
         self.pw.remove_css_class("fail")
         username = self.users[self.user_idx]
@@ -285,6 +309,8 @@ class GreeterWindow(Gtk.ApplicationWindow):
             resp = self.ipc.create_session(username)
             while resp.get("type") == "auth_message":
                 amt = resp.get("auth_message_type")
+                if amt in ("info", "error") and resp.get("auth_message"):
+                    self._show_info(resp["auth_message"])
                 answer = password if amt == "secret" else (
                     None if amt in ("info", "error") else password)
                 resp = self.ipc.post_response(answer)
@@ -306,10 +332,11 @@ class GreeterWindow(Gtk.ApplicationWindow):
 
 class GreeterApp(Gtk.Application):
     def __init__(self, palette, users, sessions, ipc, scale=1.0, field_scale=None,
-                 default_user=None, pins=None, windowed=False):
+                 default_user=None, pins=None, windowed=False, password_hint=""):
         super().__init__(application_id="dev.prepko.greeter")
         self._pins = pins
         self._windowed = windowed
+        self._password_hint = password_hint
         self._args = (palette, users, sessions, ipc)
         self._scale = scale
         self._field_scale = field_scale
@@ -319,7 +346,7 @@ class GreeterApp(Gtk.Application):
         win = GreeterWindow(self, *self._args, on_success=self.quit,
                             scale=self._scale, field_scale=self._field_scale,
                             default_user=self._default_user, pins=self._pins,
-                            windowed=self._windowed)
+                            windowed=self._windowed, password_hint=self._password_hint)
         win.present()
         GLib.timeout_add_seconds(_CLOCK_TICK_S, win.tick_clock)
 

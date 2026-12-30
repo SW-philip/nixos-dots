@@ -4,7 +4,7 @@
 # wlr-gamma-control) and restores as soon as focus leaves. Surface-only:
 # gamma is per-output, so on the two-monitor desktop it would tint both.
 # Tune TEMP_K / BRIGHTNESS below; `systemctl --user stop reader-warmth` to disable.
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   readerWarmth = pkgs.writeShellApplication {
     name = "reader-warmth";

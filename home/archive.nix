@@ -1,8 +1,7 @@
-{ pkgs, lib, config, osConfig, ... }:
+{ config, lib, pkgs, osConfig, ... }:
 let
   # sops, not literals: make-public.sh's leak gate rejects any gmail address in the tree.
   secret = name: osConfig.sops.secrets.${name}.path;
-
 
   icloudpd = pkgs.icloudpd.overridePythonAttrs (old: {
     # HAS_IPV6: protonvpn-* takes the v6 default route but has no v6 address, so every

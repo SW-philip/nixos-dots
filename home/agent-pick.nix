@@ -6,7 +6,7 @@
 # SSH_AUTH_SOCK points at a socket-activated switcher that decides per
 # connection, so long-lived processes (tmux panes, claude) pick up a
 # forwarded agent that appeared after they started.
-{ pkgs, lib, config, inventory, ... }:
+{ config, lib, pkgs, inventory, ... }:
 let
   peer = config.myConfig.peer;
   # Each workstation's GitHub key (identities/prepko.nix authorizes the same two).

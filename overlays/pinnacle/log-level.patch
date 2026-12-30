@@ -1,0 +1,12 @@
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -89,7 +89,7 @@ async fn run() -> anyhow::Result<()> {
+     let env_filter = EnvFilter::try_from_default_env();
+ 
+     let file_log_env_filter = EnvFilter::new(
+-        "debug,h2=warn,hyper=warn,smithay::xwayland::xwm=warn,wgpu_hal=warn,naga=warn,wgpu_core=warn,cosmic_text=warn,iced_wgpu=warn,sctk=error",
++        "info,pinnacle=debug,snowcap=debug,h2=warn,hyper=warn,smithay::xwayland::xwm=warn,wgpu_hal=warn,naga=warn,wgpu_core=warn,cosmic_text=warn,iced_wgpu=warn,sctk=error",
+     );
+ 
+     let file_log_layer = tracing_subscriber::fmt::layer()

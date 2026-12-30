@@ -1,4 +1,4 @@
-# pkgs/snowhush/default.nix: snow (or rain) falling over the desktop and settling
+# Snow (or rain) falling over the desktop and settling
 # on it. Upstream's Wayland build, plus pinnacle.patch: a window source fed by
 # the Pinnacle config over a socket ($SNOWHUSH_PINNACLE_SOCKET), and SIGUSR1/2
 # to stop the fall / clear what lies (home/pinnacle/config/snowhush.lua).

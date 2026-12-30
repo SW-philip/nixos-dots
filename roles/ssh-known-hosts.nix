@@ -17,7 +17,13 @@ in
     # ts = the Tailscale MagicDNS label (device name, lowercased); `name` is only our short alias
     hostNames = [ h.ip name "${name}.${tailnet}" "${h.ts}.${tailnet}" ];
     publicKey = h.key;
-  }) fleet;
+  }) fleet // {
+    # Not a fleet member (profiles/sandburg/boone.nix), so not in inventory.json.
+    boone = {
+      hostNames = [ "swboone.${tailnet}" ];
+      publicKey = "ssh-ed25519 AAAA-REPLACE-WITH-YOUR-PUBLIC-KEY";
+    };
+  };
 
   # Hosts pin their nameservers to Cloudflare ahead of tailscale's
   # 100.100.100.100; Cloudflare NXDOMAINs bare names and glibc never falls

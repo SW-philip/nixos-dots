@@ -367,6 +367,18 @@ end
 check("mixing goes the share of the way", horizon.mix("#000000", "#ffffff", 0.5) == "#808080"
     and horizon.mix("#102030", "#102030", 0.7) == "#102030")
 check("the spin eases out and lands", horizon.ease(0) == 0 and horizon.ease(1) == 1 and horizon.ease(0.5) > 0.5)
+check("the spin sets off gently", horizon.ease(0.03) < 0.03)
+check("a lone button doesn't wait", horizon.wait(1, 1) == 0)
+check("buttons set off one by one", horizon.wait(1, 5) == 0 and horizon.wait(2, 5) > 0 and horizon.wait(3, 5) > horizon.wait(2, 5))
+check("a full ring doesn't take longer to leave", horizon.wait(40, 40) <= horizon.SPIN.spread + 1e-9)
+-- each one closes up behind the one before, never into it
+do
+    local S = horizon.SPIN
+    local function left(t, i, n) return S.sweep * (1 - horizon.ease(math.max(0, math.min(1, (t - horizon.wait(i, n)) / S.seconds)))) end
+    local ok = true
+    for t = 0, 1.2, 0.01 do for i = 2, 9 do ok = ok and left(t, i, 9) >= left(t, i - 1, 9) end end
+    check("a button never runs into the one before", ok)
+end
 
 -- tablet scale is 2.4: a fractional stroke once crashed every button's render
 do

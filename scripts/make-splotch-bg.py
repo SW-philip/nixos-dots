@@ -11,7 +11,7 @@ the blobs' own hue never has to compete with a tinted background. The
 pair is the theme's own colour combination, pinned in its tracked
 wallpaper-blobs file ("#rrggbb #rrggbb"): the palettes share their
 accents, so colours picked from them make every theme's wallpaper look
-alike. A theme with no pin falls back to picking from its palette: hued,
+alike; a third colour there replaces the gray field. A theme with no pin falls back to picking from its palette: hued,
 visible against FLAT_BG and perceptually distinct from each other (the
 accents first, ACCENT_VARS, then BLOB_CANDIDATE_VARS, then synthesis).
 The two blobs sit on a seeded random axis through the canvas centre, one
@@ -202,14 +202,6 @@ def is_distinct(hexcolor, others):
     return all(_delta_e(hexcolor, o) >= MIN_DELTA_E for o in others)
 
 
-def pick_hued(colors, var_list, distinct_from=frozenset(), bg=FLAT_BG):
-    for v in var_list:
-        c = colors.get(v)
-        if c and is_hued(c, bg) and is_distinct(c, distinct_from):
-            return c
-    return None
-
-
 def synthesize_hued(colors, var_list, distinct_from=frozenset(), bg=FLAT_BG):
     """Fallback for themes with no hued-and-distinct color in var_list
     (e.g. the intentionally near-monochrome onyx-mauve/slate-lavender):
@@ -266,12 +258,14 @@ def pick_blob_colors(colors, bg=FLAT_BG, n=BLOBS):
     return picked
 
 
-def pinned_colors(theme_dir):
+def pins(theme_dir):
     f = Path(theme_dir) / "wallpaper-blobs"
-    if not f.is_file():
-        return None
-    pair = re.findall(r"#[0-9a-fA-F]{6}", f.read_text())
-    return pair if len(pair) == BLOBS else None
+    return re.findall(r"#[0-9a-fA-F]{6}", f.read_text()) if f.is_file() else []
+
+
+def pinned_colors(theme_dir):
+    found = pins(theme_dir)
+    return found[:BLOBS] if len(found) in (BLOBS, BLOBS + 1) else None
 
 
 def seed_for(slug):
@@ -315,7 +309,9 @@ def make_wobbles(rng, r):
 
 
 def field_for(theme_dir):
-    """Light themes (palette says isLight = true) get FLAT_BG_LIGHT."""
+    """The pinned field if there is one; light themes (isLight = true) get FLAT_BG_LIGHT."""
+    if len(pins(theme_dir)) == BLOBS + 1:
+        return pins(theme_dir)[BLOBS]
     for f in sorted(os.listdir(theme_dir)):
         if (f.startswith("palette-") and f.endswith(".nix")
                 and re.search(r"^\s*isLight\s*=\s*true;", (Path(theme_dir) / f).read_text(), re.MULTILINE)):

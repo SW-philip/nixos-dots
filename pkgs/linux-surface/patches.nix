@@ -11,9 +11,7 @@
     patch = null;
     structuredExtraConfig = with kernel; {
       STAGING_MEDIA = yes;
-      ##
-      ## Surface Aggregator Module
-      ##
+      # ── Surface Aggregator Module ──
       CONFIG_SURFACE_AGGREGATOR = module;
       CONFIG_SURFACE_AGGREGATOR_BUS = yes;
       CONFIG_SURFACE_AGGREGATOR_CDEV = module;
@@ -36,20 +34,14 @@
 
       CONFIG_RTC_DRV_SURFACE = module;
 
-      ##
-      ## Surface Hotplug
-      ##
+      # ── Surface Hotplug ──
       CONFIG_SURFACE_HOTPLUG = module;
 
-      ##
-      ## IPTS and ITHC touchscreen
-      ##
+      # ── IPTS and ITHC touchscreen ──
       CONFIG_HID_IPTS = module;
       CONFIG_HID_ITHC = module;
 
-      ##
-      ## Cameras: IPU3
-      ##
+      # ── Cameras: IPU3 ──
       CONFIG_VIDEO_DW9719 = module;
       CONFIG_VIDEO_IPU3_IMGU = module;
       CONFIG_VIDEO_IPU3_CIO2 = module;
@@ -59,27 +51,19 @@
       CONFIG_COMMON_CLK_TPS68470 = module;
       CONFIG_LEDS_TPS68470 = module;
 
-      ##
-      ## Cameras: Sensor drivers
-      ##
+      # ── Cameras: Sensor drivers ──
       CONFIG_VIDEO_OV5693 = module;
       CONFIG_VIDEO_OV7251 = module;
       CONFIG_VIDEO_OV8865 = module;
 
-      ##
-      ## ALS Sensor
-      ##
+      # ── ALS Sensor ──
       CONFIG_APDS9960 = module;
 
-      ##
-      ## UFS support
-      ##
+      # ── UFS support ──
       CONFIG_SCSI_UFSHCD = module;
       CONFIG_SCSI_UFSHCD_PCI = module;
 
-      ##
-      ## Other Drivers
-      ##
+      # ── Other Drivers ──
       CONFIG_INPUT_SOC_BUTTON_ARRAY = module;
       CONFIG_SURFACE_3_POWER_OPREGION = module;
       CONFIG_SURFACE_PRO3_BUTTON = module;

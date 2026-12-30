@@ -8,7 +8,7 @@
     checkReversePath = "loose";
   };
 
-  security.sudo.extraRules = [{
+  security.sudo.extraRules = [ {
     users = [ config.myConfig.user ];
     commands = [
       {
@@ -20,5 +20,5 @@
         options = [ "NOPASSWD" ];
       }
     ];
-  }];
+  } ];
 }

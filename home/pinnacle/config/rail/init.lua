@@ -49,6 +49,7 @@ local TAGS = {}
 for i, t in ipairs(require("tags")) do TAGS[i] = t.name end
 
 local colors = theme.colors(nil) -- replaced in M.setup with init.lua's palette
+local logo -- the launcher button's picture, set in M.setup; nil (no button) until drmis has one
 local flags = {} -- tag id → true: a window there sent a notification you haven't seen
 
 -- Tag:windows() and Tag.get each fetch every window's or tag's properties, so
@@ -129,6 +130,7 @@ local function clock_model()
         mm = string.format("%02d", t.min),
         dow = os.date("%a", now),
         day = tostring(t.day),
+        open = popover.open ~= nil and popover.open.name == "calendar",
     }
 end
 
@@ -190,6 +192,7 @@ local function make(output)
             side = side,
             tags = tags,
             clock = M.clock_on(alone, monitors.side(output)) and clock_model() or nil,
+            logo = logo,
             mid = require("tablet").applies(output),
             status = status,
         }
@@ -206,6 +209,9 @@ local function make(output)
     function program:update(msg)
         if msg.horizon then
             require("horizon").toggle(output)
+        elseif msg.calendar then
+            popover.toggle("calendar", output.name, side, self.model.mid and "middle" or "top")
+            M.refresh()
         elseif msg.tag then
             require("outside").dismiss()
             for _, t in ipairs(self.model.tags) do
@@ -325,10 +331,12 @@ end
 
 function M.setup(palette)
     colors = theme.colors(palette)
+    logo = palette and palette.LOGO
     popover.set_colors(colors)
     toast.setup(colors)
     popover.connect()
     popover.on_close = M.refresh
+    popover.h24 = function() return setting("24h") == "1" end
     -- sqlch alone sends a frame a second while playing (position in the
     -- tooltip); a rebuild reassigns button ids and can drop a tag click, so only
     -- redraw when the icon itself changed. The popover redraws on its own.

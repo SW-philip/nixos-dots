@@ -19,10 +19,17 @@ local HALF_APPS, PARKED = 4, 4
 local function scaled(n, r) return math.floor(n * r / BASE + 0.5) end
 
 -- Opening, More and every change of view turn the rim into place: it starts SWEEP
--- degrees short (counter-clockwise, below on the half) and eases out over SECONDS,
--- fading in as it comes. The search halo turns the other way, a gear on the rim.
-M.SPIN = { seconds = 0.5, sweep = 75, fps = 50 }
-function M.ease(t) return 1 - (1 - t) ^ 3 end
+-- degrees short (counter-clockwise, below on the half) and eases into place over
+-- SECONDS, fading in as it comes. The buttons go one by one, STAGGER seconds apart
+-- (less when there are many: the last leaves by SPREAD), so each closes up behind the
+-- one before. The search halo turns the other way, a gear on the rim. EASE_IN is how
+-- gently they set off: 1 at full speed, 2 slowly.
+M.SPIN = { seconds = 0.55, sweep = 40, stagger = 0.06, spread = 0.36, ease_in = 1.5, fps = 50 }
+function M.ease(t) return 1 - (1 - t ^ M.SPIN.ease_in) ^ 3 end
+-- Pure: how long the i-th of n buttons waits before it sets off
+function M.wait(i, n)
+    return n > 1 and (i - 1) * math.min(M.SPIN.stagger, M.SPIN.spread / (n - 1)) or 0
+end
 local function tile_for(r) return scaled(56, r) end
 local function glow_for(r) return scaled(16, r) end
 -- the plate the words sit on, as a share of the track's inner radius
@@ -565,6 +572,84 @@ function M.look(palette, hue, state)
     return { top = top, foot = foot, rim_top = M.mix(rim, pale, 0.22), rim_foot = M.mix(rim, dark, 0.3) }
 end
 
+-- Pure: WCAG contrast between two "#rrggbb"s.
+function M.contrast(a, b)
+    local function lum(hex)
+        local out = 0
+        for i, w in ipairs({ 0.2126, 0.7152, 0.0722 }) do
+            local v = tonumber(hex:sub(2 * i, 2 * i + 1), 16) / 255
+            out = out + w * (v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
+        end
+        return out
+    end
+    local x, y = lum(a), lum(b)
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+end
+
+-- Pure: the nth button's hue as an ink on its own fill: only as much of the text
+-- colour mixed in as it takes to reach `least` contrast in `state`.
+function M.ink(palette, n, state, least)
+    local hue, light = M.hue(palette, n), colour(palette, "LIGHT")
+    if not hue then return light end
+    local look = M.look(palette, hue, state)
+    for t = 0, 0.9, 0.1 do
+        local c = M.mix(hue, light, t)
+        if math.min(M.contrast(c, look.top), M.contrast(c, look.foot)) >= least then return c end
+    end
+    return light
+end
+
+-- Pure: the room an outline leaves between heights y0 and y1, on the stretch nearest
+-- x: its left and right walls there, or nil.
+function M.room(points, x, y0, y1)
+    local left, right = -math.huge, math.huge
+    for i = 0, 4 do
+        local y = y0 + (y1 - y0) * i / 4
+        local xs, n = {}, #points
+        local px, py = points[n - 1], points[n]
+        for k = 1, n, 2 do
+            local ax, ay = points[k], points[k + 1]
+            if (ay > y) ~= (py > y) then xs[#xs + 1] = ax + (px - ax) * (y - ay) / (py - ay) end
+            px, py = ax, ay
+        end
+        table.sort(xs)
+        local best, l, rr = math.huge, nil, nil
+        for k = 1, #xs - 1, 2 do
+            local off = math.max(xs[k] - x, x - xs[k + 1], 0)
+            if off < best then best, l, rr = off, xs[k], xs[k + 1] end
+        end
+        if not l then return nil end
+        left, right = math.max(left, l), math.min(right, rr)
+    end
+    if right <= left then return nil end
+    return left, right
+end
+
+-- Pure: a name in a segment: the biggest bold type (~0.72 em a letter) from `most`
+-- down to `least` px that sets it whole between the walls, MARGIN clear of them, and
+-- how far that moves it sideways from x. Its top is at y, and `size` is its box. The
+-- icon above, { y0, y1, half } its heights and half its width, moves with it, so where
+-- a slanted segment is tight for both they stand as far from its walls as each other.
+local MARGIN = 5
+function M.place_label(points, label, x, y, size, most, least, icon)
+    local il, ir = M.room(points, x, icon.y0, icon.y1)
+    local function at(px)
+        local left, right = M.room(points, x, y + px * 0.25, y + px * 1.1) -- the letters, not their line
+        if not left then return nil end
+        local half = utf8.len(fit(label, 1e6, px)) * px * 0.72 / 2
+        local fits = right - left >= 2 * (MARGIN + half)
+        local lo, hi = left + half, right - half
+        if il then lo, hi = math.max(lo, il + icon.half), math.min(hi, ir - icon.half) end
+        lo, hi = lo + MARGIN, hi - MARGIN
+        return fits, (lo <= hi and math.max(lo, math.min(hi, x)) or (lo + hi) / 2) - x
+    end
+    for px = most, least, -1 do
+        local ok, dx = at(px)
+        if ok and fit(label, size, px) == fit(label, 1e6, px) then return px, dx end
+    end
+    return least, select(2, at(least)) or 0
+end
+
 -- The button in the shape `d` gives (see segment_shape), painted as `look` says, its
 -- rim the accent and thicker if `selected`. Returns path, render (nil once it exists).
 local function paint(palette, path, W, H, d, look, selected)
@@ -755,7 +840,7 @@ function M.items(token)
     local function each(list, name, msg)
         for i, a in ipairs(list) do
             tiles[i] = { icon = a.icon, label = a[name], msg = { [msg] = i }, menu = msg == "app" and has_menu(token, a),
-                id = msg == "app" and a.id or nil }
+                id = msg == "app" and a.id or a.logo and "icon:" .. a.logo or nil }
         end
     end
     if token.group then
@@ -1015,10 +1100,11 @@ local function view(token)
     local turn = token.spin and M.SPIN.sweep * (1 - M.ease(token.spin)) or 0
     local shown = token.spin and math.min(1, M.ease(math.min(1, token.spin * 1.6))) or 1
     -- or Snowcap draws it, given how a thing moves: turned about the disc's centre, a
-    -- picture (its top left at x, y) with it and words upright
-    local function move(x, y, deg, rotate, fade_in, child)
+    -- picture (its top left at x, y) with it and words upright, after `wait` seconds
+    local function move(x, y, deg, rotate, fade_in, child, wait, seconds)
         if not token.motion then return child end
-        return W.animate({ child = child, key = token.motion, duration_ms = M.SPIN.seconds * 1000,
+        return W.animate({ child = child, key = token.motion, duration_ms = (seconds or M.SPIN.seconds) * 1000,
+            delay_ms = (wait or 0) * 1000, ease_in = M.SPIN.ease_in,
             turn_degrees = CLOCKWISE * deg, center_x = g.cx - x, center_y = g.cy - y, rotate = rotate, fade = fade_in })
     end
     -- (x, y) from the disc's centre, turned `deg` counter-clockwise round it
@@ -1062,7 +1148,7 @@ local function view(token)
 
     -- a ring button: its segment's picture (lit under the pointer or a
     -- press) turned with the spin, its logo and label riding along upright, and the
-    -- squares along the segment that press it. o: { band, radius, turn, opacity }
+    -- squares along the segment that press it. o: { band, radius, turn, opacity, wait }
     local function segment(t, glyph, label, msg, key, o)
         local band, radius = o.band or g.band, o.radius or g.radius
         local st = state(key)
@@ -1075,32 +1161,59 @@ local function view(token)
             for _, path in ipairs({ rest or picture, rest and picture }) do
                 slot(x, y, box.w, box.h, move(x, y, sweep, true, true, W.Image({ handle = { path = path },
                     width = W.length.Fixed(box.w), height = W.length.Fixed(box.h), content_fit = W.image.content_fit.FILL,
-                    rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil, opacity = opacity < 1 and opacity or nil })))
+                    rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil, opacity = opacity < 1 and opacity or nil }), o.wait))
             end
         end
-        local ink = fade(C.light, opacity)
-        local function line(text, px, family)
+        local function line(text, px, family, tint, weight)
             return W.text({ text = text, width = W.length.Fill, halign = W.alignment.CENTER,
-                style = { color = ink, pixels = px, font = { family = W.font.family.Name(family) } } })
+                style = { color = fade(tint or C.light, opacity), pixels = px,
+                    font = { family = W.font.family.Name(family), weight = weight } } })
+        end
+        -- the glyph in the segment's own colour, the name in a paler cut of it
+        local function tint(least) return token.ink and token.ink(o.n, st, least) or C.light end
+        -- (the font's icons overhang their cell on the right: pulled back to the middle)
+        local function glyph_line(text, size, family)
+            return W.container({ width = W.length.Fill, padding = { top = 0, left = 0, bottom = 0, right = math.floor(size * 0.2 + 0.5) },
+                child = line(text, size, family, tint(4.5)) })
         end
         local k = t.size / 70
         local function px(n, least) return math.max(least or 0, math.floor(n * k + 0.5)) end
         -- the logo lifts a little under the pointer and sinks under a press
         local grow = st == "hover" and 1.1 or st == "down" and 0.92 or 1
-        local rows = { mark(o.id, glyph, math.floor((label and px(24) or px(28)) * grow + 0.5), line, opacity) }
-        if label then rows[2] = line(fit(label, t.size, px(10, 9)), px(10, 9), ui.SANS) end
+        -- a glyph is drawn smaller than its type size, a logo isn't
+        local big = label and not o.menu and not (token.logo and token.logo(o.id))
+        local rest_px = px(big and 36 or not label and 28 or o.menu and 24 or 29)
+        local logo = token.logo and token.logo(o.id)
+        local tall = rest_px * (logo and 1.25 or 1.3)
+        -- its box is as tall as it gets (`room` over and under), whatever its state, so
+        -- it grows from its middle and the name under it stays put
+        local room = math.ceil(tall * 0.05)
+        local box_h = math.ceil(tall) + 2 * room
+        local rows = { W.container({ width = W.length.Fill, height = W.length.Fixed(box_h),
+            halign = W.alignment.CENTER, valign = W.alignment.CENTER,
+            child = mark(o.id, glyph, math.floor(rest_px * grow + 0.5), glyph_line, opacity) }) }
+        local top, dx = px(label and (big and 1 or o.menu and 5 or 8) or 14) - room, 0
+        local points = M.segment_outline(band, t.seg, radius)
+        if label then
+            local half = rest_px * (logo and 0.625 or 0.42)
+            local y = t.y - g.cy + top
+            local size
+            size, dx = M.place_label(points, label, t.x + t.size / 2 - g.cx, y + box_h, t.size,
+                px(o.menu and 12 or 14, 9), px(10, 9), { y0 = y + box_h / 2 - half, y1 = y + box_h / 2 + half, half = half })
+            rows[2] = line(fit(label, t.size, size), size, ui.SANS, tint(7), W.font.weight.BOLD)
+        end
         if o.menu then
             -- a quiet three dots: tapping this one opens a menu
             rows[#rows + 1] = W.text({ text = "\u{F01D8}", width = W.length.Fill, halign = W.alignment.CENTER,
-                style = { color = fade(ink, 0.55), pixels = px(11, 9), font = { family = W.font.family.Name(ui.MONO) } } })
+                style = { color = fade(C.light, opacity * 0.55), pixels = px(11, 9), font = { family = W.font.family.Name(ui.MONO) } } })
         end
-        local x, y = orbit(t.x + t.size / 2 - g.cx, t.y + t.size / 2 - g.cy, deg)
-        local top = px(label and (o.menu and 6 or 12) or 14) + (st == "down" and 1 or 0)
+        local x, y = orbit(t.x + t.size / 2 + dx - g.cx, t.y + t.size / 2 - g.cy, deg)
+        if st == "down" then top = top + 1 end
         x, y = math.floor(g.cx + x - t.size / 2 + 0.5), math.floor(g.cy + y - t.size / 2 + 0.5)
         slot(x, y, t.size, t.size, move(x, y, sweep, false, true, W.container({ width = W.length.Fixed(t.size), height = W.length.Fixed(t.size),
-                padding = { top = top, left = 0, right = 0, bottom = 0 },
-                child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 2, children = rows }) })))
-        press(key, msg, M.segment_outline(band, t.seg, radius), g.cx, g.cy)
+                padding = { top = math.max(0, top), left = 0, right = 0, bottom = 0 },
+                child = W.column({ width = W.length.Fill, item_alignment = W.alignment.CENTER, spacing = 0, children = rows }) }), o.wait))
+        press(key, msg, points, g.cx, g.cy)
     end
     -- a round button, while there's no segment to draw (tests, or no theme yet)
     local function tile(t, glyph, label, msg, key, selected, id)
@@ -1168,6 +1281,10 @@ local function view(token)
     if image ~= "full_image" and token.full_image then
         push(at(0, 0, W.Image({ handle = { path = token.full_image }, opacity = 0, width = W.length.Fixed(1), height = W.length.Fixed(1) })))
     end
+    -- a section, a search or a menu has Back at the plate's foot, not a hub on the rim
+    local back = g.full and hub and hub.msg.back and M.back_plan(g)
+    -- the rim's buttons in the order they set off: apps, the hub, open windows
+    local rim = #g.apps + ((hub and not back) and 1 or 0) + #g.parked
     local picture = token[image]
     if picture then
         -- the full disc turns with its ring; the half
@@ -1177,14 +1294,13 @@ local function view(token)
         press("disc", { nothing = true }, { 0, 0, w, 0, w, h, 0, h }, g.disc.x, g.disc.y)
         push(at(g.disc.x, g.disc.y, move(g.disc.x, g.disc.y, g.full and M.SPIN.sweep or 0, true, false, W.Image({ handle = { path = picture }, width = W.length.Fixed(g.disc.w),
             height = W.length.Fixed(g.disc.h), content_fit = W.image.content_fit.FILL,
-            rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil }))))
+            rotation_degrees = deg ~= 0 and CLOCKWISE * deg or nil }), 0, M.SPIN.seconds + M.wait(rim, rim))))
     end
     local item = quote and token.centre and token.centre[token.pick]
     local arrows
     if item then arrows = centre_layers(W, ui, token, g, item, at, push, press, state) end
 
     -- a section, a search or a menu: its name printed on the plate, Back its foot
-    local back = g.full and hub and hub.msg.back and M.back_plan(g)
     if back then
         local mark_ink = C.text
         local glyph, name = "\u{F0349}", "Search"
@@ -1209,10 +1325,6 @@ local function view(token)
             halign = W.alignment.CENTER, valign = W.alignment.CENTER, child = words })))
     end
 
-    for i, t in ipairs(g.apps) do
-        local tl = tiles[i]
-        add(t, tl.icon, tl.label, tl.msg, "app" .. i, { selected = tl.selected, menu = tl.menu, id = tl.id, n = i })
-    end
     if token.matches and token.halo then
         local h = token.halo
         local place = M.halo_places(g, token.w, token.h,
@@ -1220,27 +1332,37 @@ local function view(token)
         -- rings of their own outside the disc, fainter ring by ring, turning the
         -- other way to the rim as they come
         local strength = { 1, 0.85, 0.7 }
-        local function ring(t, glyph, label, msg, key, menu, id)
+        local function ring(t, glyph, label, msg, key, menu, id, wait)
             add(t, glyph, label, msg, key, { band = t.band, radius = g.base, turn = -0.6,
-                opacity = strength[t.arc], menu = menu, id = id })
+                opacity = strength[t.arc], menu = menu, id = id, wait = wait })
         end
         for _, name in ipairs({ "role", "kind" }) do
             for i, t in ipairs(place[name] or {}) do
                 local a = h[name][i]
-                ring(t, a.icon, a.label, { halo = { name, i } }, "halo-" .. name .. i, has_menu(token, a), a.id)
+                ring(t, a.icon, a.label, { halo = { name, i } }, "halo-" .. name .. i, has_menu(token, a), a.id, M.wait(i, #place[name]))
             end
         end
         if place.chip then
-            ring(place.chip, h.chip.icon or "\u{F0493}", h.chip.name, { section = h.chip.index }, "chip")
+            ring(place.chip, h.chip.icon or "\u{F0493}", h.chip.name, { section = h.chip.index }, "chip", nil, h.chip.id)
         end
     end
     local all = #g.parked > 0 and M.everything(token)
-    for i, t in ipairs(g.parked) do
+    -- the last to set off is drawn first: on a full ring it starts where the first
+    -- lands, and comes out from under it
+    for i = #g.parked, 1, -1 do
         local glyph, id = M.glyph(all, parked[i].app_id)
-        add(t, glyph, nil, { window = parked[i].id }, "parked" .. i, { id = id })
+        add(g.parked[i], glyph, nil, { window = parked[i].id }, "parked" .. i,
+            { id = id, wait = M.wait(rim - #g.parked + i, rim) })
     end
     if back then foot(back.cap, "\u{F004D}", "Back", hub.msg, "back")
-    elseif hub then add(g.hub, hub.icon, hub.label, hub.msg, "hub", { n = #tiles + 1 }) end
+    elseif hub then
+        add(g.hub, hub.icon, hub.label, hub.msg, "hub", { n = #tiles + 1, wait = M.wait(#g.apps + 1, rim) })
+    end
+    for i = #g.apps, 1, -1 do
+        local t, tl = g.apps[i], tiles[i]
+        add(t, tl.icon, tl.label, tl.msg, "app" .. i,
+            { selected = tl.selected, menu = tl.menu, id = tl.id, n = i, wait = M.wait(i, rim) })
+    end
     if arrows and #token.centre > 1 then
         for _, a in ipairs({ { "prev", "\u{F004D}", -1 }, { "next", "\u{F0054}", 1 } }) do
             foot({ rp = arrows.rp, chord = arrows.chord, half = arrows.half, side = a[1] }, a[2], nil, { step = a[3] }, a[1])
@@ -1279,6 +1401,11 @@ local function launch(app)
     launches_n = launches_n + 1
     require("pinnacle.process").spawn(require("apps").launch_argv(app.id, app.command,
         os.time() .. "-" .. launches_n))
+    local shared = require("apps").raises(app.id)
+    if shared then
+        local rok, rerr = pcall(require("binds").to_window, shared)
+        if not rok then print("horizon raise: " .. tostring(rerr)) end
+    end
 end
 
 local function redraw(o)
@@ -1356,7 +1483,7 @@ local function halo(o)
     end
     local at = cats.where[id]
     for i, sec in ipairs(o.sections) do
-        if sec.name == at.section then h.chip = { index = i, name = sec.name, icon = sec.icon } end
+        if sec.name == at.section then h.chip = { index = i, name = sec.name, icon = sec.icon, id = sec.logo and "icon:" .. sec.logo } end
     end
     o.halo = h
     if not best then
@@ -1517,6 +1644,12 @@ local function open(output)
     token.segment = function(band, seg, radius, selected, state, n)
         return memo(table.concat({ "s", band.ri, band.ro, seg.a0, seg.a1, radius, tostring(selected), tostring(state), tostring(n) }, "/"),
             function() return M.segment(palette, band, seg, radius, selected, token.k, state, n) end)
+    end
+    local inks = {}
+    token.ink = function(n, state, least)
+        local key = tostring(n) .. "/" .. tostring(state) .. "/" .. least
+        inks[key] = inks[key] or require("rail.theme").rgba(M.ink(palette, n, state, least))
+        return inks[key]
     end
     token.cap = function(g, c, state)
         return memo(table.concat({ "c", c.rp, c.chord, tostring(c.half), tostring(c.side), g.radius, tostring(state) }, "/"),
@@ -1686,6 +1819,7 @@ function M.setup(palette)
         local logos = require("logos")
         for _, a in ipairs(half) do logos.get(a.id, all) end
         for _, sec in ipairs(sections) do
+            if sec.logo then logos.get("icon:" .. sec.logo, all) end
             for _, a in ipairs(sec.apps) do logos.get(a.id, all) end
         end
         for _, ids in pairs(require("categories").load().variants) do

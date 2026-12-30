@@ -39,14 +39,14 @@ def fetch_api_palette(query: str, cache: dict) -> dict | None:
     # stored a derived palette (no "colors") whose accents were already adjusted in
     # place — not faithfully recoverable — so they are ignored and refetched.
     if entry and isinstance(entry.get("colors"), list) and len(entry["colors"]) >= 5:
-        print(f"⏭️  Using cached palette for '{query}'")
+        print(f"Using cached palette for '{query}'")
         return _result_from_colors(query, entry.get("palette_name", query),
                                    entry.get("tags", []), entry["colors"],
                                    entry.get("fetched_at", ""))
 
     url = f"{COLOR_MAGIC_API}?q={query.replace(' ', '+')}"
     try:
-        print(f"🔍 Fetching '{query}' from Color Magic API...")
+        print(f"Fetching '{query}' from Color Magic API...")
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         results = resp.json()
@@ -63,11 +63,11 @@ def fetch_api_palette(query: str, cache: dict) -> dict | None:
         cache[cache_key] = {k: result[k] for k in
                             ("query", "palette_name", "tags", "colors", "fetched_at")}
         save_cache(cache)
-        print(f"✅ Cached '{query}' -> {best['text']}")
+        print(f"Cached '{query}' -> {best['text']}")
         return result
 
     except Exception as e:
-        print(f"❌ Error fetching API: {e}", file=sys.stderr)
+        print(f"Error fetching API: {e}", file=sys.stderr)
         return None
 
 
@@ -77,7 +77,7 @@ def fetch_rose_pine_palette(variant: str) -> dict[str, str]:
     """
     variant = variant.lower().strip() or "main"
     if variant not in ("main", "moon", "dawn"):
-        print(f"⚠️  Unknown Rosé Pine variant '{variant}', defaulting to 'main'")
+        print(f"Unknown Rosé Pine variant '{variant}', defaulting to 'main'")
         variant = "main"
 
     try:
@@ -100,9 +100,9 @@ def fetch_rose_pine_palette(variant: str) -> dict[str, str]:
         if len(official) < 5:
             raise ValueError(f"only {len(official)} colors parsed — unexpected JSON shape")
 
-        print(f"✅ Fetched {len(official)} official colors for '{variant}'")
+        print(f"Fetched {len(official)} official colors for '{variant}'")
         return official
 
     except Exception as e:
-        print(f"⚠️  Falling back to built-in palette ({e})")
+        print(f"Falling back to built-in palette ({e})")
         return {RP_COLOR_MAP[k]: v for k, v in RP_FALLBACK[variant].items() if k in RP_COLOR_MAP}

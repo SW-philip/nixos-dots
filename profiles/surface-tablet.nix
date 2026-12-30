@@ -1,18 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   s = import ../home/session/scripts.nix { inherit pkgs lib; };
 in
 {
   imports = [ ../home/session-unit.nix ];
 
-  ########################################
   # Surface tablet user services — shared by Phil's and Kid's profiles.
   # Auto-rotation, on-screen keyboard, and the Type Cover detach monitor.
-  ########################################
 
-  ########################################
-  # Screen auto-rotation
-  ########################################
+  # ── Screen auto-rotation ──
   systemd.user.services.niri-rotation = {
     Unit = config.lib.session.unit { wayland = false; } {
       Description = "Auto-rotate niri output via iio-niri";
@@ -27,10 +23,8 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  ########################################
   # Portrait: new tiled windows stack under the previous one (two per column)
   # instead of opening as tall thin columns. Idle in landscape.
-  ########################################
   systemd.user.services.niri-portrait-stack = {
     Unit = config.lib.session.unit { wayland = false; } {
       Description = "Stack new windows two per column in portrait";
@@ -45,10 +39,8 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  ########################################
   # On-screen keyboard — started/stopped by surface-kbd-monitor.
   # Squeekboard shows itself on text-field focus (input-method-v2) while running.
-  ########################################
   systemd.user.services.squeekboard = {
     Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
       Description = "On-screen keyboard (squeekboard)";
@@ -76,10 +68,8 @@ in
   # focus), so it can't be a read-only store symlink. Until that service has
   # written it, squeekboard just doesn't auto-show.
 
-  ########################################
   # Auto-show only in browser fields; everywhere else the three-finger tap
   # (surface-osk-gesture) is the on/off switch.
-  ########################################
   systemd.user.services.surface-osk-focus-policy = {
     Unit = {
       Description = "Squeekboard auto-shows only while a browser has focus";
@@ -97,10 +87,8 @@ in
     Install.WantedBy = [ "squeekboard.service" ];
   };
 
-  ########################################
   # Three-finger tap toggles the keyboard. Bound to squeekboard.service so it
   # only exists while the Type Cover is detached.
-  ########################################
   systemd.user.services.surface-osk-gesture = {
     Unit = {
       Description = "Three-finger tap toggles the on-screen keyboard";
@@ -116,9 +104,7 @@ in
     Install.WantedBy = [ "squeekboard.service" ];
   };
 
-  ########################################
-  # Type Cover keyboard monitor
-  ########################################
+  # ── Type Cover keyboard monitor ──
   systemd.user.services.surface-kbd-monitor = {
     Unit = config.lib.session.unit { wayland = false; pinnacle = true; } {
       Description = "Run squeekboard only while the Surface Type Cover is detached";

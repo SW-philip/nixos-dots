@@ -178,34 +178,52 @@ local function clock(W, C, S, clk)
     })
 end
 
--- model: { side = "left"|"right", tags = {...}, clock = {hh, mm, dow, day}?,
+-- The horizn mark; opens Horizon on this rail's monitor.
+function M.logo_button(W, C, S, path)
+    local function style(bg) return { background = { color = bg }, border = { width = 0, radius = S.radius } } end
+    local size = W.length.Fixed(S.icon - 4)
+    return W.button({
+        width = W.length.Fixed(S.icon),
+        height = W.length.Fixed(S.icon),
+        padding = { top = 2, right = 2, bottom = 2, left = 2 },
+        on_press = { horizon = true },
+        style = { active = style(C.none), hovered = style(C.hover), pressed = style(C.hover) },
+        child = W.Image({ handle = { path = path }, width = size, height = size }),
+    })
+end
+
+-- model: { side = "left"|"right", tags = {...}, clock = {hh, mm, dow, day, open?}?, logo = path?,
 --          status = { {name, icon, open}, ... }?, sky = path? }
 function M.rail(W, C, S, model)
     local children = {}
     local function gap(height) return W.column({ height = height, children = {} }) end
-    -- the clock opens Horizon
+    local top = {}
+    if readable(model.logo) then top[1] = M.logo_button(W, C, S, model.logo) end
+    -- the clock opens the calendar, or Horizon while there is no logo to do that
+    local rest = model.clock and model.clock.open and C.hover or C.chip
     local button = model.clock and W.button({
         width = W.length.Fill,
         padding = { top = 6, right = 0, bottom = 6, left = 0 },
-        on_press = { horizon = true },
+        on_press = #top > 0 and { calendar = true } or { horizon = true },
         style = {
-            active = { background = { color = C.chip }, border = { width = 0, radius = S.radius } },
+            active = { background = { color = rest }, border = { width = 0, radius = S.radius } },
             hovered = { background = { color = C.hover }, border = { width = 0, radius = S.radius } },
             pressed = { background = { color = C.hover }, border = { width = 0, radius = S.radius } },
         },
         child = clock(W, C, S, model.clock),
     })
-    if button and not model.mid then
-        children[#children + 1] = button
+    if button then top[#top + 1] = button end
+    if #top > 0 and not model.mid then
+        for _, b in ipairs(top) do children[#children + 1] = b end
         children[#children + 1] = gap(W.length.Fixed(10))
     end
     for _, tag in ipairs(model.tags) do
         children[#children + 1] = M.tag_chip(W, C, S, tag)
     end
     -- tablet mode: mid-rail, under the thumb
-    if button and model.mid then
+    if #top > 0 and model.mid then
         children[#children + 1] = gap(W.length.Fill)
-        children[#children + 1] = button
+        for _, b in ipairs(top) do children[#children + 1] = b end
     end
     if model.status and #model.status > 0 then
         children[#children + 1] = gap(W.length.Fill)

@@ -1,5 +1,5 @@
-# Store and footprint hygiene for the headless hosts (via roles/headless.nix). desktop and surface get theirs from roles/base.nix instead (nh clean,
-# bigger free-space thresholds); the two don't mix.
+# Store and footprint hygiene for the headless hosts (via roles/headless.nix). desktop and surface
+# get theirs from roles/base.nix (nh clean, bigger free-space thresholds); the two don't mix.
 { config, lib, ... }:
 {
   nix.settings = {

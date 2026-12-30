@@ -1,6 +1,6 @@
 # Desktop sound follows the screens under Pinnacle (scripts/display-audio.sh).
 # Under niri, kanshi's profiles do this.
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   mon = import ../../lib/monitors.nix { inherit pkgs; };
   inherit (import ./scripts.nix { inherit pkgs lib; }) setDefaultSink;

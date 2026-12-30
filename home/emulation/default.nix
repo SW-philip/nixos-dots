@@ -14,11 +14,8 @@ in
   };
   options.emulation.cheevos = lib.mkEnableOption "RetroAchievements (hardcore) in RetroArch, logged in from the retroachievements_password sops secret";
 
-  # Emulator + Pegasus library setup for prepko's niri session on desktop
-  # (home/pegasus). Split out from home/pegasus itself so it can still be
-  # shared if another account ever needs the same library — desktop
-  # previously also had a dedicated `retro` kiosk account importing this,
-  # retired since Pegasus is just launched directly from niri now.
+  # Emulators and the Pegasus library for desktop. Apart from home/pegasus so another account can
+  # use the same library.
   config = {
     home.packages = with pkgs; [
       pegasus-frontend
@@ -48,24 +45,14 @@ in
       libretro.flycast
     ];
 
-    # Tells Pegasus where to look for collections. This build of Pegasus does
-    # NOT recurse into subdirectories looking for metadata.pegasus.txt — each
-    # system directory must be listed explicitly, or its games are silently
-    # never found. Keep this list in sync with retroSystems in
-    # hosts/desktop/config.nix.
-    # `libretro.<core>` launchers are `retroarch-bare` (no bundled assets) with
-    # no autoconfig dir wired in — joypad_autoconfig_dir is unset by default,
-    # so RetroArch never autoconfigures ANY controller: it shows as "connected"
-    # in the input menu but zero buttons/axes are bound. Point it at the
-    # nixpkgs autoconfig profile set (has a "Wireless Controller" / VID 054C
-    # PID 09CC entry for the DS4) so RetroArch's udev joypad driver can match
-    # and bind it like the full `retroarch` package would out of the box.
-    # config_save_on_exit = "false" is load-bearing: RetroArch's default is
-    # "true", which rewrites this ENTIRE file on every quit — turning the
-    # home-manager symlink into a plain writable file and silently reverting
-    # joypad_autoconfig_dir back to RetroArch's own default, undoing the fix.
-    # savefile_directory points every account at the shared NFS-backed save
-    # store (docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md);
+    # Where Pegasus looks for collections. It doesn't look for metadata.pegasus.txt in
+    # subdirectories, so every system dir is listed: a missing one is silently absent. Keep in
+    # sync with retroSystems in hosts/desktop/config.nix.
+    # The libretro.<core> launchers leave joypad_autoconfig_dir unset, so a pad shows as connected
+    # with no buttons bound; point it at nixpkgs' autoconfig profiles. config_save_on_exit must
+    # stay "false": otherwise RetroArch rewrites this file on quit, which replaces the
+    # home-manager symlink with a plain file and undoes the fix. savefile_directory is the shared
+    # NFS save store (docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md);
     # savestates stay local.
     xdg.configFile."retroarch/retroarch.cfg" = {
       force = true;
@@ -80,16 +67,10 @@ in
       '';
     };
 
-    # Mupen64Plus-Next ships no nix-pinned defaults, so RetroArch writes this
-    # file itself on first N64 launch using whatever upstream currently
-    # defaults to. cpucore defaulting to an interpreter instead of the JIT, or
-    # rdp-plugin defaulting to the software-only "angrylion" renderer, both
-    # produce single-digit framerates on hardware that should have no trouble
-    # at all — pin the fast path explicitly so it can't silently regress.
-    # force = true for the same reason as retroarch.cfg above: RetroArch
-    # rewrites this file the moment a core option is changed from the Quick
-    # Menu, which would otherwise turn the home-manager symlink into a plain
-    # file and detach it from nix.
+    # Pinned because RetroArch otherwise writes this file on the first N64 launch with upstream's
+    # defaults, and either an interpreter cpucore or the software "angrylion" renderer drops to
+    # single-digit framerates. force: changing a core option from the Quick Menu rewrites the file
+    # and detaches the symlink.
     xdg.configFile."retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt" = {
       force = true;
       text = ''
@@ -99,39 +80,14 @@ in
       '';
     };
 
-    # Dolphin is a standalone emulator, not a RetroArch core, so the
-    # joypad_autoconfig_dir fix above doesn't reach it — it needs its own
-    # controller binding file. This machine already had a live, hand-set
-    # GCPadNew.ini (never Nix-managed) binding GCPad1 to keyboard keys, plus
-    # `Triforce/Test`/`Service`/`Coin` — origin unconfirmed (possibly Dolphin's
-    # own stock first-run default, since it auto-generates keyboard + Triforce
-    # bindings on first launch; Phil doesn't recall setting it up manually).
-    # Preserved byte-for-byte here rather than risk breaking a Triforce arcade
-    # setup nobody remembers configuring. Each binding below is the original
-    # keyboard control OR'd (`|`) with a fully-qualified reference to the DS4
-    # (Dolphin's expression parser allows binding an input from a device other
-    # than GCPad1's default `Device =` line via `DeviceString:ControlName`),
-    # so both keyboard and pad keep working side by side. DS4 side uses SDL's
-    # cross-platform button naming (`Button A`/`Shoulder R`/`Left X+`/etc.),
-    # the same scheme Dolphin's own bundled "SDL Gamepad.ini" profile uses,
-    # mapped onto GameCube buttons: Cross/Circle/Square/Triangle -> A/B/X/Y,
-    # R1 -> Z (GC has no 6th face button), L2/R2 -> L/R triggers, sticks ->
-    # Main/C-Stick, Options -> Start.
-    # force = true defensively, same reasoning as retroarch.cfg above: Dolphin
-    # rewrites this file when the Controllers dialog is touched, which would
-    # detach the home-manager symlink.
-    #
-    # The device string is `PS4 Controller`, NOT `Wireless Controller`. Those
-    # are two different subsystems naming the same pad: "Wireless Controller"
-    # is the udev/evdev name (correct for the RetroArch autoconfig above and
-    # for controller-home.nix), but SDL's GameController layer renames known
-    # PS4 pads to "PS4 Controller", and Dolphin resolves `SDL/…` expressions
-    # through SDL. An earlier revision guessed the evdev name here, so every
-    # qualified binding pointed at a device that does not exist and the pad
-    # was silently dead in Dolphin. Verified two ways: SDL2's
-    # SDL_GameControllerNameForIndex(0) returns "PS4 Controller", and Dolphin
-    # itself rewrote GCPad1's `Device =` line to `SDL/0/PS4 Controller` when
-    # the Controllers dialog was opened.
+    # Dolphin isn't a RetroArch core, so it needs its own pad bindings. Each one is the original
+    # keyboard control OR'd (`|`) with the DS4's, so both work; the keyboard and Triforce bindings
+    # are kept as found. Names on the DS4 side are SDL's: Cross/Circle/Square/Triangle are
+    # A/B/X/Y, R1 is Z, L2/R2 the triggers, the sticks Main and C-Stick, Options is Start.
+    # The device is "PS4 Controller", SDL's name for the pad, not the evdev "Wireless Controller"
+    # that RetroArch and controller-home.nix match: with the wrong one every binding is silently
+    # dead.
+    # force: Dolphin rewrites this file from its Controllers dialog and detaches the symlink.
     xdg.configFile."dolphin-emu/GCPadNew.ini" = {
       force = true;
       text = ''

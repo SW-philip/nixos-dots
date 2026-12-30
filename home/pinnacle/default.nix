@@ -1,4 +1,4 @@
-{ config, osConfig, lib, pkgs, ... }:
+{ config, lib, pkgs, osConfig, ... }:
 let
   cairn = "${pkgs.callPackage ./cairn/package.nix { }}/bin/cairn";
   # false: ~/.config/pinnacle links into the repo, so edits apply on Mod+Shift+R with no nrs.

@@ -5,6 +5,8 @@
 #   prepko: wg-quick-protonvpn-<region>, sudo NOPASSWD (modules/protonvpn.nix)
 #   ghost:  wg-quick-ghost-<region> (Secure Core), polkit, no sudo (modules/ghost-vpn.nix)
 
+set -uo pipefail
+
 SYSTEMCTL="/run/current-system/sw/bin/systemctl"
 SUDO="/run/wrappers/bin/sudo"
 

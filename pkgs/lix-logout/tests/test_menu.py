@@ -1,5 +1,5 @@
 from lix_logout.commands import ACTIONS
-from lix_logout.menu import ARMED_LABELS, ROWS, action_for_key, header_markup, header_text
+from lix_logout.menu import ARMED_LABELS, ROWS, action_for_key, header_markup
 
 
 def test_rows_cover_every_command_action_in_order():
@@ -24,10 +24,6 @@ def test_action_for_key_unknown_is_none():
 
 def test_only_destructive_rows_have_armed_labels():
     assert set(ARMED_LABELS) == {"reboot", "shutdown"}
-
-
-def test_header_text():
-    assert header_text("SWphil", "prepko") == "SWphil · prepko"
 
 
 def test_header_markup_bolds_only_the_host_and_escapes():

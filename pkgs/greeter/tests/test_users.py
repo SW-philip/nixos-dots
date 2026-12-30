@@ -18,3 +18,7 @@ def test_only_human_uids_with_login_shells():
 def test_sorted_alphabetically():
     out = select_human_users(ENTRIES)
     assert out == sorted(out)
+
+
+def test_hidden_users_are_left_out():
+    assert select_human_users(ENTRIES, hidden=["philip"]) == ["guest"]

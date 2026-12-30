@@ -68,6 +68,7 @@ local defs = {
     },
     sqlch = {
         title = "sqlch",
+        direct = "click", -- opens or closes the GUI, which has these controls itself
         -- one squirrel whatever the state; colour carries playing / paused / stopped
         icon = function(f)
             local role = has(f, "playing") and "live" or has(f, "paused") and "text" or "dim"

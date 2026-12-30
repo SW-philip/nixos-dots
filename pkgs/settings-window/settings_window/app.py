@@ -212,8 +212,14 @@ class RowView:
 class SettingsWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application, page: str | None):
         super().__init__(application=app, title="Settings")
-        self.set_decorated(False)
-        self.set_default_size(960, 680)
+        # labwc has title bars; niri places this window by rule.
+        framed = "labwc" in catalog.capabilities()
+        self.set_decorated(framed)
+        self.set_default_size(*self._fitted(960, 680))
+        if framed:
+            self.add_css_class("framed")
+            for m in Gdk.Display.get_default().get_monitors():
+                m.connect("notify::geometry", lambda *_: self._keep_on_screen())
         provider = Gtk.CssProvider()
         try:
             provider.load_from_path(str(CSS_PATH))
@@ -238,6 +244,21 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.add_controller(keys)
         self.connect("notify::is-active", lambda *_: self.is_active() and self.refresh())
         self.connect("close-request", self._close_request)
+
+    @staticmethod
+    def _fitted(width: int, height: int) -> tuple[int, int]:
+        """No bigger than the smallest screen, less room for a bar and a title bar."""
+        for m in Gdk.Display.get_default().get_monitors():
+            g = m.get_geometry()
+            width, height = min(width, g.width - 80), min(height, g.height - 70)
+        return width, height
+
+    def _keep_on_screen(self) -> None:
+        """A bigger scale leaves less screen, and a Wayland window can't move itself back onto it."""
+        if self._fitted(960, 680) == (960, 680):
+            self.unmaximize()
+        else:
+            self.maximize()
 
     def _build(self) -> Gtk.Widget:
         self.search = Gtk.SearchEntry(placeholder_text="Search settings")
@@ -288,6 +309,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             return b
         self.undo_btn = button("Undo changes", "Put back everything changed since this window opened.", self._undo)
         self.apply_btn = button("Apply", "Redraw what needs it now, and keep this window open.", self._apply)
+        self.apply_btn.set_visible(any(r.redraw for p in self.pages for g in p.groups for r in g.rows))
         self.done_btn = button("Done", "Apply anything still waiting, then close.", self.close, "suggested")
         return bar
 

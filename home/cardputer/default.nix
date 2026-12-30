@@ -1,6 +1,6 @@
 # Paints the Cardputer ADV in the active drmis palette over USB. Needs the `theme set`
 # console command: ~/Projects/roro9stack, branch drmis. modules/cardputer.nix covers plug-in.
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 let
   cardputerTheme = pkgs.writeShellScriptBin "cardputer-theme" ''
     exec ${pkgs.python3}/bin/python3 ${./cardputer_theme.py} "$@"

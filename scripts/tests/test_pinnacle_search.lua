@@ -75,7 +75,7 @@ check("yaml rejects what it can't read", not pcall(yaml.parse, "just words"))
 
 local categories = require("categories")
 local cats = categories.load()
-check("apps.yaml has the six dial sections", #cats.sections == 6 and cats.sections[1].name == "Web"
+check("apps.yaml has the seven dial sections", #cats.sections == 7 and cats.sections[1].name == "Web"
     and cats.sections[3].name == "Media" and cats.sections[3].icon ~= nil)
 check("an app knows its place", cats.where.mpv.section == "Media" and cats.where.mpv.kind == "Video"
     and cats.where.mpv.role == "players")
@@ -89,7 +89,7 @@ check("same-role apps come first, by habit", t.role[1] == "io.github.celluloid_p
 check("then the same section, never the same app twice", #t.kind == 0 and t.section[1] == "spotify" and #t.section == 1,
     table.concat(t.section, ","))
 check("an unknown app has no tiers", #categories.tiers(cats, "nope", have).role == 0)
-local dup, seen = false, {}
+local dup = false
 for _, s in ipairs(cats.sections) do for _, k in ipairs(s.kinds) do for _, r in ipairs(k.roles) do
     for _, id in ipairs(r.ids) do
         if cats.where[id].section ~= s.name or cats.where[id].kind ~= k.name then dup = true end
@@ -140,7 +140,7 @@ local built = categories.build("_half:\n  mpv: \"\u{F040C} Video\"\nMedia:\n  ic
 check("_half and _apps are not sections", #built.sections == 1 and built.half[1].id == "mpv" and built.half[1].label == "Video"
     and built.pins.mpv.label == "mpv")
 local dial = require("apps")
-check("the dial has four sun tiles and the six sections", #dial.half == 4 and #dial.sections == 6)
+check("the dial has four sun tiles and the seven sections", #dial.half == 4 and #dial.sections == 7)
 check("every dial tile has a glyph and a label", (function()
     for _, a in ipairs(dial.half) do if a.icon == "?" or a.label == "" then return false end end
     for _, s in ipairs(dial.sections) do
@@ -199,7 +199,7 @@ check("libreoffice's start center has its six", #categories.load().variants.star
 
 -- arcs close up when a nearer one is empty
 local ga = horizon.geometry(1096, 730, true, 4, 0)
-local HS, HG = horizon.halo_metrics(ga.radius)
+local HS, HG = horizon.halo_metrics(ga.base)
 local pa = horizon.halo_places(ga, 1096, 730, { role = 0, kind = 2, chip = 1 })
 check("no role-mates: kind-mates take the nearest arc", #pa.role == 0 and pa.kind[1].arc == 1
     and pa.kind[1].size == HS[1] and pa.chip.arc == 2 and pa.chip.size == HS[2])
@@ -213,8 +213,8 @@ check("and it is right outside the disc", math.abs(near - (ga.disc.h / 2 + HG + 
 
 -- sizes: the disc and tiles stay a polished fraction of a surface-sized screen
 local gs = horizon.geometry(1298, 912, true, 14, 0)
-check("the disc is about 60% of a surface screen's height", gs.radius * 2 / 912 > 0.55 and gs.radius * 2 / 912 < 0.65)
-check("tiles are about 6% of its height", gs.apps[1].size / 912 > 0.055 and gs.apps[1].size / 912 < 0.07)
+check("the disc is about half a surface screen's height", gs.radius * 2 / 912 > 0.46 and gs.radius * 2 / 912 < 0.56)
+check("tiles are about 5% of its height", gs.apps[1].size / 912 > 0.045 and gs.apps[1].size / 912 < 0.06)
 local few = horizon.geometry(1298, 912, true, 2, 0, true)
 local even = horizon.geometry(1298, 912, true, 2, 0)
 check("two search results sit together, not opposite", math.abs(few.apps[1].y - few.apps[2].y) < 40 and math.abs(even.apps[1].y - even.apps[2].y) > 300)

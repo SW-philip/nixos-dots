@@ -36,7 +36,7 @@ class TestOrderedSlugs(unittest.TestCase):
         self.orig_themes_root = drmis.THEMES_ROOT
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        for family, slug in [("Lix", "b-theme"), ("Animals", "z-theme"), ("Animals", "a-theme")]:
+        for family, slug in [("Light", "b-theme"), ("Dark", "z-theme"), ("Dark", "a-theme"), ("Boone", "c-theme")]:
             d = self.root / family / slug
             d.mkdir(parents=True)
             (d / f"palette-{slug}.nix").write_text("{}")

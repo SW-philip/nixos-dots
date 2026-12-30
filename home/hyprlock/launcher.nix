@@ -4,13 +4,9 @@ let
   # ../../assets/snark-lines.txt to change the wording everywhere.
   snarkLinesFile = ../../assets/snark-lines.txt;
 
-  # Picks a random line from the shared snark pool (../../assets/snark-lines.txt,
-  # also read by the greeter) and substitutes it into a throwaway copy of
-  # the currently-deployed hyprlock.conf (drmis-managed, never written to
-  # here), then execs hyprlock against that copy. Falls back to plain
-  # hyprlock whenever anything here can't be done, so a wrong password never
-  # risks leaving the screen unlockable. HYPRLOCK_SNARK_DRY_RUN=1 short-
-  # circuits before exec'ing hyprlock, for scripted verification.
+  # Puts a random snark line into a throwaway copy of the live hyprlock.conf (drmis owns the
+  # original) and locks with that. Any failure falls back to plain hyprlock, so the screen always
+  # locks. HYPRLOCK_SNARK_DRY_RUN=1 stops before locking, for tests.
   lockScreenBin = pkgs.writeShellScript "hyprlock-snark-launcher" ''
     snark_file="${snarkLinesFile}"
     conf="$HOME/.config/hypr/hyprlock.conf"

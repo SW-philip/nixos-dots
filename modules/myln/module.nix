@@ -1,5 +1,5 @@
-# Wires up the 'ask' and 'embed' tools as packages on each host.
-# SWphil gets Vulkan (cached build; CUDA recompiled from source on every bump). Everyone else gets CPU inference. Same interface.
+# The `ask` and `embed` tools, and the model servers behind them. Desktop runs Vulkan (cached;
+# CUDA recompiled on every bump), everything else the CPU.
 
 { config, lib, pkgs, sandbox, ... }:
 

@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ports, inventory, ... }:
+{ config, lib, pkgs, ports, inventory, ... }:
 {
   imports = [
     ./common.nix
@@ -32,9 +32,7 @@
     })
   ];
 
-  ############################################################
-  # Secrets (SOPS) + login password
-  ############################################################
+  # ── Secrets (SOPS) + login password ──
   sops = {
     # Not the SSH host key: a 0644 copy of it sat in ~ for months, and regenerating
     # host keys would orphan every secret. Empty, not unset: the default derives
@@ -50,9 +48,7 @@
   users.users.${config.myConfig.user}.hashedPasswordFile =
     config.sops.secrets."${config.myConfig.user}_password_hash".path;
 
-  ############################################################
-  # Documentation
-  ############################################################
+  # ── Documentation ──
   documentation.doc.enable = false;
 
   # Types several apps claim (home/shared-apps): keep the first pick stable. A
@@ -69,21 +65,17 @@
     inputMethod.enable = false;
   };
 
-  ############################################################
-  # Shell
-  ############################################################
+  # ── Shell ──
   programs.zsh.enable = true;
 
-  ############################################################
-  # Networking / SSH
-  ############################################################
+  # ── Networking / SSH ──
   systemd.services.NetworkManager-wait-online.enable = false;
 
   # Wifi radio off while any ethernet is connected, back on when the last one
   # drops. Recomputes from nmcli state on every event (a vanished USB NIC can't
   # be identified by interface name); the marker means we only re-enable wifi
   # we turned off ourselves, never one the user disabled by hand.
-  networking.networkmanager.dispatcherScripts = [{
+  networking.networkmanager.dispatcherScripts = [ {
     type = "basic";
     source = pkgs.writeShellScript "wifi-off-on-ethernet" ''
       nmcli=${pkgs.networkmanager}/bin/nmcli
@@ -100,20 +92,14 @@
         rm -f "$marker"
       fi
     '';
-  }];
+  } ];
 
-  # nsncd (Rust nscd reimplementation) is a longstanding source of bugs
-  # (https://github.com/NixOS/nixpkgs/issues/344901) — it SIGTERM-flaps
-  # 6x at every boot on this system and permanently hits start-limit-hit,
-  # leaving NSS module loading (mdns, systemd nss) unserved. Fall back to
-  # glibc's real nscd binary instead.
+  # glibc's nscd, not nsncd (https://github.com/NixOS/nixpkgs/issues/344901): that one crash-loops
+  # into its start limit at boot here, leaving mdns and the systemd NSS modules unserved.
   services.nscd.enableNsncd = false;
 
-  # nscd already ships hardened (NoNewPrivileges/PrivateTmp/ProtectSystem=strict/
-  # unprivileged User=nscd) — only adding what's still missing. Deliberately NOT
-  # touching RestrictAddressFamilies/network here: nscd's "hosts" cache runs the
-  # real NSS stack in-process (including nss-mdns), which is the exact thing that
-  # was fragile enough to rule out nsncd above — don't risk a repeat.
+  # Only what nscd's own unit leaves out. Not RestrictAddressFamilies: its hosts cache runs the
+  # whole NSS stack in-process, nss-mdns included.
   systemd.services.nscd.serviceConfig = {
     ProtectKernelTunables = true;
     ProtectKernelModules = true;
@@ -139,9 +125,7 @@
         PermitOpen 127.0.0.1:${toString ports.ersatztv}
     '';
   };
-  ############################################################
-  # Journal limits
-  ############################################################
+  # ── Journal limits ──
   services.journald.settings.Journal = {
     SystemMaxUse = "500M";
     RuntimeMaxUse = "64M";
@@ -149,14 +133,10 @@
   };
   systemd.coredump.settings.Coredump.MaxUse = "500M";
 
-
-
   # Compression ratios without sudo.
   programs.compsize.enable = true;
 
-  ############################################################
-  # Base system packages
-  ############################################################
+  # ── Base system packages ──
   environment.systemPackages = with pkgs; [
     pciutils
     usbutils
@@ -181,9 +161,7 @@
     iw               # nl80211 wireless configuration
   ];
 
-  ############################################################
-  # Fonts
-  ############################################################
+  # ── Fonts ──
   fonts.packages = with pkgs; [
     noto-fonts
     noto-fonts-color-emoji
@@ -195,9 +173,7 @@
     (callPackage ../pkgs/josefin-sans.nix { })
   ];
 
-  ############################################################
-  # Wayland session environment
-  ############################################################
+  # ── Wayland session environment ──
   environment.sessionVariables = {
     NIXOS_OZONE_WL     = "1";
     GDK_BACKEND        = "wayland,x11";
@@ -209,9 +185,7 @@
     GDK_DPI_SCALE      = "1";
   };
 
-  ############################################################
-  # GTK / GI introspection
-  ############################################################
+  # ── GTK / GI introspection ──
   environment.sessionVariables.GI_TYPELIB_PATH =
     lib.makeSearchPath "lib/girepository-1.0" [
       pkgs.glib.out
@@ -222,9 +196,7 @@
       pkgs.gtk3.out
     ];
 
-  ############################################################
-  # Nix hygiene
-  ############################################################
+  # ── Nix hygiene ──
   # The "usual lecture" is tracked in /var/db/sudo, which a wiped root forgets every boot.
   security.sudo.extraConfig = "Defaults lecture = never";
 
@@ -297,16 +269,11 @@
     sed -i 's/skuid != ${config.myConfig.user}/skuid != nobody/g' ruleset.conf
   '';
 
-
-  ############################################################
-  # Bluetooth
-  ############################################################
+  # ── Bluetooth ──
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
 
-  ############################################################
-  # Audio (PipeWire) — base stack; hosts add their own extraConfig/jack
-  ############################################################
+  # ── Audio (PipeWire); hosts add extraConfig and jack ──
   services.pipewire = {
     enable = true;
     pulse.enable = true;
@@ -316,9 +283,7 @@
     extraConfig.pipewire."99-no-x11-bell"."context.properties"."module.x11.bell" = false;
   };
 
-  ############################################################
-  # Firmware, phone, drives, games — hosts add smartd devices and their own tweaks
-  ############################################################
+  # ── Firmware, phone, drives, games ──
   services.fwupd.enable = true;
   # Upstream timer is hourly + Persistent, so it also fires right after boot.
   systemd.timers.fwupd-refresh.timerConfig = {

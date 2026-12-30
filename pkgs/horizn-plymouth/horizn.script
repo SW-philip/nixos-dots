@@ -7,6 +7,7 @@ PERIOD = @PERIOD@;  SPIN_FRAMES = @SPIN_FRAMES@;
 SUN_X = @SUN_X@;  SUN_FROM = @SUN_FROM@;  SUN_TO = @SUN_TO@;  SUN_HALF = @SUN_HALF@;
 MOON_X = @MOON_X@;  MOON_Y = @MOON_Y@;  MOON_HALF = @MOON_HALF@;
 FIELD_W = @FIELD_W@;  FIELD_H = @FIELD_H@;  DOT = @DOT@;
+NAME_GAP = @NAME_GAP@;
 MAX_DOTS = 20;
 RISE_PACE = 0.85;  // timeline steps per refresh: 1.0 was too quick to watch
 SET_PACE = 150 / (50 * @SUNSET@);  // the 150-step sunset takes SUNSET seconds
@@ -35,6 +36,8 @@ mask  = layer(Image("mask.png"), 4, 1);
 ring  = layer(Image("ring.png"), 5, 0);
 ticks = layer(tick_images[0], 5, 0);
 flake = layer(Image("flake.png"), 6, 0);
+name_image = Image("name.png");
+name  = layer(name_image, 6, 0);
 sun   = layer(Image("sun.png"), 2, 0);
 moon  = layer(Image("moon.png"), 2, 0);
 
@@ -67,8 +70,16 @@ fun disc(o) {
     ticks.SetOpacity(o);
 }
 
+// the password prompt takes the name's place under the disc
+global.asking = 0;
+fun show_name(o) {
+    if (global.asking) o = 0;
+    name.SetOpacity(o);
+}
+
 // boot: the disc fades up, the ticks spin into place, the sun rises from behind
-// the mountain, then the flake completes the mark and everything holds.
+// the mountain, then the flake completes the mark, the name comes up under it and
+// everything holds.
 fun sunrise(t) {
     disc(ease(span(t, 0, 25)));
     spin(-90 * (1 - ease_out(span(t, 8, 70))));
@@ -76,10 +87,11 @@ fun sunrise(t) {
     if (t >= 25) sun.SetOpacity(1);
     place(sun, SUN_X, SUN_FROM + (SUN_TO - SUN_FROM) * ease(span(t, 25, 115)), SUN_HALF);
     flake.SetOpacity(ease(span(t, 100, 130)));
+    show_name(ease(span(t, 105, 135)));
 }
 
 // poweroff and reboot: the flake fades, the sun sinks, the moon comes out, the
-// ticks turn and slow to a stop, the disc fades to black.
+// ticks turn and slow to a stop, the disc and the name fade to black.
 fun sunset(t) {
     flake.SetOpacity(1 - ease(span(t, 0, 20)));
     place(sun, SUN_X, SUN_TO + (SUN_FROM - SUN_TO) * ease(span(t, 10, 90)), SUN_HALF);
@@ -88,6 +100,7 @@ fun sunset(t) {
     out = 1 - ease(span(t, 110, 150));
     moon.SetOpacity(ease(span(t, 55, 95)) * out);
     disc(out);
+    show_name(out);
 }
 
 // LUKS fallback when TPM2 unlock fails: a raised tile under the disc, one
@@ -112,6 +125,7 @@ fun layout() {
     ring.SetPosition(ox, oy, 5);
     ticks.SetPosition(ox, oy, 5);
     flake.SetPosition(ox, oy, 6);
+    name.SetPosition(Math.Int(cx - name_image.GetWidth() / 2), oy + D + NAME_GAP, 6);
     place(moon, MOON_X, MOON_Y, MOON_HALF);
     field.SetPosition(fx, fy, 10);
     for (i = 0; i < MAX_DOTS; i++)
@@ -150,6 +164,7 @@ fun keep_time(seconds, progress) {
 Plymouth.SetBootProgressFunction(keep_time);
 
 fun password(text, bullets) {
+    global.asking = 1;
     field.SetOpacity(1);
     label = Image.Text(text, 0.87, 0.91, 0.82, 1, "Sans 13");
     if (label) {
@@ -167,6 +182,7 @@ fun password(text, bullets) {
 }
 
 fun normal() {
+    global.asking = 0;
     field.SetOpacity(0);
     prompt.SetOpacity(0);
     for (i = 0; i < MAX_DOTS; i++) dots[i].SetOpacity(0);

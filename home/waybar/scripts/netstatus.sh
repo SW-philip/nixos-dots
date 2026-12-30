@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SNARK_FILE="$HOME/.config/waybar/snark.json"
 # shellcheck source=/dev/null
 source "$HOME/.config/waybar/palette.sh"
 

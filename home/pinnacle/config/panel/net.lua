@@ -37,6 +37,14 @@ function M.network(st)
     if not devs and not st.vpn then st.errors.network = "Couldn't reach NetworkManager" end
 end
 
+-- Only the control panel forgets, so the popup doesn't pay for this.
+function M.wifi_saved(st)
+    if st.wifi_radio == nil or not require("account").can("terminal") then return end
+    st.wifi_saved = read.wifi_saved(M.capture("nmcli -t -f UUID,TYPE connection show 2>/dev/null | "
+        .. "while IFS=: read -r u t; do [ \"$t\" = 802-11-wireless ] && "
+        .. "printf '%s:%s\\n' \"$u\" \"$(nmcli --escape no -g 802-11-wireless.ssid connection show uuid \"$u\")\"; done"))
+end
+
 -- ui.scanned: the panel has run a scan, so also list what it found
 function M.bluetooth(st, ui)
     local powered = read.bt_powered(M.capture("bluetoothctl show 2>/dev/null"))

@@ -24,8 +24,7 @@ let
   isD     = config.myConfig.isDesktop;
   homeDir = config.home.homeDirectory;
 
-  # ── Box-drawing rules, all padded to the same inner width so the
-  #    ╔╗ / ╠╣ / ╚╝ edges line up into one clean rectangle. ────────────────
+  # Box-drawing rules, all padded to the same inner width so the ╔╗ / ╠╣ / ╚╝ edges line up.
   L    = pkgs.lib;
   boxW = 40;
   bar  = n: L.concatStrings (L.genList (_: "═") n);
@@ -84,7 +83,7 @@ in builtins.toJSON {
     { type = "disk"; key = "󰋊  Disk (/)"; folders = "/"; percent.type = 3; }
   ] ++ (if isD then [
     { type = "disk"; key = "󱘲  Disk (/srv)"; folders = "/srv"; percent.type = 3; }
-  ] else []) ++ [
+  ] else [ ]) ++ [
     { type = "command"; key = "󰖂  VPN"; text = "${s.vpn}"; }
     { type = "command"; key = "󱁤  Rebuild"; text = "${s.rebuild}"; }
   ] ++ fleetBlock ++ (if ssh then sessionBlock else desktopBlock) ++ [

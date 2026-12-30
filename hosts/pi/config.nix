@@ -1,4 +1,4 @@
-{ inputs, config, pkgs, lib, modulesPath, sandbox, ... }:
+{ config, lib, pkgs, inputs, modulesPath, sandbox, ... }:
 let
   gitBackup = false;
 in
@@ -27,7 +27,7 @@ in
     RebootWatchdogSec = "2min";
   };
 
-  nix.settings = {
+  nix.settings = { # grade:host-specific
     min-free = 256 * 1024 * 1024;
     max-free = 1024 * 1024 * 1024;
   };
@@ -65,10 +65,8 @@ in
     LoginGraceTime = 20;
   };
 
-  ############################################################
   # Git hub: bare repos under /srv/git, reachable only as the
   # git-shell-restricted `git` user with prepko's keys.
-  ############################################################
   users.groups.git = { };
   users.users.git = {
     isSystemUser = true;
@@ -80,11 +78,9 @@ in
 
   systemd.tmpfiles.rules = [ "d /srv/git 0750 git git -" ];
 
-  ############################################################
   # Backup thumb drive: weekly git bundles, mounted only while a run needs
   # it. The SD stays the live home of /srv/git: a cheap USB stick is no
   # sturdier, and a mid-push dropout would corrupt a bare repo.
-  ############################################################
   # Off until the stick survives a sustained write: it dropped off the bus
   # twice (usb -110 enumeration timeouts), likely power on the 3B+.
   fileSystems."/mnt/gitbak" = lib.mkIf gitBackup {
@@ -138,7 +134,6 @@ in
       done
     '';
   };
-
 
   # goodnight runs these instead of their timers (modules/goodnight-jobs.nix)
   goodnight.jobs = {

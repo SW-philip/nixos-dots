@@ -66,7 +66,7 @@ function gather.sound(st)
         st.pinned = exists(st.pin_file)
     end
 end
-gather.network = net.network
+function gather.network(st) net.network(st); net.wifi_saved(st) end
 function gather.bluetooth(st) net.bluetooth(st, M.ui) end
 function gather.tunnels(st)
     local hosts = capture("ssh-tunnel hosts 2>/dev/null")

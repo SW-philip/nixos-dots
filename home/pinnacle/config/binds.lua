@@ -139,8 +139,8 @@ local function browser()
     end
 end
 
--- To this app's window, on whatever tag it is, or open one
-local function go_to(id, cmd)
+-- To this app's window, on whatever tag it is; false if it has none
+function M.to_window(id)
     for _, w in ipairs(Window.get_all()) do
         if (w:app_id() or ""):lower() == id then
             local tag = not w:is_on_active_tag() and (w:tags() or {})[1]
@@ -148,9 +148,15 @@ local function go_to(id, cmd)
             hush()
             w:set_focused(true)
             w:raise()
-            return
+            return true
         end
     end
+    return false
+end
+
+-- To this app's window, or open one
+local function go_to(id, cmd)
+    if M.to_window(id) then return end
     Process.spawn("sh", "-c", cmd)
 end
 
@@ -408,7 +414,9 @@ function M.setup(opts)
     end
 
     if Input.set_touch_gestures then
-        Input.set_touch_gestures({ long_press_right_click = true, two_finger_scroll = true, tap_drag = true })
+        -- Each one takes touches away from the app, so a game drops what is being dragged.
+        local on = can("touch_gestures")
+        Input.set_touch_gestures({ long_press_right_click = on, two_finger_scroll = on, tap_drag = on })
     end
 
     -- Mouse

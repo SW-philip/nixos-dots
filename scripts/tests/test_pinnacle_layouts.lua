@@ -109,9 +109,13 @@ test("tags: five, named 1-5 in niri's order", function()
     for i, t in ipairs(tags) do eq(t.name, tostring(i)); eq(t.label, labels[i]) end
 end)
 
-test("tags: per-tag layout seeds layouts.DEFAULT", function()
-    eq(layouts.DEFAULT["1"], "scroll")
-    eq(layouts.DEFAULT["2"], "dwindle")
+test("tags: every tag starts in a layout that exists", function()
+    local known = {}
+    for _, k in ipairs(layouts.KINDS) do known[k] = true end
+    for _, t in ipairs(require("tags")) do
+        eq(known[t.layout], true, "tag " .. t.name)
+        eq(layouts.DEFAULT[t.name], t.layout)
+    end
     eq(layouts.DEFAULT["6"], nil)
 end)
 
@@ -185,51 +189,62 @@ test("snaplayout: clamp keeps a window on its output, rejects off-screen ones", 
     eq(S.clamp({ x = 5000, y = 5000, w = 10, h = 10 }, outs), nil)
 end)
 
-test("snaplayout: default panes dock beside the player, alternating sides", function()
+test("snaplayout: panes dock beside the player, alternating sides", function()
     local player = { x = 400, y = 50, w = 320, h = 120 }
-    local x, y = S.default_place("radio", { 320, 520 }, player, {})
+    local x, y = S.default_place({ 320, 520 }, player, {})
     eq(x, 720); eq(y, 50)
-    x, y = S.default_place("playlist", { 300, 520 }, player,
+    x, y = S.default_place({ 300, 520 }, player,
         { { name = "radio", rect = { x = 720, y = 50, w = 320, h = 520 } } })
     eq(x, 100); eq(y, 50)
     -- both sides taken: the next pane stacks under the right-hand one
-    x, y = S.default_place("visualizer", { 320, 200 }, player, {
+    x, y = S.default_place({ 320, 200 }, player, {
         { name = "radio", rect = { x = 720, y = 50, w = 320, h = 520 } },
         { name = "playlist", rect = { x = 80, y = 50, w = 320, h = 400 } } })
     eq(x, 720); eq(y, 570)
-    eq(S.default_place("radio", { 320, 520 }, nil, {}), nil)
+    eq(S.default_place({ 320, 520 }, nil, {}), nil)
+end)
+
+test("snaplayout: a full column or side sends the pane outward, or across", function()
+    local area = { x = 52, y = 0, w = 1868, h = 1080 }
+    local player = { x = 1176, y = 124, w = 336, h = 557 }
+    local open = {}
+    local want = { { 1512, 124 }, { 856, 124 }, { 536, 124 }, { 216, 124 } }
+    for i, p in ipairs(want) do
+        local x, y = S.default_place({ 320, 542 }, player, open, area)
+        eq(x, p[1], "pane " .. i); eq(y, p[2], "pane " .. i)
+        open[#open + 1] = { name = "p" .. i, rect = { x = x, y = y, w = 320, h = 542 } }
+    end
+end)
+
+test("snaplayout: a pane dragged away does not count as docked", function()
+    local player = { x = 400, y = 50, w = 320, h = 120 }
+    local x, y = S.default_place({ 320, 520 }, player,
+        { { name = "radio", rect = { x = 2304, y = 300, w = 320, h = 542 } } })
+    eq(x, 720); eq(y, 50)
 end)
 
 local OUTS = { { x = 0, y = 0, w = 1000, h = 800 } }
 
-test("snaplayout: plan restores a saved pane with its size, the player by position only", function()
+test("snaplayout: plan docks a pane at its saved size, puts the player back where it was", function()
     local saved = {
-        ["sqlch-gui radio"] = { x = 10, y = 20, w = 320, h = 520 },
-        ["sqlch-gui player"] = { x = 30, y = 40, w = 320, h = 120 },
+        ["sqlch-gui radio"] = { x = 10, y = 20, w = 300, h = 500 },
+        ["sqlch-gui player"] = { x = 900, y = 40, w = 320, h = 120 },
     }
-    local g = S.plan("sqlch-gui radio", saved, OUTS, nil, {})
-    eq(g.x, 10); eq(g.y, 20); eq(g.width, 320); eq(g.height, 520)
+    local player = { x = 100, y = 50, w = 320, h = 120 }
+    local g = S.plan("sqlch-gui radio", saved, OUTS, player, {})
+    eq(g.x, 420); eq(g.y, 50); eq(g.width, 300); eq(g.height, 500)
+    saved["sqlch-gui player"].x = 800
     g = S.plan("sqlch-gui player", saved, OUTS, nil, {})
-    eq(g.x, 30); eq(g.y, 40); eq(g.width, nil); eq(g.height, nil)
+    eq(g.x, 680, "clamped onto the output"); eq(g.y, 40); eq(g.width, nil); eq(g.height, nil)
 end)
 
-test("snaplayout: plan clamps a saved rect, falls back when it is off-screen", function()
-    local saved = { ["sqlch-gui radio"] = { x = 800, y = 0, w = 320, h = 520 } } -- centre 960: on screen, right edge past it
-    eq(S.plan("sqlch-gui radio", saved, OUTS, nil, {}).x, 680)
-    saved["sqlch-gui radio"].x = 5000
-    local player = { x = 100, y = 50, w = 320, h = 120 }
-    local g = S.plan("sqlch-gui radio", saved, OUTS, player, {})
-    eq(g.x, 420); eq(g.y, 50); eq(g.width, nil, "default placement leaves the size alone")
+test("snaplayout: plan drops a size that fills the output", function()
+    local saved = { ["sqlch-gui jellyfin"] = { x = 26, y = 0, w = 974, h = 800 } }
+    local g = S.plan("sqlch-gui jellyfin", saved, OUTS, { x = 100, y = 50, w = 320, h = 120 }, {})
+    eq(g.x, 420); eq(g.y, 50); eq(g.width, nil); eq(g.height, nil)
 end)
 
-test("snaplayout: plan refuses a saved spot under the player", function()
-    local player = { x = 100, y = 50, w = 320, h = 120 }
-    local saved = { ["sqlch-gui radio"] = { x = 100, y = 170, w = 320, h = 520 } }
-    local g = S.plan("sqlch-gui radio", saved, OUTS, player, {})
-    eq(g.x, 420); eq(g.y, 50)
-end)
-
-test("snaplayout: plan does nothing without a saved rect or a player", function()
+test("snaplayout: plan does nothing for a pane without a player, or another app", function()
     eq(S.plan("sqlch-gui radio", {}, OUTS, nil, {}), nil)
     eq(S.plan("sqlch-gui player", {}, OUTS, { x = 0, y = 0, w = 1, h = 1 }, {}), nil, "player never stacks")
     eq(S.plan("firefox", { firefox = { x = 0, y = 0, w = 1, h = 1 } }, OUTS, nil, {}), nil)

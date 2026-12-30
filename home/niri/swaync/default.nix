@@ -1,14 +1,10 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   only       = config.myConfig.themes;
   restricted = only != [ ];
   s = import ../../session/scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };
 
-  # Power profile has no boolean on/off, so it's a picker rather than a
-  # "toggle" — same shape as vpn-toggle.sh: list the profiles
-  # actually available on this host's hardware (powerprofilesctl list
-  # already filters this), mark the current one, powerprofilesctl set on
-  # selection instead of blind-cycling with no visible state.
+  # A picker, not a toggle: lists the profiles this hardware has, with the current one marked.
   powerProfilePickerBin = pkgs.writeShellScript "swaync-power-profile-picker" ''
     current=$(powerprofilesctl get 2>/dev/null || echo "balanced")
     mapfile -t available < <(powerprofilesctl list 2>/dev/null | awk '/^[* ] ?[a-z]/ { gsub(/[* :]/, ""); print $1 }')
@@ -37,12 +33,8 @@ let
     fi
   '';
 
-  # Wing/ledger edge is independently switchable per slot via
-  # `eww-panel-edge` (home/eww/scripts/panel-edge.sh, wired up by
-  # home/eww/default.nix) but that's CLI-only — this menu is the
-  # interactive front end for it. Reads state directly from the same files
-  # ExecStartPost and eww-panel-edge already treat as the source of truth;
-  # writes nothing itself.
+  # Menu for `eww-panel-edge` (home/eww/scripts/panel-edge.sh). Reads the same state files it
+  # writes.
   panelEdgePickerBin = pkgs.writeShellScript "swaync-panel-edge-picker" ''
     state_dir="''${EWW_PANEL_EDGE_STATE_DIR:-$HOME/.local/state}"
 
@@ -106,10 +98,7 @@ let
     fi
   '';
 
-  # DND uses swaync's own native toggle/query — no custom script needed.
-  # (The waybar-era dnd-toggle.sh called makoctl, a daemon this system
-  # doesn't run; that button silently never worked. swaync-client -d/-D
-  # is the real, working mechanism.)
+  # DND is swaync's own (swaync-client -d/-D).
   systemActions = [
     {
       label = "󰝟  Silent Notifications";
@@ -173,25 +162,12 @@ let
       }
     ];
 
-  # quantum-bt-toggle is installed via home.packages by home/waybar/bluetooth.nix
-  # (unconditionally enabled on both hosts) — referenced here by bare name since
-  # swaync's systemd user service PATH already includes ~/.nix-profile/bin.
-  # VPN is referenced by absolute path, matching how netstatus.nix itself calls
-  # vpn-toggle.sh. Wi-Fi and Bluetooth's update-commands both read hardware
-  # power state directly (nmcli/busctl) rather than shelling out to a script —
-  # same inline shape as the Stay Awake/Auto-Rotate update-commands above.
-  #
-  # swaync runs every action through `Shell.parse_argv("/bin/sh -c \"%s\"")`
-  # (functions.vala execute_command), so each string here must be a bare POSIX
-  # sh snippet with NO literal double-quotes and NO wrapping `sh -c '...'` — an
-  # embedded `"` collides with swaync's own `"%s"` and shreds the argv, and the
-  # mangled command exits instantly, which used to trip an fd double-free in
-  # execute_command and crash-loop swaync at boot. `[` not `[[` (dash), and
-  # rely on the values being single tokens so `$(...)` needs no quoting.
-  # BT Devices (quantum-btmenu) and full Wi-Fi network selection
-  # (quantum-wifimenu) are intentionally not called from here — both stay
-  # reachable via their waybar module's own on-click handler
-  # (home/waybar/bluetooth.nix, home/waybar/netstatus.nix).
+  # swaync runs each action through `/bin/sh -c "%s"`, so every string here is a bare POSIX sh
+  # snippet: no double quotes and no `sh -c '...'` around it (an embedded `"` shreds the argv and
+  # has crash-looped swaync), and `[`, not `[[`. The values are single tokens, so `$(...)` needs
+  # no quoting.
+  # quantum-bt-toggle resolves by name: swaync's PATH includes the user profile. The Bluetooth
+  # device list and Wi-Fi picker stay on their waybar modules.
   connectivityActions = [
     {
       label = "󰖩  Wi-Fi";

@@ -1,4 +1,4 @@
-{ pkgs, lib, config, inputs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 {
   options.greetd.greeting = lib.mkOption {
     type    = lib.types.str;
@@ -12,10 +12,22 @@
     description = "user -> session id: the greeter locks that user to that session.";
   };
 
+  options.greetd.hiddenUsers = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = "Accounts the greeter leaves out, such as one with no password.";
+  };
+
   options.greetd.defaultSession = lib.mkOption {
     type    = lib.types.str;
     default = "niri";
     description = "Session id the greeter pre-selects for users without a pin.";
+  };
+
+  options.greetd.passwordHint = lib.mkOption {
+    type    = lib.types.str;
+    default = "";
+    description = "Placeholder in the greeter's empty password box.";
   };
 
   options.greetd.tvOutput = lib.mkOption {
@@ -53,16 +65,15 @@
       # polkit's allow_active grants systemctl suspend with no auth prompt.
       suspendIdle = lib.optionalString config.myConfig.onBattery
         "timeout 300 '${pkgs.systemd}/bin/systemctl suspend' ";
-      # sway has no idle blanking in a bare config, so blank the login screen via
-      # swayidle (idle-notify) + wlopm (real DPMS, cuts the backlight).
       # Authoritative session list: every module that registers a wayland/x
       # session (niri, mango, …) lands in sessionData.desktops. The greeter's
       # default /run/current-system/sw/share dirs aren't populated under greetd,
       # so point it here directly — new sessions then appear with no greeter change.
       sessionsDir = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
-      # The greeter session: wrapped with idle/DPMS via swayidle+wlopm, the
-      # desktop TV's scale-3 workaround, cursor env, the NVIDIA workarounds, and
-      # systemd-cat journaling.
+      # The greeter session: idle blanking, the desktop TV's scale-3 workaround,
+      # cursor env, the NVIDIA workarounds, and systemd-cat journaling. sway has no
+      # idle blanking in a bare config, so swayidle (idle-notify) + wlopm (real
+      # DPMS, cuts the backlight) blank the login screen.
       greeterSession = pkgs.writeShellScript "greeter-session" ''
         ${lib.optionalString touch "${pkgs.dbus}/bin/dbus-run-session -- ${import ./greeter-keyboard.nix { inherit pkgs; }} &"}
         # -d logs every timeout/resume trigger + command it runs to the
@@ -80,7 +91,9 @@
           --palette theme ${lib.optionalString touch "--windowed"} \
           --sessions-dir ${sessionsDir} --default-user ${config.myConfig.user} \
           --default-session ${config.greetd.defaultSession} \
-          ${lib.concatStringsSep " " (lib.mapAttrsToList (u: id: "--pin-session ${u}=${id}") config.greetd.pinnedSessions)}
+          ${lib.optionalString (config.greetd.passwordHint != "") "--password-hint ${lib.escapeShellArg config.greetd.passwordHint}"} \
+          ${lib.concatStringsSep " " (lib.mapAttrsToList (u: id: "--pin-session ${u}=${id}") config.greetd.pinnedSessions)} \
+          ${lib.concatMapStringsSep " " (u: "--hide-user ${u}") config.greetd.hiddenUsers}
       '';
       # Kiosk sway: no bar, no xwayland, the greeter is the only client. When the
       # greeter exits (successful login) sway must exit too, or greetd never
@@ -183,6 +196,6 @@
         isSystemUser = true;
         group = "greeter";
       };
-      users.groups.greeter = {};
+      users.groups.greeter = { };
     };
 }

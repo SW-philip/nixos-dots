@@ -46,6 +46,7 @@ M.fullscreen = {
     "^dev%.eden_emu%.eden$",
     "^ppsspp$",
     "^ares$", -- matched lowercased
+    "supertux", -- the kart's id is .supertuxkart-wrapped
 }
 M.fullscreen_titles = { "^Steam Big Picture Mode$" }
 

@@ -1,3 +1,4 @@
+# grade:standalone
 # Screenshots of the splash in a VM, for review without rebooting: boot and
 # shutdown at set moments, then the password tile. Build from ~/nixos with
 #   nix build --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.nixosConfigurations.desktop.pkgs; in p.callPackage ./pkgs/horizn-plymouth/preview.nix { }'

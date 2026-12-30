@@ -128,6 +128,15 @@ function build.network(st, ui)
                 hint = "A new locked network asks for its password in a terminal", items = items }
         end
     end
+    if st.wifi_saved and #st.wifi_saved > 0 then
+        rows[#rows + 1] = { kind = "heading", text = "Saved networks" }
+        for _, n in ipairs(st.wifi_saved) do
+            local hot = ui.confirm == "unsave " .. n.ssid
+            rows[#rows + 1] = { kind = "actions", label = n.ssid, items = {
+                { label = hot and "Click again to forget" or "Forget", warn = hot or nil,
+                    msg = { act = "wifi_forget", ssid = n.ssid } } } }
+        end
+    end
     if st.vpn and #st.vpn > 0 then
         local opts, stop = {}, nil
         for _, v in ipairs(st.vpn) do
@@ -603,6 +612,18 @@ function M.press(msg, st, ui)
         if ui.confirm ~= "forget " .. m then ui.confirm = "forget " .. m; return { redraw = true } end
         ui.confirm = nil
         return { sh = "bluetoothctl remove " .. m }
+    end
+    if a == "wifi_forget" then
+        for _, n in ipairs(st.wifi_saved or {}) do
+            if n.ssid == msg.ssid then
+                if ui.confirm ~= "unsave " .. n.ssid then ui.confirm = "unsave " .. n.ssid; return { redraw = true } end
+                ui.confirm = nil
+                local args = {}
+                for i, u in ipairs(n.uuids) do args[i] = "uuid " .. u end
+                return { sh = "nmcli con delete " .. table.concat(args, " ") }
+            end
+        end
+        return nil
     end
     -- asks twice, so it has to see ui.confirm
     if a == "forget_clip" then return more.press(msg, st, ui) end

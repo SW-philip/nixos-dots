@@ -1,0 +1,73 @@
+/* The Pinnacle rail (home/pinnacle/config/rail/theme.lua's sizes) in waybar. Colours come
+   from colors.css, which labwc-theme writes from the live palette. */
+@import "colors.css";
+
+/* Propo: an icon is as wide as it is drawn. In the plain font it overflows its cell to the
+   right, each by its own amount, and centring lands somewhere else for every one. */
+* { font-family: "JetBrainsMono Nerd Font Propo", monospace; font-size: 13px; min-height: 0; min-width: 0; }
+
+window#waybar { background: @pit; color: @dawn; border: 0 solid alpha(@light, 0.12); }
+window#waybar.left { border-right-width: 1px; }
+window#waybar.right { border-left-width: 1px; }
+window#waybar.top { border-bottom-width: 1px; }
+window#waybar.bottom { border-top-width: 1px; }
+
+#clock, #custom-apps, #workspaces button, #taskbar button, .module.rail {
+  border-radius: 9px 2px 9px 2px;
+  border: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+#custom-apps {
+  margin: 8px 6px 6px;
+  min-width: 40px;
+  min-height: 40px;
+  background: url("logo.png") center no-repeat;
+}
+#custom-apps:hover { background: alpha(@light, 0.18) url("logo.png") center no-repeat; }
+
+#clock { margin: 0 4px 8px; padding: 6px 0; background: @fade; color: @sun; }
+#clock:hover { background: alpha(@light, 0.18); }
+
+#workspaces button { margin: 0 3px; padding: 5px 0; background: @sun; color: @night; font-weight: 600; }
+#custom-space-prev, #custom-space-next { padding: 5px 0; min-width: 38px; font-size: 10px; color: alpha(@dawn, 0.66); border-radius: 9px 2px 9px 2px; }
+#custom-space-prev:hover, #custom-space-next:hover { background: alpha(@light, 0.18); color: @light; }
+
+#taskbar { margin-top: 8px; }
+#taskbar button { margin: 2px 6px; padding: 7px 0; background: transparent; }
+#taskbar button.active { background: @fade; }
+#taskbar button:hover { background: alpha(@light, 0.18); }
+
+#custom-sqlch, #custom-weather, #custom-notification, #custom-battery, #custom-settings, #custom-power,
+#custom-network, #custom-bluetooth, #custom-volume {
+  margin: 2px 6px;
+  padding: 6px 0;
+  min-width: 40px;
+  border-radius: 9px 2px 9px 2px;
+  background: transparent;
+  color: @dawn;
+}
+#custom-sqlch:hover, #custom-weather:hover, #custom-notification:hover, #custom-battery:hover,
+#custom-settings:hover, #custom-power:hover, #custom-network:hover, #custom-bluetooth:hover, #custom-volume:hover {
+  background: alpha(@light, 0.18);
+}
+#custom-notification, #custom-settings, #custom-power { font-size: 18px; }
+#custom-power { margin-bottom: 10px; }
+
+#connect, #spaces {
+  margin: 2px 6px;
+  border-radius: 9px 2px 9px 2px;
+  border: 1px solid alpha(@light, 0.22);
+  background: alpha(@night, 0.6);
+}
+#connect #custom-network, #connect #custom-bluetooth, #connect #custom-volume { margin: 0; min-width: 38px; }
+
+#custom-sqlch.live, #custom-bluetooth.live, #custom-battery.live { color: @meteor; }
+#custom-sqlch.dim, #custom-bluetooth.dim, #custom-network.dim, #custom-volume.dim,
+#custom-notification.none { color: alpha(@dawn, 0.66); }
+#custom-battery.alert, #custom-network.alert, #custom-volume.alert, #custom-weather.alert { color: @flare; }
+#custom-notification.notification { color: @sun; }
+
+tooltip { background: @pit; border: 1px solid alpha(@light, 0.22); border-radius: 13px 3px 13px 3px; }
+tooltip label { color: @dawn; }

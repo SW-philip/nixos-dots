@@ -2,6 +2,7 @@
 # quivr-detail: framed per-host detail for the quivr detail view, streamed over ssh while a host is open.
 # POSIX sh + awk only (retro/pi have no python3, retro no jq). PROC_ROOT, QUIVR_DF, PASSWD_FILE,
 # QUIVR_PAGE and QUIVR_HZ exist so the tests can use fixtures.
+set -u
 PROC=${PROC_ROOT:-/proc}
 INTERVAL=${QUIVR_DETAIL_INTERVAL:-2}
 COUNT=${QUIVR_COUNT:-0}

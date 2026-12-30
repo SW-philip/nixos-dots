@@ -36,7 +36,7 @@
 
     docPaths = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
       description = "Paths to index. Files and directories both work.";
       example = [
         "/etc/nixos"           # your flake
@@ -46,7 +46,7 @@
 
     treeRoots = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
       description = "Directories scanned by myln-treemap to build the system-map doc. Never point this at /nix/store.";
       example = [ "/home/phil" "/srv" "/var/lib" "/mnt" ];
     };
@@ -182,14 +182,14 @@
 
     logIgnoreUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
       description = "Journal unit names to exclude from harvest entirely (matched after stripping PID and colon).";
       example = [ "audit" "dbus-broker" "NetworkManager" ];
     };
 
     logIgnorePatterns = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
       description = "Extended regex patterns applied to 'unit message' lines after unit filtering. Lines matching any pattern are dropped.";
       example = [ "systemd: Failed to.*scope.*: No such process" ];
     };
@@ -216,7 +216,7 @@
           };
         };
       });
-      default = [];
+      default = [ ];
       description = ''
         Errors diagnosed without the model. Matched lines appear under "Known issues"
         in the report and are not sent to the LLM; first matching rule wins. Extra rules

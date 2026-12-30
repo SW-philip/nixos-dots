@@ -46,7 +46,7 @@ in
         ];
         bootstrap_dns = [ "1.1.1.1" "1.0.0.1" ];
       };
-      filters = [{
+      filters = [ {
         enabled = true;
         id = 1;
         name = "AdGuard DNS filter";
@@ -63,7 +63,7 @@ in
         id = 3;
         name = "HaGeZi Pro";
         url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt";
-      }];
+      } ];
       # The SD card is the live disk: the file lives on tmpfs and retro pulls it
       # (hosts/retro/dns-querylog.nix). Rotation keeps two intervals, so retro has
       # to sync at least once per interval or lines drop out before it sees them.
@@ -124,10 +124,10 @@ in
       AllowTcpForwarding local
       PermitOpen localhost:${toString ports.adguard-ui} 127.0.0.1:${toString ports.adguard-ui}
   '';
-  security.sudo.extraRules = [{
+  security.sudo.extraRules = [ {
     users = [ "querylog" ];
-    commands = [{ command = "${querylogRead}"; options = [ "NOPASSWD" ]; }];
-  }];
+    commands = [ { command = "${querylogRead}"; options = [ "NOPASSWD" ]; } ];
+  } ];
 
   networking.firewall.interfaces.tailscale0 = {
     allowedUDPPorts = [ ports.adguard-dns ];

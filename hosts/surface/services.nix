@@ -1,12 +1,10 @@
-{pkgs, lib, ...}:
+{ lib, pkgs, ... }:
 {
-  ############################################################
-  # Smartd (NVMe monitoring)
-  ############################################################
+  # ── Smartd (NVMe monitoring) ──
   services.smartd = {
     # default 30 min check interval keeps waking the NVMe
     extraOptions = [ "-i" "7200" ];
-    devices = [{
+    devices = [ {
       device = "/dev/nvme0";
       options = lib.concatStringsSep " " [
         "-a"
@@ -14,7 +12,7 @@
         "-s L/../../7/02"
         "-l error" "-l selftest"
       ];
-    }];
+    } ];
   };
 
   # btrfs mounts with discard=async (kernel default), so a weekly fstrim only

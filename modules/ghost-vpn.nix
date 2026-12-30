@@ -1,7 +1,7 @@
 # ghost's network: its own table and a kill switch, so the ghost uid reaches the internet only
-# through a Proton Secure Core WireGuard tunnel (region units: Task 3 additions below).
+# through a Proton Secure Core WireGuard tunnel, one unit per region.
 # Spec: docs/superpowers/specs/2026-12-02-ghost-vpn-design.md
-{ config, lib, pkgs, options, ... }:
+{ config, options, lib, pkgs, ... }:
 let
   cfg   = config.ghost.vpn;
   uid   = toString config.users.users.ghost.uid;
@@ -132,10 +132,10 @@ in
 
   config = lib.mkMerge [
     {
-      assertions = [{
+      assertions = [ {
         assertion = cfg.regions == [ ] || (builtins.elem cfg.defaultRegion cfg.regions && cfg.secretsFile != null);
         message = "ghost.vpn: set secretsFile, and make defaultRegion one of regions (${toString cfg.regions}).";
-      }];
+      } ];
 
       # nscd answers hosts lookups from its own uid, out the uplink: they would bypass both the DNAT
       # and the kill switch. Off, glibc resolves inside ghost's process. mkDefault so surface's
@@ -194,8 +194,8 @@ in
             # through to the real uplink while v4 stays in the tunnel. Always dead instead.
             ${ip} -6 route replace blackhole default metric 4096 table ${table}
           '';
-          # Rules and the v6 blackhole only: the v4 blackhole is the kill switch's and the tunnel default the region unit's,
-          # so restarting this unit must not take a live tunnel offline.
+          # Rules and the v6 blackhole only, so restarting this unit doesn't take a live tunnel
+          # down: the v4 blackhole is the kill switch's, the default route the region unit's.
           ExecStop = pkgs.writeShellScript "ghost-routing-down" ''
             while ${ip} rule del priority ${prio} 2>/dev/null; do :; done
             while ${ip} -6 rule del priority ${prio} 2>/dev/null; do :; done

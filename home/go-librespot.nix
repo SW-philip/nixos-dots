@@ -7,7 +7,7 @@
 # ~/.config/go-librespot/state.json.
 #
 # The package pin (nixpkgs-unstable, v0.10.5) is overlays/go-librespot.nix.
-{ pkgs, lib, config, ports, ...}:
+{ config, lib, pkgs, ports, ... }:
 let
   cfg = config.goLibrespot;
   configFile = (pkgs.formats.yaml { }).generate "go-librespot-config.yml" {

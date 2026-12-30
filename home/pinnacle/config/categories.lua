@@ -15,7 +15,7 @@ function M.tile(text)
     return { icon = icon, label = rest }
 end
 
--- Pure: { sections = { { name, icon, kinds = { { name, roles = { { name, ids } } } } } },
+-- Pure: { sections = { { name, icon, logo, kinds = { { name, roles = { { name, ids } } } } } },
 -- where = { id = { section, kind, role } },
 -- half = { { id, icon, label }... }, pins = { id = { icon, label } },
 -- variants = { parent = { ids } }, variant_of = { id = parent } } from the text.
@@ -36,7 +36,8 @@ function M.build(text)
     for _, sname in ipairs(tree._keys) do
       if sname:sub(1, 1) ~= "_" then
         local s = tree[sname]
-        local section = { name = sname, icon = type(s.icon) == "string" and s.icon or nil, kinds = {} }
+        local section = { name = sname, icon = type(s.icon) == "string" and s.icon or nil,
+            logo = type(s.logo) == "string" and s.logo or nil, kinds = {} }
         for _, kname in ipairs(s._keys) do
             local k = s[kname]
             if type(k) == "table" then

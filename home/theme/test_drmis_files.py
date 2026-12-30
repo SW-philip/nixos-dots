@@ -5,6 +5,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location("drmis", Path(__file__).with_name("drmis.py"))
 drmis = importlib.util.module_from_spec(_spec)
@@ -49,6 +50,22 @@ class ThemeFile(unittest.TestCase):
     def test_unknown_key_raises(self):
         with self.assertRaises(KeyError):
             drmis.theme_file({"files": {}}, "nope")
+
+
+class ApplySet(unittest.TestCase):
+    def test_a_switch_finishes_without_the_apps_it_pokes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state, applied = Path(tmp) / "theme", Path(tmp) / "theme.applied"
+            real = drmis.subprocess.run
+
+            def run(argv, **kw):
+                if argv[0] != "systemctl":
+                    raise FileNotFoundError(argv[0])
+                return real(["false"])
+            with mock.patch.multiple(drmis, STATE_FILE=state, APPLIED_FILE=applied, do_let=mock.DEFAULT), \
+                    mock.patch.object(drmis.subprocess, "run", run):
+                drmis.apply_set("x", {"themes": {"x": {}}})
+            self.assertEqual(applied.read_text(), "x")
 
 
 if __name__ == "__main__":

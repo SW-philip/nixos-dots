@@ -1,8 +1,6 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 {
-  ############################################################
-  # Audio stack (PipeWire)
-  ############################################################
+  # ── Audio stack (PipeWire) ──
   # Without rtkit, PipeWire's audio thread runs at normal scheduling
   # priority and can miss its deadline under CPU/GPU load, causing xruns
   # that RetroArch's audio-driven sync (and similar sync-to-audio modes in
@@ -16,7 +14,7 @@
         "99-bt-priority" = {
           "monitor.bluez.rules" = [
             {
-              matches = [{ "node.name" = "~bluez_output.*"; }];
+              matches = [ { "node.name" = "~bluez_output.*"; } ];
               actions.update-props = {
                 "priority.session" = 2000;
                 "priority.driver"  = 2000;
@@ -28,9 +26,7 @@
     };
   };
 
-  ############################################################
-  # Bluetooth
-  ############################################################
+  # ── Bluetooth ──
   services.blueman.enable = true;
   hardware.enableAllFirmware = true;
   # btusb autosuspend: the cheap 33fa:0010 "USB2.0-BT" dongle wedges
@@ -46,12 +42,9 @@
   systemd.services.systemd-rfkill.enable = false;
   systemd.sockets.systemd-rfkill.enable = false;
 
-  ############################################################
-  # Power & policy
-  ############################################################
+  # ── Power & policy ──
   services.power-profiles-daemon.enable = true;
   services.upower.enable = true;
-  security.polkit.enable = true;
   # fwupd-refresh runs as the system user "fwupd-refresh" with no active
   # session, so polkit falls through to allow_any=auth_admin and fails.
   security.polkit.extraConfig = ''
@@ -63,9 +56,7 @@
     });
   '';
 
-  ############################################################
-  # i2c + OpenRGB — required for RGB and hardware sensor access
-  ############################################################
+  # ── i2c + OpenRGB ──
   hardware.i2c.enable = true;
   boot.kernelModules = [ "i2c-dev" "i2c-i801" ];
   boot.kernelParams = [ "acpi_enforce_resources=lax" ];

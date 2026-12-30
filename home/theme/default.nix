@@ -1,7 +1,6 @@
-{ config, pkgs, lib, allThemes, ... }:
+{ config, lib, pkgs, allThemes, ... }:
 let
   l = import ../../themes/layout.nix;
-
 
   # myConfig.themes (the guest account) narrows drmis to a fixed set whose main
   # wallpapers are git-tracked, so nothing reads ~/nixos at runtime.
@@ -15,11 +14,11 @@ let
     assert lib.assertMsg (unknown == [ ]) "myConfig.themes: unknown theme(s) ${toString unknown}";
     assert lib.assertMsg (untracked == [ ])
       "myConfig.themes: git add -f the main wallpaper-<slug>.png of ${toString untracked}";
-    if restricted then lib.getAttrs only allThemes else allThemes;
+    if restricted then lib.getAttrs only allThemes else lib.filterAttrs (_: t: !t.private) allThemes;
 
-  # ── Theme config templates ────────────────────────────────────────────────
+  # ── Theme config templates ──
 
-  # ── Extracted theme generators ────────────────────────────────────────────
+  # ── Extracted theme generators ──
   mkSwayncCss       = import ../niri/swaync/style.nix;
   mkGhosttyConfig   = import ../ghostty/config.nix;
   mkGhosttyRemote   = import ../ghostty/remote.nix;
@@ -36,8 +35,9 @@ let
   mkFastfetchLogo   = import ../fastfetch/logo.nix;
   mkNixMark         = import ../nix-mark/mark.nix;
   mkHoriznMark      = import ../horizn-mark/mark.nix;
+  mkHoriznLogo      = import ../horizn-mark/logo.nix;
 
-  # ── Utility scripts ────────────────────────────────────────────────────────
+  # ── Utility scripts ──
   # surface (8 GB) keeps the still pit
   s = import ../session/scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };
   mon = import ../../lib/monitors.nix { inherit pkgs; };
@@ -53,7 +53,7 @@ let
 
   home = config.home.homeDirectory;
 
-  # ── Per-theme derivations — generated from allThemes ─────────────────────
+  # ── Per-theme derivations — generated from allThemes ──
   themeConfigs = lib.mapAttrs (slug: t:
     let
       wallpaperFallback = if restricted then t.wallpaper
@@ -82,9 +82,10 @@ let
       waybarCss      = pkgs.writeText "waybar-style-${slug}.css"        (import ../waybar/style.nix { p = t.palette; inherit l; });
       waybarSh       = pkgs.writeText "waybar-palette-${slug}.sh"       t.shContent;
       nemoCss        = pkgs.writeText "nemo-gtk3-${slug}.css"           (import ../nemo/gtk3.css.nix t.palette);
+      libadwaitaCss  = pkgs.writeText "libadwaita-gtk4-${slug}.css"     (import ../libadwaita/gtk4.css.nix t.palette);
       squeekboardCss = pkgs.writeText "squeekboard-gtk-${slug}.css"     (mkSqueekboardCss { p = t.palette; });
       rofiColors     = pkgs.writeText "rofi-colors-${slug}.rasi"        (mkRofiColors    { p = t.palette; inherit lib; });
-      pinnacleLua    = pkgs.writeText "pinnacle-palette-${slug}.lua"    (import ../pinnacle/palette.lua.nix { p = t.palette; inherit lib; });
+      pinnacleLua    = pkgs.writeText "pinnacle-palette-${slug}.lua"    (import ../pinnacle/palette.lua.nix { p = t.palette; inherit lib; logo = mkHoriznLogo { inherit t pkgs; size = 72; }; });
       lixLogoutCss   = pkgs.writeText "lix-logout-style-${slug}.css"    (mkLixLogoutCSS  { p = t.palette; inherit l; });
       settingsCss    = pkgs.writeText "settings-window-style-${slug}.css" (mkSettingsCSS { p = t.palette; inherit l; });
       uniremoteCss   = pkgs.writeText "uniremote-style-${slug}.css"     (mkUniremoteCss  { p = t.palette; });
@@ -146,6 +147,7 @@ let
       waybarCss          = copy ".config/waybar/style.css";
       waybarSh           = copy ".config/waybar/palette.sh";
       nemoCss            = copy ".config/gtk-3.0/gtk.css";
+      libadwaitaCss      = copy ".config/gtk-4.0/gtk.css";
       squeekboardCss     = copy ".config/squeekboard-gtk/gtk-3.0/gtk.css";
       rofiColors         = copy ".config/rofi/colors.rasi";
       pinnacleLua        = copy ".local/share/pinnacle-theme/palette.lua";
@@ -168,6 +170,12 @@ let
       startpageCss       = copy ".local/share/startpage/palette.css";
       fluffychatJson     = copy ".config/fluffychat/drmis.json";
     };
+
+  # labwc's one account has none of these apps (home/labwc).
+  deployed = removeAttrs themeTargets (lib.optionals config.myConfig.labwc [
+    "digikamColors" "fastfetchConfig" "fastfetchConfigSsh" "fastfetchLogo" "fluffychatJson"
+    "ghostty" "ghosttyCss" "ghosttyRemote" "squeekboardCss" "tmuxTheme" "uniremoteCss" "zedTheme"
+  ]);
 
   # themeConfigs keys that are not table-deployed: drmis reads them directly
   # (the Gecko browsers' files go per profile) or they are baked elsewhere (pandora).
@@ -200,17 +208,17 @@ let
       badPairs = lib.filter (s: (allThemes.${s}.palette.PAIR or null) != null && !(pairCloses s))
         (lib.attrNames allThemes);
     in
-    assert lib.assertMsg (unknown == [])
+    assert lib.assertMsg (unknown == [ ])
       "themeConfigs keys with no themeTargets entry or themeDataKeys listing: ${toString unknown}";
     assert lib.assertMsg (lib.unique dests == dests)
       "themeTargets has duplicate dest paths";
-    assert lib.assertMsg (badPairs == [])
+    assert lib.assertMsg (badPairs == [ ])
       "themes whose PAIR chain does not return to them: ${toString badPairs}";
     pkgs.writeText "drmis-theme-map.json" (builtins.toJSON {
-      _meta  = {};
+      _meta  = { };
       themes = lib.mapAttrs (_: cfgs:
         removeAttrs cfgs ([ "pandora" ] ++ lib.attrNames themeTargets) // {
-          files = lib.mapAttrs (key: tgt: tgt // { src = cfgs.${key}; }) themeTargets;
+          files = lib.mapAttrs (key: tgt: tgt // { src = cfgs.${key}; }) deployed;
         }) themeConfigs;
     });
 
@@ -257,7 +265,7 @@ in
 
   # After linkGeneration: an account may link ~/.local/state/theme somewhere that persists
   # (profiles/ghost/common.nix), and the seed must write through that link, not beat it.
-  home.activation.applyTheme = lib.hm.dag.entryAfter ["writeBoundary" "linkGeneration"] (seedTheme + ''
+  home.activation.applyTheme = lib.hm.dag.entryAfter [ "writeBoundary" "linkGeneration" ] (seedTheme + ''
     $DRY_RUN_CMD ${drmis}/bin/drmis let
     ${pkgs.niri}/bin/niri msg action load-config-file 2>/dev/null || true
   '');

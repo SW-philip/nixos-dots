@@ -5,9 +5,7 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-  ############################################################
-  # Initrd / Kernel modules
-  ############################################################
+  # ── Initrd / Kernel modules ──
   boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "nvme" "usbhid" "sd_mod" ];
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-intel" "tpm_tis" "tpm_crb" ];
@@ -26,9 +24,7 @@
   # once when NTP jumps the clock forward. rtc_cmos reads the right time.
   boot.blacklistedKernelModules = [ "ucsi_ccg" "acpi_tad" ];
 
-  ############################################################
-  # LUKS
-  ############################################################
+  # ── LUKS ──
   boot.initrd.luks.devices."luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0" = {
     device = "/dev/disk/by-uuid/5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     allowDiscards = true;
@@ -41,18 +37,14 @@
     crypttabExtraOpts = [ "tpm2-device=auto" "tpm2-pcrs=7" ];
   };
 
-  ############################################################
-  # TPM2
-  ############################################################
+  # ── TPM2 ──
   security.tpm2 = {
     enable = true;
     pkcs11.enable = true;
     tctiEnvironment.enable = true;
   };
 
-  ############################################################
-  # Filesystems
-  ############################################################
+  # ── Filesystems ──
   fileSystems."/" = {
     device = "/dev/mapper/luks-5cabfde8-3c98-4b1c-bc32-f69316a3f5c0";
     fsType = "btrfs";
@@ -97,23 +89,17 @@
     options = [ "subvol=srv" "compress=zstd" "noatime" "nofail" "x-systemd.device-timeout=10" ];
   };
 
-  ############################################################
-  # Swap
-  ############################################################
+  # ── Swap ──
   swapDevices = [ ];
 
-  ############################################################
-  # SATA link power management
+  # ── SATA link power management ──
   # The ADATA SU630 causes CommWake link resets with DiPM enabled,
   # resulting in btrfs write_io_errs and EIO on sync. max_performance
   # disables both HIPM and DiPM to keep the link always active.
-  ############################################################
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="scsi_host", KERNEL=="host*", ATTR{link_power_management_policy}="max_performance"
   '';
 
-  ############################################################
-  # Platform
-  ############################################################
+  # ── Platform ──
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 }

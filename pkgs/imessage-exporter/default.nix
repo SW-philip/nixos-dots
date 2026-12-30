@@ -1,4 +1,4 @@
-# pkgs/imessage-exporter/default.nix: reads an iOS backup's sms.db and writes
+# Reads an iOS backup's sms.db and writes
 # conversations as HTML/TXT. Upstream ships no Linux binary.
 { lib, rustPlatform, fetchFromGitHub, sqlite }:
 

@@ -18,7 +18,7 @@ in {
   "\$schema" = "https://zed.dev/schema/themes/v0.2.0.json";
   name       = t.slug;
   author     = "drmis";
-  themes     = [{
+  themes     = [ {
     name       = t.slug;
     appearance = ap;
     style = {
@@ -176,5 +176,5 @@ in {
 
       accents = [ p.SUN p.MOON p.METEOR p.STAR p.SPOT p.FLARE ];
     };
-  }];
+  } ];
 }

@@ -17,7 +17,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ${#URLS[@]} -eq 0 ]]; then
-  echo "Usage: rip.sh [--n filename] <URL> [URL2 ...]"
+  echo "Usage: rip.sh [--n filename] <URL> [URL2 ...]" >&2
   exit 1
 fi
 

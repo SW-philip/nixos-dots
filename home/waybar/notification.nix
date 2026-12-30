@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   swaync = "${pkgs.swaynotificationcenter}/bin/swaync-client";

@@ -23,8 +23,6 @@
 
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.greetd.enableGnomeKeyring = true;
-  # No pam.d/hyprlock without this — hyprlock falls back to /etc/pam.d/su's
-  # stack (confirmed live: "Pam module /etc/pam.d/hyprlock does not exist!
-  # Falling back to /etc/pam.d/su" in the hypridle journal).
-  security.pam.services.hyprlock = {};
+  # Creates pam.d/hyprlock; without it hyprlock falls back to su's stack.
+  security.pam.services.hyprlock = { };
 }

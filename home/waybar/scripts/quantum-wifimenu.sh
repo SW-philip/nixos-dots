@@ -20,6 +20,35 @@ trap 'rm -f "$WIFI_LOG"' EXIT
 
 active_ssid="$(nmcli -t -f active,ssid dev wifi | awk -F: '$1=="yes"{print $2}')"
 
+# UUIDs of the saved Wi-Fi profiles. A profile's name can differ from its SSID
+# ("Cafe 1"), so match on the SSID stored inside it.
+saved_uuids() {
+  nmcli -t -f UUID,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}'
+}
+uuid_ssid() { nmcli -g 802-11-wireless.ssid connection show "$1"; }
+profiles_for() {
+  local u
+  for u in $(saved_uuids); do
+    [[ "$(uuid_ssid "$u")" == "$1" ]] && echo "$u"
+  done
+  return 0
+}
+
+forget() {
+  local ssid=$1 u confirm
+  confirm=$(printf 'cancel\nforget %s\n' "$ssid" | "${launcher[@]}" --prompt "🗑 really?") || exit 0
+  [[ "$confirm" == "forget $ssid" ]] || exit 0
+  for u in $(profiles_for "$ssid"); do
+    if ! nmcli connection delete uuid "$u" >/dev/null 2>&1; then
+      notify "❌ couldn't forget $ssid"
+      exit 1
+    fi
+  done
+  grep -vxF "$ssid" "$FAVES" > "$FAVES.tmp" || true
+  mv "$FAVES.tmp" "$FAVES"
+  notify "🗑 forgot $ssid"
+}
+
 bars() {
   local s=$1
   if   (( s < 25 )); then echo "▂   "
@@ -54,6 +83,7 @@ else
 fi
 
 choices+=("🔁  Rescan networks")
+choices+=("🗑  Forget a saved network")
 choices+=("─────────────────────────────────")
 
 for net in "${nets[@]}"; do
@@ -87,6 +117,15 @@ if [[ "$choice" == *"Rescan networks"* ]]; then
   exec "$0"
 fi
 
+if [[ "$choice" == *"Forget a saved network"* ]]; then
+  # Includes networks out of range, which the list below can't offer.
+  saved=$(for u in $(saved_uuids); do uuid_ssid "$u"; done | sort -u)
+  [[ -z "$saved" ]] && { notify "no saved networks"; exit 0; }
+  ssid=$(printf '%s\n' "$saved" | "${launcher[@]}" --prompt '🗑 forget:') || exit 0
+  [[ -n "$ssid" ]] && forget "$ssid"
+  exit 0
+fi
+
 [[ "$choice" == "─"* ]] && exit 0
 [[ "$choice" == "🔗"* ]] && exit 0
 [[ "$choice" == "❌"* ]] && exit 0
@@ -97,7 +136,7 @@ ssid=$(echo "$choice" | sed -E 's/^(📶|📡)  (⭐ )?//' | sed -E 's/  ▂.*//
 [[ -z "$ssid" ]] && exit 0
 
 if [[ "$ssid" == "$active_ssid" ]]; then
-  action=$(printf "disconnect\ntoggle favorite" | "${launcher[@]}" --prompt "🔗 $ssid:")
+  action=$(printf "disconnect\ntoggle favorite\nforget" | "${launcher[@]}" --prompt "🔗 $ssid:")
   [[ -z "$action" ]] && exit 0
 
   if [[ "$action" == "toggle favorite" ]]; then
@@ -111,9 +150,21 @@ if [[ "$ssid" == "$active_ssid" ]]; then
     exit 0
   fi
 
+  if [[ "$action" == "forget" ]]; then
+    forget "$ssid"
+    exit 0
+  fi
+
   nmcli con down "$ssid" || true
   notify "📴 disconnected from $ssid"
   exit 0
+fi
+
+# A saved network asks what to do; a new one connects on the click.
+if [[ -n "$(profiles_for "$ssid")" ]]; then
+  action=$(printf "connect\nforget" | "${launcher[@]}" --prompt "📡 $ssid:") || exit 0
+  [[ "$action" == "forget" ]] && forget "$ssid"
+  [[ "$action" == "connect" ]] || exit 0
 fi
 
 notify "connecting to $ssid..."

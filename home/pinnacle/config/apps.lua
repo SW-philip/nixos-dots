@@ -24,7 +24,7 @@ local function lists()
                 end
             end
         end
-        if #apps > 0 then sections[#sections + 1] = { name = sec.name, icon = sec.icon or "?", apps = apps } end
+        if #apps > 0 then sections[#sections + 1] = { name = sec.name, icon = sec.icon or "?", logo = sec.logo, apps = apps } end
     end
     return half, sections
 end
@@ -64,17 +64,35 @@ function M.dirs()
     return list
 end
 
--- The command that opens a desktop id here, or nil.
-function M.command(id)
-    if not require("account").allows(id) then return nil end
+-- A desktop id's entry text on this machine, or nil.
+local function entry(id)
     for _, d in ipairs(M.dirs()) do
         local f = io.open(d .. "/applications/" .. id .. ".desktop")
         if f then
             local text = f:read("a")
             f:close()
-            return M.parse(text)
+            return text
         end
     end
+end
+
+-- The command that opens a desktop id here, or nil.
+function M.command(id)
+    if not require("account").allows(id) then return nil end
+    local text = entry(id)
+    return text and M.parse(text)
+end
+
+-- Pure: the app id of an open window this entry loads into instead of opening its own
+-- (Kid's sites share one Firefox), or nil.
+function M.shares_window(text)
+    return ("\n" .. text):match("\nX%-Pinnacle%-Raise%s*=%s*([^\n]-)%s*\n")
+end
+
+-- That window's app id for a desktop id here, or nil.
+function M.raises(id)
+    local text = entry(id)
+    return text and M.shares_window(text .. "\n")
 end
 
 -- Pure: the list most launched first; a tie keeps the file's order.
@@ -122,7 +140,7 @@ function M.resolve(command, counts)
     for _, s in ipairs(M.sections) do
         local apps = have(s.apps)
         if #apps > 0 then
-            sections[#sections + 1] = { name = s.name, icon = s.icon, apps = M.by_use(apps, counts) }
+            sections[#sections + 1] = { name = s.name, icon = s.icon, logo = s.logo, apps = M.by_use(apps, counts) }
         end
     end
     return M.half_by_use(have(M.half), sections, counts), sections

@@ -22,6 +22,8 @@ themes/**/wallpaper-pit.json
 !themes/Dark/indigo-rose/wallpaper-indigo-rose.png
 !themes/Dark/midnight-rose/wallpaper-midnight-rose.png
 !themes/Dark/olive-plum/wallpaper-olive-plum.png
+# ...and boone's own (profiles/sandburg/boone.nix).
+!themes/Boone/*/wallpaper-*.png
 # ...and ghost's (profiles/ghost/common.nix), split pairs included.
 !themes/Dark/ghost-*/wallpaper-*.png
 

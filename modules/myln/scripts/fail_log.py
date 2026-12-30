@@ -161,7 +161,7 @@ def do_log(args: argparse.Namespace, conn: sqlite3.Connection, dim: int) -> None
     ).fetchall()
 
     if config_context:
-        print(f"\n── Relevant config context ──")
+        print("\n── Relevant config context ──")
         print(config_context[:800])
 
     if rows:

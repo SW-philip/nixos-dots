@@ -1,11 +1,8 @@
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 
 let
-  # niri spawns xwayland-satellite itself, on demand, the moment any X11
-  # client tries to connect — confirmed live, no launcher wrapper needed
-  # for that half. What niri never does is tear it back down once the
-  # last XWayland window closes, regardless of which app triggered it —
-  # this is the generic idle sweep for that gap.
+  # niri starts xwayland-satellite when an X11 client connects but never stops it after the last X
+  # window closes. This does.
   idleCleanupScript = pkgs.writeShellScript "xwayland-satellite-idle-cleanup" ''
     export PATH="${lib.makeBinPath [
       pkgs.niri
@@ -26,9 +23,7 @@ let
         fi
     done < <(niri msg --json windows 2>/dev/null | jq -r '.[].pid')
 
-    # The real xwayland-satellite worker gets reparented to niri itself
-    # the moment it's ready, outside any systemd unit's cgroup — killing
-    # the matched pid(s) directly is the only thing that actually works.
+    # It gets reparented to niri, outside any unit's cgroup, so it has to be killed by pid.
     if [[ "$still_in_use" -eq 0 ]]; then
         kill $satellite_pids
     fi

@@ -131,11 +131,10 @@ if [[ ! -e $login_mark ]]; then
 fi
 
 # Event source is `gdbus monitor` on org.bluez, NOT a long-lived bare
-# `bluetoothctl` REPL. With
-# BLE discovery running in the session -- blueman-applet keeps the adapter
-# on `Discovering: yes` -- bluetoothctl's monitor mode caches every
-# advertising device it overhears and never evicts them; observed
-# ballooning to ~290 MB RSS within minutes on the Surface (7.6 GiB total).
+# `bluetoothctl` REPL. With BLE discovery running in the session
+# (blueman-applet keeps the adapter on `Discovering: yes`) that caches every
+# advertising device it overhears and never evicts them, reaching ~290 MB RSS
+# within minutes.
 # gdbus is a stateless signal printer and stays flat. One line per signal;
 # the device object path carries the MAC. Filter on the `org.bluez.Device1`
 # interface specifically -- `org.bluez.MediaControl1` also emits a

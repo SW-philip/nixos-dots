@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   scriptsDir = "${config.home.homeDirectory}/.config/waybar/scripts";
 
@@ -74,8 +74,9 @@ in
       # WAYLAND_DISPLAY is skipped, and OnUnitActiveSec then never arms.
       Unit = {
         Description = "Weather radar cache timer";
+        # No After= on the session: timers sort before basic.target, which the
+        # session needs, so it closes an ordering cycle. The service has its own.
         PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
       };
       Timer = {
         OnActiveSec = "1min";

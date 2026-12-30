@@ -67,7 +67,7 @@ in ''
   ${lib.optionalString config.myConfig.onBattery
       (info "cmd[update:30000] ${lockInfo} battery" p.LIGHT "right" (0 - edge) (0 - edge))}
 
-  # ── password field — greeter .field: 240 + 2×13 pad + 2 border wide ──────
+  # Password field: the greeter's .field, 240 + 2×13 pad + 2 border wide.
 
   input-field {
       size              = ${s 268}, ${s 34}

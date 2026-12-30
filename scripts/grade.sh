@@ -55,13 +55,6 @@ fix_grep() {
 
 # Patterns
 GENERATED="hardware-configuration\.nix"
-FIREWALL_OK="protonvpn\.nix|streaming\.nix"
-
-# These are nix stdlib callables, not packages — exclude from package dedup
-PKG_SKIP="bash|coreutils|gawk|zsh|stdenv|lib|system|mkShell|callPackage|fetchurl|fetchgit"
-PKG_SKIP+="|writeShellScriptBin|writeShellScript|writeShellApplication|writeText|writeTextFile|writeScript"
-PKG_SKIP+="|override|overrideAttrs|hostPlatform|python3|python312|mkDerivation|runCommand"
-PKG_SKIP+="|symlinkJoin|makeWrapper|wrapProgram|substituteAll|replaceStrings"
 
 echo "nixos config quality audit"
 echo "run from: $(pwd)"
@@ -69,159 +62,47 @@ echo "date:     $(date)"
 echo
 
 ########################################
-echo "── Duplicate option definitions"
+echo "── Duplicate definitions, per evaluated host"
 ########################################
+# The evaluator reports which files really define each option on each host, so mkForce,
+# mkIf, nested attrsets and files a host never imports all come out right.
 
-check_opt() {
-  local opt="$1"
-  local exclude_pat="${2:-__NOMATCH__}"
+eval_dir=$(mktemp -d)
+trap 'rm -rf "$eval_dir"' EXIT
+flake_root=$(nix flake metadata --json 2>/dev/null | jq -r '.path')
+git ls-files -z '*.nix' | xargs -0 cat | grep -oE "[A-Za-z_][A-Za-z0-9_'-]*" | sort -u \
+  | jq -Rn --arg root "$flake_root" '{root: $root, words: [inputs | select(. != "_module")]}' >"$eval_dir/args"
+mapfile -t eval_hosts < <(nix eval --json .#nixosConfigurations --apply builtins.attrNames 2>/dev/null | jq -r '.[]')
 
-  # Require assignment operator so reads like `config.boot.kernelPackages.nvidiaPackages.stable`
-  # don't false-positive (those don't have = immediately after the option name).
-  local all
-  all=$(grep -rl "${opt}[[:space:]]*=" --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
-    | grep -v "flake\.lock" \
-    | grep -vE "$GENERATED" \
-    | grep -vE "$exclude_pat" \
-    | sort || true)
-
-  local profiles non_profiles
-  profiles=$(echo "$all" | grep -E "^./profiles/" || true)
-  non_profiles=$(echo "$all" | grep -vE "^./profiles/" | grep "\.nix$" || true)
-
-  if [ -z "$(echo "$non_profiles" | grep "\.nix" || true)" ] && \
-     [ -z "$(echo "$profiles"    | grep "\.nix" || true)" ]; then
-    pass "\"$opt\" — clean"
-    return
+[ "${#eval_hosts[@]}" -eq 0 ] && fail "flake does not evaluate — duplicate checks skipped"
+for h in "${eval_hosts[@]}"; do
+  # One at a time: a workstation's evaluation takes a few GB.
+  if ! nix eval --impure --json ".#nixosConfigurations.$h" \
+      --apply "import $PWD/scripts/grade-eval.nix (builtins.fromJSON (builtins.readFile $eval_dir/args))" \
+      >"$eval_dir/$h.json" 2>"$eval_dir/$h.err"; then
+    fail "$h does not evaluate: $(grep 'error:' "$eval_dir/$h.err" | tail -1)"
+    rm "$eval_dir/$h.json"
+    continue
   fi
-
-  # Group non-profile files by host (hosts/X/... → X, everything else → shared).
-  # Different hosts each setting the same option is expected — only flag within the same host.
-  declare -A _host_bucket=()
-  while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    local _host
-    if [[ "$f" =~ ^./hosts/([^/]+)/ ]]; then
-      _host="${BASH_REMATCH[1]}"
-    else
-      _host="shared"
-    fi
-    _host_bucket[$_host]+="${f}|"
-  done <<< "$non_profiles"
-
-  local real_dupes=0
-  for _host in "${!_host_bucket[@]}"; do
-    local _files _count
-    _files="${_host_bucket[$_host]}"
-    _count=$(printf '%s' "$_files" | tr '|' '\n' | grep -c "\.nix" || true)
-    if [ "$_count" -gt 1 ]; then
-      ((real_dupes++))
-      fail "\"$opt\" set $_count times within host '$_host' — real duplication:"
-      printf '%s' "$_files" | tr '|' '\n' | while read -r f; do [ -n "$f" ] && echo "       $f"; done
-      _primary=$(printf '%s' "$_files" | tr '|' '\n' | grep "\.nix" | head -1)
-      printf '%s' "$_files" | tr '|' '\n' | grep "\.nix" | tail -n +2 | while read -r f; do
-        [ -n "$f" ] && fix_note "Remove \"$opt\" from $f (keep it in $_primary)"
-      done
-    fi
-  done
-
-  if [ "$real_dupes" -eq 0 ]; then
-    local _prof_count _host_override_count _shared_overrides
-    _prof_count=$(echo "$profiles" | grep -c "\.nix" || true)
-    _shared_overrides=$(echo "$non_profiles" | grep -vE "^./hosts/" || true)
-
-    if [ "$_prof_count" -gt 0 ] && [ -n "$(echo "$_shared_overrides" | grep "\.nix" || true)" ]; then
-      warn "\"$opt\" in profile AND shared non-host file — may conflict:"
-      echo "$_shared_overrides" | while read -r f; do [ -n "$f" ] && echo "       $f"; done
-      fix_note "If not intentional, remove \"$opt\" from the shared file"
-    else
-      pass "\"$opt\" — clean"
-    fi
-  fi
-}
-
-# Boot
-check_opt "boot.loader.systemd-boot.enable"
-check_opt "boot.loader.efi.canTouchEfiVariables"
-check_opt "boot.kernelPackages"
-
-# Locale / time
-check_opt "time.timeZone"
-check_opt "i18n.defaultLocale"
-
-# Network — check leaf options, not the parent key
-check_opt "networking.networkmanager.enable"
-check_opt "networking.firewall.enable"
-check_opt "networking.firewall.allowedTCPPorts" "$FIREWALL_OK"
-check_opt "networking.firewall.allowedUDPPorts" "$FIREWALL_OK"
-check_opt "networking.firewall.checkReversePath"
-
-# Nix — check specific sub-keys so roles/cachix.nix and surface/config.nix don't false-positive
-check_opt "nix.settings.substituters"
-check_opt "nix.settings.trusted-public-keys"
-check_opt "nix.settings.experimental-features"
-check_opt "nix.settings.builders-use-substitutes"
-check_opt "nix.gc.automatic"
-check_opt "nix.gc.dates"
-check_opt "nixpkgs.config.allowUnfree"
-
-# Programs / services commonly over-declared
-check_opt "programs.zsh.enable"
-check_opt "programs.git.enable"
-check_opt "services.openssh.enable"
-check_opt "services.pipewire.enable"
-check_opt "services.pipewire.pulse.enable"
-check_opt "hardware.bluetooth.enable"
-check_opt "hardware.enableRedistributableFirmware"
-check_opt "fonts.packages"
-
-echo
-########################################
-echo "── Duplicate package declarations"
-########################################
-# Skip files under pkgs/ — those are derivation definitions, not consumption
-
-declare -A pkg_seen  # pkg -> "file1|file2|..."
-
-while IFS= read -r nixfile; do
-  # Skip derivation-definition files and other-user home configs
-  # (home/kid/ is a separate user account — packages there aren't duplicates of profiles/)
-  echo "$nixfile" | grep -qE "^\./pkgs/|^\./home/kid/" && continue
-  while IFS= read -r pkg; do
-    [ -z "$pkg" ] && continue
-    echo "$pkg" | grep -qE "^($PKG_SKIP)$" && continue
-    [ ${#pkg} -le 2 ] && continue
-    current="${pkg_seen[$pkg]:-}"
-    if [[ "$current" != *"$nixfile"* ]]; then
-      pkg_seen[$pkg]="${current:+$current|}$nixfile"
-    fi
-  done < <(
-    # Skip entire makeBinPath [ ... ] / runtimeInputs [ ... ] blocks (multi-line) —
-    # both are per-script PATH deps for writeShellApplication-style derivations,
-    # so the same package legitimately repeats across independent scripts.
-    # Also skip ${pkgs.X}/bin/... interpolations and derivation input lists.
-    awk '/makeBinPath|runtimeInputs/{mb=1} mb && /\]/{mb=0; next} mb{next} 1' "$nixfile" \
-      | grep -v '\${pkgs\.\|buildInputs\|nativeBuildInputs\|propagatedBuildInputs' \
-      | grep -oP '(?<=pkgs\.)(?>[a-zA-Z][a-zA-Z0-9_-]+)(?!\.)' 2>/dev/null \
-      | grep -vE "^($PKG_SKIP)$" || true
-  )
-done < <(find . -name "*.nix" -not -path "./.git/*" -not -path "./.claude/*" -not -name "flake.lock")
-
-pkg_dupes=0
-for pkg in "${!pkg_seen[@]}"; do
-  files="${pkg_seen[$pkg]}"
-  count=$(echo "$files" | tr '|' '\n' | grep -c "\.nix" || true)
-  if [ "$count" -ge 3 ]; then
-    fail "\"$pkg\" declared in $count files — consolidate:"
-    echo "$files" | tr '|' '\n' | while read -r f; do [ -n "$f" ] && echo "       $f"; done
-    fix_note "Pick one canonical file for pkgs.$pkg (probably the most general), remove from the others"
-    ((pkg_dupes++))
-  elif [ "$count" -eq 2 ]; then
-    warn "\"$pkg\" in 2 files — intentional split?"
-    ((pkg_dupes++))
-  fi
+  [ "$(jq '(.options + .packages) | length' "$eval_dir/$h.json")" -eq 0 ] && pass "$h — nothing defined twice"
 done
-[ "$pkg_dupes" -eq 0 ] && pass "no duplicate package declarations"
+
+# The same pair of files usually repeats on several hosts: report it once.
+while IFS=$'\t' read -r opt files hosts; do
+  [ -z "$opt" ] && continue
+  fail "\"$opt\" set in $files (on $hosts)"
+  fix_note "Set \"$opt\" in only one of: $files"
+done < <(cd "$eval_dir" && for f in *.json; do
+    [ -f "$f" ] && jq --arg h "${f%.json}" '.options[] + {host: $h}' "$f"
+  done | jq -rs 'group_by([.option, .files])[] | [.[0].option, (.[0].files | join(", ")), (map(.host) | join(", "))] | @tsv')
+
+while IFS=$'\t' read -r pkg hosts; do
+  [ -z "$pkg" ] && continue
+  warn "\"$pkg\" is in environment.systemPackages twice (on $hosts)"
+  fix_note "List $pkg in only one environment.systemPackages"
+done < <(cd "$eval_dir" && for f in *.json; do
+    [ -f "$f" ] && jq --arg h "${f%.json}" '.packages[] | {pkg: ., host: $h}' "$f"
+  done | jq -rs 'group_by(.pkg)[] | [.[0].pkg, (map(.host) | join(", "))] | @tsv')
 
 echo
 ########################################
@@ -260,35 +141,30 @@ echo
 ########################################
 echo "── Dead files"
 ########################################
-# Two-pass: collect dead paths, then group by depth-2 ancestor prefix
-# (e.g. all themes/Teams/*/file.nix → one git rm -r ./themes/Teams)
+# Follows path literals from flake.nix and every hosts/*/config.nix, so a file only counts as
+# used if something that is itself used imports it. Dead files are grouped by depth-2 prefix.
+# themes/ is loaded with readDir; `# grade:standalone` marks a file that is run by hand.
 
-declare -a dead_files=()
-
-while IFS= read -r nixfile; do
-  base=$(basename "$nixfile")
-  relpath=${nixfile#./}
-
-  [[ "$base" == "flake.nix" ]] && continue
-  [[ "$base" == "home.nix" ]] && continue
-  [[ "$base" == "hardware-configuration.nix" ]] && continue
-  [[ "$base" == "default.nix" ]] && continue
-  # themes/ is a palette library — files are used on-demand, not via nix imports
-  [[ "$relpath" == themes/* ]] && continue
-
-  refs=$(grep -rl "$base" --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
-    | grep -v "^\./$relpath$" \
-    | grep -vc "flake\.lock" || true)
-
-  # Also skip files whose parent directory is dynamically imported via builtins.readDir
-  # (any folder a module loads with `builtins.readDir`)
-  parent_dir=$(dirname "$relpath")
-  dir_refs=$(grep -rl "\./\b${parent_dir}\b" --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
-    | grep -v "flake\.lock" \
-    | grep -vc "^\./$relpath$" || true)
-
-  [ "$refs" -eq 0 ] && [ "$dir_refs" -eq 0 ] && dead_files+=("$relpath")
-done < <(find . -name "*.nix" -not -path "./.git/*" -not -path "./.claude/*" -not -name "flake.lock")
+mapfile -t dead_files < <(python3 - <<'PY'
+import os, re, subprocess
+files = subprocess.check_output(["git", "ls-files", "*.nix"], text=True).split()
+text = {f: open(f).read() for f in files if os.path.isfile(f)}
+todo = ["flake.nix"] + [f for f in text if re.fullmatch(r"hosts/[^/]+/config\.nix", f)]
+seen = set()
+while todo:
+    f = todo.pop()
+    if f in seen or f not in text:
+        continue
+    seen.add(f)
+    code = re.sub(r"^\s*#.*", "", text[f], flags=re.M)
+    for ref in re.findall(r"(?<![\w.])\.\.?(?:/[\w./+@-]*)?", code):
+        path = os.path.normpath(os.path.join(os.path.dirname(f), ref))
+        todo += [path, os.path.normpath(path + "/default.nix")]
+for f in text:
+    if f not in seen and not f.startswith("themes/") and "# grade:standalone" not in text[f]:
+        print(f)
+PY
+)
 
 if [ "${#dead_files[@]}" -eq 0 ]; then
   pass "no dead .nix files"
@@ -371,10 +247,10 @@ stale_count=$(echo "$stale_list" | grep -c "\." || true)
 
 if [ "$stale_count" -gt 0 ]; then
   fail "$stale_count stale backup file(s) found:"
-  echo "$stale_list" | while read -r f; do
-    [ -n "$f" ] && echo "       $f"
-    [ -n "$f" ] && fix_run "git rm $f"
-  done
+  while read -r f; do
+    echo "       $f"
+    fix_run "git rm $f"
+  done <<<"$stale_list"
 else
   pass "no stale backup files"
 fi
@@ -420,7 +296,7 @@ while IFS= read -r match; do
   }
 done < <(grep -rn '"prepko"\|/home/prepko' --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
   | grep -v "flake\.lock" \
-  | grep -v "^#" \
+  | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' \
   | grep -v 'default\s*=\s*"prepko"\|mkOption\|description\s*=' \
   || true)
 [ "$hardcoded" -eq 0 ] && pass "no hardcoded usernames in shared modules"
@@ -434,7 +310,7 @@ echo "── Secrets hygiene"
 #   - absolute paths to secret-extension files not routed through sops
 # Skip: lines already using config.sops.secrets, sopsFile declarations,
 #        xdg.configFile keys (those are just config file names, not paths),
-#        and comment lines.
+#        impermanence.nix (a list of paths to persist), and comment lines.
 
 secret_issues=0
 declare -A secret_files_seen=()
@@ -461,7 +337,7 @@ done < <(
   | grep -v 'config\.sops\.secrets' \
   | grep -v 'sopsFile[[:space:]]*=' \
   | grep -v 'xdg\.configFile\.' \
-  | grep -v '[[:space:]]*#' \
+  | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' \
   || true
 )
 
@@ -479,11 +355,11 @@ while IFS= read -r match; do
   }
 done < <(
   grep -rn '"\/[^"]*\.\(key\|pem\|ovpn\|env\|secret\)[^"]*"' \
-    --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
+    --include="*.nix" --exclude=impermanence.nix --exclude-dir=.claude . 2>/dev/null \
   | grep -v 'flake\.lock' \
   | grep -v 'config\.sops\.secrets' \
   | grep -v 'sopsFile[[:space:]]*=' \
-  | grep -v '[[:space:]]*#' \
+  | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' \
   || true
 )
 
@@ -516,7 +392,7 @@ echo
 echo "── Outstanding TODOs in .nix files"
 ########################################
 
-todo_count=$(grep -rn 'TODO\|FIXME\|HACK\|XXX' --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
+todo_count=$(grep -rnwE 'TODO|FIXME|HACK|XXX' --include="*.nix" --exclude-dir=.claude . 2>/dev/null \
   | grep -v "flake\.lock" | grep -vc "docs/" || true)
 
 if [ "$todo_count" -gt 10 ]; then
@@ -565,8 +441,8 @@ if [ "${#AUTO_FIX[@]}" -gt 0 ] || [ "${#MANUAL_FIX[@]}" -gt 0 ]; then
   echo
 
   if [ "${#AUTO_FIX[@]}" -gt 0 ]; then
-    printf '%sSafe to run (dead files / stale backups — reversible via git):%s\n' "$cC" "$cX"
-    printf '%s  Run with: ./scripts/grade.sh --fix%s\n' "$cD" "$cX"
+    printf '%bSafe to run (dead files / stale backups — reversible via git):%b\n' "$cC" "$cX"
+    printf '%b  Run with: ./scripts/grade.sh --fix%b\n' "$cD" "$cX"
     echo
     for cmd in "${AUTO_FIX[@]}"; do
       echo "  $cmd"
@@ -575,7 +451,7 @@ if [ "${#AUTO_FIX[@]}" -gt 0 ] || [ "${#MANUAL_FIX[@]}" -gt 0 ]; then
   fi
 
   if [ "${#MANUAL_FIX[@]}" -gt 0 ]; then
-    printf '%sNeeds your judgment (consolidation, parameterization):%s\n' "$cY" "$cX"
+    printf '%bNeeds your judgment (consolidation, parameterization):%b\n' "$cY" "$cX"
     echo
     printf '%s\n' "${MANUAL_FIX[@]}" | sort -u | while read -r note; do
       echo "  • $note"

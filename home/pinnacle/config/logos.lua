@@ -60,10 +60,11 @@ local function lookup(name)
     end
 end
 
+-- An app by its desktop id, or an icon by its own name ("icon:applications-games").
 local sources = {} -- id -> file, or false
 function M.source(id)
     if sources[id] == nil then
-        local name = entry_icon(id)
+        local name = id:match("^icon:(.+)") or entry_icon(id)
         sources[id] = name and lookup(name) or false
     end
     return sources[id] or nil

@@ -1,4 +1,4 @@
-{ lib, options, pkgs, ... }:
+{ options, lib, pkgs, ... }:
 let
   # Fixed read-only command run as root via pkexec. Takes no arguments and
   # ignores its environment; the store path is immutable, so the polkit action

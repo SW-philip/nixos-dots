@@ -2,9 +2,7 @@
 {
   home.packages = [
     (pkgs.writeShellScriptBin "rgb-moon" ''
-      # waybar/palette.sh: the file drmis actually keeps live on every
-      # "drmis set" — theme/palette.sh is a stale, unrelated file frozen
-      # to whatever theme was hardcoded into home/waybar/default.nix.
+      # waybar/palette.sh is the copy drmis keeps live; theme/palette.sh is fixed at build time.
       PALETTE="$HOME/.config/waybar/palette.sh"
       [[ -f "$PALETTE" ]] || { printf 'rgb-moon: no palette at %s\n' "$PALETTE" >&2; exit 1; }
       # shellcheck source=/dev/null

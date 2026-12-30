@@ -14,6 +14,11 @@
       default = true;
       description = "Run the cliphist watchers; off for accounts that must leave no traces (ghost).";
     };
+    labwc = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "The account runs labwc (home/labwc): session units that work under any compositor start there too.";
+    };
     hasTouch = lib.mkOption {
       type = lib.types.bool;
       default = if osConfig != null then osConfig.myConfig.hasTouch else !config.myConfig.isDesktop;

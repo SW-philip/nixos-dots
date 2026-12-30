@@ -1,15 +1,9 @@
-{ pkgs, lib, config, ... }:
+{ config, lib, pkgs, ... }:
 let
-  # Guards the 18-min idle session-quit: media playback (or any other
-  # process on the blacklist below) alone doesn't reset hypridle's idle
-  # timer (only input activity does), so without this the quit would fire
-  # once and kill music/video/a claude session/a rebuild along with the
-  # session. Polls while still locked + busy; bails without quitting if the
-  # user unlocks first, and quits once nothing on the list is still running.
-  # Blacklist patterns are `pgrep -f` regexes, checked across all users'
-  # processes (a `nrs`/nixos-rebuild runs as root under sudo) — add a
-  # pattern here for anything else that shouldn't be interrupted by a
-  # logout while the screen happens to be locked.
+  # Media playback, a claude session or a rebuild doesn't reset hypridle's timer, so the 18-minute
+  # session quit would kill it. This waits while anything on the list below runs, quits once it's
+  # done, and gives up if the screen is unlocked first. Patterns are `pgrep -f` regexes over all
+  # users' processes, since nixos-rebuild runs as root.
   hypridleQuitBlacklist = [
     "nixos-rebuild"    # nrs / nh os switch / manual nixos-rebuild
     "/bin/nh os"        # nh itself, before it shells out to nixos-rebuild
@@ -133,14 +127,10 @@ in
           on-resume = "${release "screen-off"}${wlopm} --on '*'";
         }
       ] ++ lib.optional (!config.myConfig.isDesktop) {
-        # 10 min after the 8-min lock: end the niri session, dropping back to
-        # the greeter. on-resume only calls off a hold still waiting on desktop.
-        # Guarded so it won't kill a playing music/video session (see
-        # hypridleQuitGuard above). Desktop is excluded: greetd auto-logs
-        # prepko straight back into niri (initial_session in
-        # hosts/desktop/config.nix), so dropping to the greeter there just
-        # forces a re-login (and a keyring re-unlock) for no security
-        # benefit — desktop locks on idle (10 min) but never logs out.
+        # 10 minutes after the lock: end the session and return to the greeter, unless
+        # hypridleQuitGuard (above) holds it. on-resume only calls off a hold still waiting on
+        # desktop. Not on desktop, where greetd logs prepko straight back in: it locks but never
+        # logs out.
         timeout = quitAfter;
         on-timeout = heldUntilLocked "quit" quitAfter "${hypridleQuitGuard}";
         on-resume = "${release "quit"}true";

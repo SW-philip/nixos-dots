@@ -7,7 +7,7 @@ let
   user = config.myConfig.user;
   tty = config.couch.tty;
   mon = import ../lib/monitors.nix { inherit pkgs; };
-  retroMenu = import ../lib/retro-menu.nix { inherit pkgs; p = allThemes.slate-lavender.palette; };
+  retroMenu = import ../lib/retro-menu.nix { inherit pkgs; t = allThemes.slate-lavender; };
 
   menu = retroMenu.mkMenu {
     apps = [

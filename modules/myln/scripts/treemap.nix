@@ -1,11 +1,11 @@
 # myln-treemap — on-demand system layout scan (never touches /nix/store)
 # Run manually after the filesystem layout changes, then `embed` to re-index.
-{ pkgs, cfg, lib, ... }:
+{ lib, pkgs, cfg, ... }:
 
 let
   outFile = "${cfg.storePath}/system-map.md";
 
-  pruneClause = lib.optionalString (cfg.treeExcludes != [])
+  pruneClause = lib.optionalString (cfg.treeExcludes != [ ])
     "\\( ${lib.concatMapStringsSep " -o " (e: "-name ${lib.escapeShellArg e}") cfg.treeExcludes} \\) -prune -o";
 
   scanRoot = root: ''

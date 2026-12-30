@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tablet launcher favourites as rows of four tiles (three in portrait): [[{icon,label,cmd,accent},...],...] (accent = column).
 # Prints [] for a missing, unreadable, invalid or empty file so the grid just renders empty.
+set -uo pipefail
 favs="${LAUNCHER_FAVS:-$HOME/.local/share/eww/launcher-favs.json}"
 
 portrait() {

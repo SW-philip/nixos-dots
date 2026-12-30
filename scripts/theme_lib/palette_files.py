@@ -103,10 +103,8 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
     # Use BASE hue when chromatic, else fall back to LOVE.
     # Saturation is deliberately visible (not near-zero): below ~0.2, hex
     # rounding collapses unrelated dark/cool hues onto the same few RGB
-    # triples (e.g. rose-pine, raven, and purple-rain all landed within a
-    # couple hex digits of each other), so themes stopped reading as themed
-    # at all and just looked like plain grey. 0.30/0.15 keeps the paper base
-    # muted while still separating themes (visually verified 2026-07-05).
+    # triples and every theme reads as plain grey. 0.30/0.15 keeps the paper
+    # base muted while still separating themes.
     _wsh, _wss, _wsl = _hex_to_hsl(p.get("NIGHT", "#1a1a1a"))
     _wh = _wsh if _wss >= 0.15 else _hex_to_hsl(p.get("FLARE", "#808080"))[0]
     if _wsl < 0.5:

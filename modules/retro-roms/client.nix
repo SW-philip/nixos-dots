@@ -1,14 +1,11 @@
 # The half of ROM and save sharing that mounts desktop's exports (./server.nix)
 # and generates its own local collection metadata.
-{ config, pkgs, lib, inventory, ports, ... }:
+{ config, lib, pkgs, inventory, ports, ... }:
 let
   desktopIp = inventory.desktop.ip;
-  # The subset of lib/retro-systems.nix this Surface's Intel iGPU can run —
-  # ppsspp, vita3k + libretro cores only, no heavy standalone emulators. The list
-  # stays a local value (not the NFS mount) because NFS serves symlinks
-  # as-is: a metadata.pegasus.txt symlinked into desktop's /nix/store (as
-  # desktop's own tmpfiles rules do) dangles on any other host, since the
-  # client resolves the target in its own store. See
+  # The systems this Surface's iGPU can run: ppsspp, vita3k and libretro cores. Kept here, not
+  # read from the mount: NFS serves symlinks as they are, and desktop's metadata.pegasus.txt
+  # points into desktop's own store. See
   # docs/superpowers/specs/2026-08-05-surface-roms-nfs-migration-design.md.
   lightDirs = [ "nes" "snes" "genesis" "gba" "nds" "psx" "n64" "saturn" "psp" "vita" "dreamcast" ];
   retroSystems = builtins.filter (s: builtins.elem s.dir lightDirs)
@@ -25,26 +22,17 @@ let
   nfsPaths = lib.attrNames (lib.filterAttrs (_: f: f.fsType == "nfs") config.fileSystems);
 in
 {
-  ############################################################
-  # Retro — ROM storage. The ROM *data* is desktop's export, mounted
-  # read-only over NFS at /srv/roms-nfs (not /srv/roms itself — see below).
-  #
-  # `soft` + a short mount-timeout means Pegasus just sees an empty
-  # collection instead of hanging login when surface is away from home or
-  # desktop's off. All three NFS mounts here are `noauto`; desktop-mounts
-  # (below) mounts them while desktop answers on 2049 and lazily unmounts them
-  # when it doesn't. Not x-systemd.automount: stat-ing an automount path with
-  # desktop away blocks ~10 s per touch and made eww.service's InaccessiblePaths
-  # mask fail with 226/NAMESPACE. `timeo` is in deciseconds — timeo=30 is a
-  # 3s per-retry timeout, not 30s.
-  ############################################################
+  # Desktop's ROMs, read-only over NFS at /srv/roms-nfs (/srv/roms is local, see below).
+  # All three NFS mounts are noauto: desktop-mounts (below) mounts them while desktop answers on
+  # 2049 and lazily unmounts them when it doesn't. Not x-systemd.automount, where touching the
+  # path with desktop away blocks for ~10 s and breaks eww.service's InaccessiblePaths mask.
+  # `soft` with a short timeout leaves Pegasus an empty collection instead of a hung login. timeo
+  # is in deciseconds.
   fileSystems."/srv/roms-nfs" = desktopNfs "/srv/roms" "ro";
 
-  # Shared RetroArch save store: desktop's /srv/game-saves, mounted read-WRITE
-  # (unlike roms) so every account's saves land in one copy. Same
-  # soft/nofail/automount options as the roms mount; away from home the dir is
-  # simply absent and RetroArch writes locally (not auto-merged back).
-  # See docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md.
+  # The shared RetroArch saves, read-write so every account's land in one copy. Away from home the
+  # dir is absent and RetroArch writes locally; those saves aren't merged back. See
+  # docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md.
   fileSystems."/srv/game-saves" = desktopNfs "/srv/game-saves" "rw";
 
   # desktop's /srv/prepko (Pictures/Downloads pass-through). Inside prepko's 0700 home on purpose:
@@ -87,23 +75,9 @@ in
   # Revert: drop this line and the nfsvers option above.
   services.rpcbind.enable = lib.mkForce false;
 
-  ############################################################
-  # Retro — /srv/roms itself stays a small LOCAL tree, not the NFS mount
-  # directly. Each metadata.pegasus.txt has to resolve on the host reading
-  # it, and desktop's own copy is a symlink into desktop's /nix/store —
-  # NFS hands clients the symlink itself, not its target, so that link
-  # dangles on surface. Pegasus's `directories:` field can point anywhere,
-  # so surface generates its own local metadata pointing at the NFS data
-  # path (/srv/roms-nfs/<dir>) instead of co-locating (`directories: .`)
-  # the way desktop does. game_dirs.txt in home/kid is unchanged —
-  # it still points at /srv/roms/<dir>.
-  #
-  # Owned root:root, not a per-app user — the retro kiosk account that used
-  # to own this tree was retired (Pegasus is a system package now, and the
-  # Retro kiosk session execs pegasus-fe by full store path regardless of
-  # which account is logged in), and nothing writes into this tree at
-  # runtime, it only holds generated metadata symlinks.
-  ############################################################
+  # /srv/roms is a small local tree of generated metadata: desktop's copies are symlinks into its
+  # own store and dangle here. Each file's `directories:` points at the data in
+  # /srv/roms-nfs/<dir>. Owned by root, since nothing writes to it at runtime.
   systemd.tmpfiles.rules =
     [ "d /srv/roms 0755 root root -" ]
     ++ (map (s: "d /srv/roms/${s.dir} 0755 root root -") retroSystems)

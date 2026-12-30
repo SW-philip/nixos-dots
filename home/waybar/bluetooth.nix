@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   # gdbus = event source, busctl = one GetManagedObjects per change (see
   # scripts/bluetooth_status.py).

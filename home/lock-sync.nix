@@ -1,4 +1,4 @@
-{ pkgs, lib, config, inventory, ... }:
+{ config, lib, pkgs, inventory, ... }:
 let
   lockSync = pkgs.writeShellApplication {
     name = "lock-sync";

@@ -95,10 +95,10 @@ in
       mimeType = lib.optionals (lib.elem self a.hosts) a.mimeTypes;
     }) cfg.remote;
 
-    assertions = [{
+    assertions = [ {
       assertion = lib.all (id: !(lib.hasAttr id cfg.remote)) cfg.hide;
       message = "myConfig.apps.hide and myConfig.apps.remote must not share an id";
-    }];
+    } ];
 
     home.activation.hideApps = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       $DRY_RUN_CMD ${hideApps}/bin/hide-apps ${lib.escapeShellArgs cfg.hide}

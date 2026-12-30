@@ -1,28 +1,15 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
-  # Sets each connected PS4/PS5 controller's lightbar to a themed color and
-  # keeps the same physical controller on the same color across reconnects.
-  #
-  # Player identity: hid-playstation keys its power_supply node by MAC
-  # (ps-controller-battery-<mac>, same trick bluetooth-battery-notify.nix
-  # uses for battery %) but the LED class devices under the controller's
-  # uhid node are only named by an arbitrary inputN index, not the MAC. The
-  # uhid device directory is the parent both live under, so walking up from
-  # the power_supply node two levels lands on the leds/ sibling for that
-  # exact controller.
-  #
-  # Player color: first-seen MAC order, persisted, so "their" controller keeps
-  # its color across sessions instead of shuffling on whichever one happens
-  # to reconnect first. Colors always come from palette.sh, never hardcoded.
+  # Gives each connected PS4/PS5 controller a lightbar colour from the palette, and the same
+  # controller the same colour every time: players are numbered by first-seen MAC, persisted.
+  # hid-playstation names its power_supply node by MAC, but the LED devices only by an arbitrary
+  # inputN. Both sit under the controller's HID device dir, so going up from the first finds the
+  # leds/ that belong to it.
   colorScript = pkgs.writeShellApplication {
     name = "ps-controller-colors";
     runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
     text = ''
-      # waybar/palette.sh, not theme/palette.sh: drmis deploys the active
-      # theme there on every "drmis set" (see do_let in drmis.py) —
-      # theme/palette.sh is a stale home-manager xdg.configFile frozen to
-      # whatever theme was hardcoded at the time (confirmed live: it never
-      # tracked the active theme, so the lightbar never actually changed).
+      # waybar/palette.sh is the copy drmis keeps live; theme/palette.sh is fixed at build time.
       PALETTE="$HOME/.config/waybar/palette.sh"
       [[ -f "$PALETTE" ]] || exit 0
       # shellcheck source=/dev/null
@@ -121,11 +108,8 @@ let
       # signal for gdbus to see.
       ps-controller-colors || true
 
-      # gdbus monitor, not a long-lived bluetoothctl REPL — see
-      # home/bluetooth-device-probe.nix's comment for why the REPL balloons
-      # to ~290MB with discovery running. Any connect just triggers a full
-      # rescan; ps-controller-colors itself is cheap and idempotent, so
-      # there's no need to filter for "is this actually a controller" here.
+      # gdbus, not a bluetoothctl REPL: see home/bluetooth-device-probe.nix. Any connect triggers
+      # a rescan; it's cheap, so there's no need to check that it's a controller.
       gdbus monitor --system --dest org.bluez | while IFS= read -r line; do
         case "$line" in
           *dev_*"'org.bluez.Device1'"*"'Connected': <true>"*)

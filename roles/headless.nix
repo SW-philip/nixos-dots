@@ -1,5 +1,5 @@
 # retro and pi: no home-manager, deployed from desktop over ssh.
-{ config, pkgs, lib, inputs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 let
   user = config.myConfig.user;
 in

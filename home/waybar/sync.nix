@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
 
   # sync-conflicts is on waybar's PATH (home profile); hold the terminal open to read the list

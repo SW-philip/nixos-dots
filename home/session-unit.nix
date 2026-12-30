@@ -3,8 +3,9 @@
 # starts, so the condition alone is evaluated too early and silently skips the
 # whole session unless the unit is also ordered After= and tied PartOf= it.
 # Usage: Unit = config.lib.session.unit { wayland = true; } { Description = "..."; };
-# After = [...] adds ordering deps. wayland = true also requires WAYLAND_DISPLAY (units that talk to the compositor).
-{ lib, pkgs, ... }:
+# After = [...] adds ordering deps. wayland = true also requires WAYLAND_DISPLAY (units that talk
+# to the compositor).
+{ config, lib, pkgs, ... }:
 {
   # An After in attrs is appended to graphical-session.target, not a replacement.
   # pinnacle = true also runs the unit in a Pinnacle session ("|" ORs the two).
@@ -14,6 +15,7 @@
     ConditionEnvironment = lib.optional wayland "WAYLAND_DISPLAY"
       ++ (if pinnacleOnly then [ "XDG_CURRENT_DESKTOP=pinnacle" ]
           else if pinnacle then [ "|XDG_CURRENT_DESKTOP=niri" "|XDG_CURRENT_DESKTOP=pinnacle" ]
+            ++ lib.optional config.myConfig.labwc "|XDG_CURRENT_DESKTOP=labwc"
           else [ "XDG_CURRENT_DESKTOP=niri" ]);
   } // attrs // {
     After = [ "graphical-session.target" ] ++ (attrs.After or [ ]);

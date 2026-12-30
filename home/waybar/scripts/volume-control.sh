@@ -2,6 +2,8 @@
 # Interactive volume control — runs inside the ghostty popup.
 # j/↓: vol down   k/↑: vol up   m: mute toggle   q: quit
 
+set -uo pipefail
+
 SINK="@DEFAULT_AUDIO_SINK@"
 
 trap 'tput rmcup; tput cnorm; exit' INT TERM EXIT

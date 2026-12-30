@@ -16,7 +16,7 @@
 # (23, `Parents`, never `Kids`) is the grown-ups' despite the name.
 # Westeros (22) and Drag Race (33), both `Parents`, run in order round the clock.
 # Resetting a playout may lose its place, so leave those two alone.
-{ config, lib, pkgs, ports, sandbox, ...}:
+{ config, lib, pkgs, ports, sandbox, ... }:
 let
 
   show = t: ''show_title:"${t}"'';

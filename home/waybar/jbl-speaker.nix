@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   scriptsDir = "${config.home.homeDirectory}/.config/waybar/scripts";
   cfg = config.waybar.jblSpeaker;
@@ -26,7 +26,7 @@ let
   };
 
   # flock serialises the timer poll against the connect-event poll
-  # bt-device-probe.sh fires -- two concurrent BLE sessions to one speaker
+  # bt-device-probe.sh fires — two concurrent BLE sessions to one speaker
   # bounce the connection (same failure the mug hit; see ember-mug.nix).
   pollScript = pkgs.writeShellScriptBin "jbl-speaker-poll" ''
     lockdir="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar/jbl-speaker"
@@ -69,7 +69,7 @@ in
       Unit.Description = "JBL speaker battery poll timer";
       Timer = {
         OnStartupSec = "15s";
-        # Slow cadence on the 8GB Surface -- a BLE scan+connect every 2min is
+        # Slow cadence on the 8GB Surface — a BLE scan+connect every 2min is
         # more than that host wants competing with Firefox/builds for memory.
         OnUnitActiveSec = "300s";
         AccuracySec = "1min";

@@ -161,13 +161,13 @@ in
   '';
 
   # Magnet links start qbittorrent without a password prompt.
-  security.sudo.extraRules = [{
+  security.sudo.extraRules = [ {
     users = [ config.myConfig.user ];
-    commands = [{
+    commands = [ {
       command = "/run/current-system/sw/bin/systemctl start qbittorrent.service";
       options = [ "NOPASSWD" ];
-    }];
-  }];
+    } ];
+  } ];
 
   environment.persistence."/persist".directories = [
     { directory = "/var/lib/qBittorrent"; user = cfg.user; group = cfg.group; mode = "0750"; }

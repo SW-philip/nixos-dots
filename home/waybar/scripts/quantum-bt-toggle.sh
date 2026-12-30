@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -uo pipefail
+
 ADAPTER="/org/bluez/hci0"
 
 # bluetoothctl subcommand mode doesn't wait for DBus in bluez 5.86+; use busctl instead

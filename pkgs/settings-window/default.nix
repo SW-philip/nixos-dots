@@ -37,6 +37,9 @@ stdenvNoCC.mkDerivation {
     makeWrapper ${pythonEnv}/bin/python3 "$out/bin/settings-window" \
       --add-flags "-m settings_window" \
       --prefix PYTHONPATH : "$out/${python3.sitePackages}"
+    makeWrapper ${pythonEnv}/bin/python3 "$out/bin/fingerprint-setup" \
+      --add-flags "-m settings_window.fingerprint" \
+      --prefix PYTHONPATH : "$out/${python3.sitePackages}"
 
     runHook postInstall
   '';

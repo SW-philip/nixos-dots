@@ -131,12 +131,8 @@ else
     # bluetoothctl's "connect" is async: it prints only "Attempting to
     # connect..." synchronously and returns to the prompt immediately, while
     # the real "Connection successful"/"Failed to connect" line arrives later
-    # via the same session's event stream. Sending "quit" right after used to
-    # mean that line was (almost) never captured, so this reported "failed"
-    # on every connect regardless of outcome. Give the session enough time to
-    # actually receive that async result before telling it to quit — 5s
-    # missed it on a live BLE device (Connection successful landed ~6-8s in);
-    # 8s covers the observed case with a little margin.
+    # via the same session's event stream. Quitting before then reports "failed"
+    # whatever the outcome. BLE devices can take 6-8s, so wait 8.
     result=$(
         { printf "connect %s\n" "$mac"; sleep 8; printf "quit\n"; } | bluetoothctl
     )

@@ -1,4 +1,4 @@
-{ inputs, pkgs, lib, config, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 {
   imports = [
@@ -61,12 +61,7 @@
     flake-check.every = "week";
   };
 
-  ########################################
-  # Fix nrs alias — hostname SWphil != flake attr desktop.
-  # Keeps common.nix's -e /run/wrappers/bin/sudo elevation pin (dropping it
-  # reintroduces the non-setuid /run/current-system/sw/bin/sudo activation
-  # failure common.nix's comment warns about).
-  ########################################
+  # The hostname (SWphil) isn't the flake attr. -e as in common.nix.
   programs.zsh.shellAliases = {
     nrs = lib.mkForce "{ nh os switch -e /run/wrappers/bin/sudo --hostname desktop ${config.home.homeDirectory}/nixos && whats-new; } || sfx error";
     nrb = lib.mkForce "nh os boot -e /run/wrappers/bin/sudo --hostname desktop ${config.home.homeDirectory}/nixos || sfx error";

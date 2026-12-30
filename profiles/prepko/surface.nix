@@ -1,4 +1,4 @@
-{ inputs, pkgs, lib, config, inventory, ... }:
+{ config, lib, pkgs, inputs, inventory, ... }:
 let
   buildHost = "prepko@${inventory.desktop.ip}";
   prebuild = pkgs.writeShellApplication {
@@ -29,11 +29,9 @@ in
     ../../home/daw.nix
   ];
 
-  ########################################
-  # Surface HiDPI cursor override (base sets 48px; Surface needs 32px at 1.5x scale)
-  ########################################
+  # base sets 48px; 32px is right at this 1.5x scale.
   home.pointerCursor.size = lib.mkForce 32;
-  ########################################
+
   # Ghostty tags its own scopes ManagedOOMMemoryPressure=kill and Firefox has no
   # tag, so oomd's only candidates were terminals (and whatever ran in them,
   # e.g. the agent). Untag the terminal, make Firefox the one it can kill and
@@ -69,18 +67,9 @@ in
     ExecReload=${pkgs.coreutils}/bin/kill -USR2 $MAINPID
   '';
 
-  ########################################
-  # Fix nrs alias — hostname SWsurface != flake attr surface.
-  # --build-host offloads the actual build to desktop over SSH (surface's
-  # own CPU is the bottleneck otherwise); nix.distributedBuilds was tried
-  # for this and abandoned — see hosts/surface/config.nix history — Lix's
-  # machines-file SSH client is libssh2-in-process (confirmed via strace,
-  # never spawns a real ssh, never reads known_hosts) and silently falls
-  # back to local. --build-host uses a real ssh subprocess as the invoking
-  # user instead, which just works with the existing ~/.ssh/id_ed25519.
-  # The Tailscale IP, not the MagicDNS name: surface's resolv.conf can list
-  # the DHCP resolvers ahead of 100.100.100.100, which NXDOMAIN *.ts.net.
-  ########################################
+  # The hostname (SWsurface) isn't the flake attr. --build-host builds on desktop over ssh (why
+  # not nix.distributedBuilds: hosts/surface/config.nix). Its Tailscale IP, not the MagicDNS name:
+  # surface's resolv.conf can list the DHCP resolvers first, and those NXDOMAIN *.ts.net.
   systemd.user.services.drmis-mug = mugConsumer.service;
   systemd.user.paths.drmis-mug = mugConsumer.path;
 
@@ -89,11 +78,8 @@ in
     nrb = lib.mkForce "surface-prebuild ${buildHost} && nh os boot -e /run/wrappers/bin/sudo -H surface --build-host ${buildHost} || sfx error";
     nrt = lib.mkForce "surface-prebuild ${buildHost} && nh os test -e /run/wrappers/bin/sudo -H surface --build-host ${buildHost} || sfx error";
 
-    # `ember-mug set/get` without -m scans and can grab a stale, unpaired
-    # BlueZ device object (from a prior BLE address rotation) instead of the
-    # already-bonded 00:00:00:00:00:01 — connects then gets aborted locally.
-    # Pinning -m skips the scan-match and goes straight to the known device
-    # (see the ember-mug function in initContent below).
+    # Without -m, ember-mug can pick up a stale BlueZ entry for the mug (its BLE address rotates)
+    # and the connection is dropped. -m goes straight to the paired one.
   };
 
   # -m is a per-subcommand option (`ember-mug get -m MAC`), so it has to be
@@ -108,18 +94,14 @@ in
     }
   '';
 
-  ########################################
   # Claude settings.json: ~/nixos here is an NFS mount from desktop, and a stale
   # handle turns the usual symlink into nothing (no settings, no Bash perms).
   # Keep a real local copy, refreshed from desktop's shared one on every nrs.
-  ########################################
   home.activation.claudeSettingsCopy = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     CLAUDE_SYNC_COPY_SETTINGS=1 run ${pkgs.bash}/bin/bash ${../../scripts/claude-sync.sh} || true
   '';
 
-  ########################################
-  # Surface-only packages
-  ########################################
+  # ── Surface-only packages ──
   home.packages = with pkgs; [
     prebuild
     pandora

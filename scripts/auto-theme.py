@@ -4,28 +4,24 @@
 # dependencies = ["requests"]
 # ///
 """
-auto-theme — Unified theme generator and activator.
-
-Modes:
-2. API Mode: Fetches palettes from Color Magic API for keywords (e.g., "neapolitan", "halloween")
+auto-theme — generate a theme palette from a keyword, a Rosé Pine variant, a
+colorhunt.co URL or five hex colours. `drmis set <slug>` applies it.
 
 Usage:
-    python3 scripts/auto-theme.py "Philadelphia 76ers"       # Team mode
-    python3 scripts/auto-theme.py "neapolitan"               # API mode (Ice cream)
-    python3 scripts/auto-theme.py "halloween"                # API mode (Holiday)
-    python3 scripts/auto-theme.py --list                     # List available teams
-    python3 scripts/auto-theme.py --list-api "tropical"      # Preview API results
+    uv run scripts/auto-theme.py "halloween"                 # keyword, from Color Magic
+    uv run scripts/auto-theme.py --list-api "tropical"       # preview, write nothing
+    uv run scripts/auto-theme.py "moon" --rose-pine
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-# External dependency for API; theme_lib.sources imports it — guard here for a friendly message.
+# theme_lib.sources needs it; fail here with a usable message instead.
 try:
     import requests  # noqa: F401
 except ImportError:
-    print("❌ Error: 'requests' library not found. Install with: pip install requests")
+    print("auto-theme: needs 'requests'; run it with: uv run scripts/auto-theme.py", file=sys.stderr)
     sys.exit(1)
 
 from theme_lib.cache import load_cache
@@ -38,15 +34,13 @@ from theme_lib.registry import _read_sh_palette, register_theme, theme_exists  #
 from theme_lib.scoring import print_source_comparison
 from theme_lib.sources import fetch_api_palette, fetch_rose_pine_palette
 
-# ── CLI ───────────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="Auto-generate and activate themes from teams or keywords.")
-    parser.add_argument("query", nargs="?", help="Team name or keyword (e.g., 'lakers', 'neapolitan')")
+    parser = argparse.ArgumentParser(description="Generate a theme palette from a keyword, URL or hex colours.")
+    parser.add_argument("query", nargs="?", help="Keyword (e.g., 'halloween', 'neapolitan')")
     parser.add_argument("--rose-pine", action="store_true", help="Use official Rosé Pine palette (fetched live)")
     parser.add_argument("--manual", metavar="HEX_LIST", help="Manual 5 colors: #base,#love,#rose,#pine,#foam")
     parser.add_argument("--colorhunt", metavar="URL", help="Generate from a colorhunt.co palette URL")
-    parser.add_argument("--list", action="store_true", help="List available teams")
     parser.add_argument("--list-api", metavar="KEYWORD", help="Preview API results for a keyword")
     parser.add_argument("--register-only", action="store_true", help="Generate files but don't activate")
     parser.add_argument("--force", action="store_true", help="Overwrite existing hand-crafted palette files")
@@ -70,23 +64,19 @@ def main():
     output_dir = Path(args.output_dir) if args.output_dir else None
     active_category = next((c for c in CATEGORIES if getattr(args, c.replace("-", "_"))), None)
 
-    # 1. PRE-FLIGHT DATA LOADING
     api_cache = load_cache()
 
-    # 2. GLOBAL HELP CHECK
-    if not args.query and not (args.rose_pine or args.manual or args.list or args.list_api
+    if not args.query and not (args.rose_pine or args.manual or args.list_api
                                or args.batch or args.sources or args.compare or args.colorhunt
                                or active_category):
         parser.print_help()
         sys.exit(1)
 
-    # 2-cat. FLAG: --<category> (e.g. --animals)
     if active_category:
         run_category(active_category, force=args.force,
                      register_only=args.register_only, api_cache=api_cache)
         return
 
-    # 2a. FLAG: --sources
     if args.sources:
         print("\n  Available palette sources:\n")
         for sname, desc in PALETTE_SOURCES.items():
@@ -94,18 +84,12 @@ def main():
         print()
         return
 
-    # 3. FLAG: --list
-    if args.list:
-        print("No team data is bundled.")
-        return
-
-    # 4. FLAG: --batch
     if args.batch:
         strength = args.rp_strength
         if args.family:
             family_dirs = [THEMES_ROOT / args.family]
             if not family_dirs[0].is_dir():
-                print(f"❌ Family '{args.family}' not found in {THEMES_ROOT}", file=sys.stderr)
+                print(f"Family '{args.family}' not found in {THEMES_ROOT}", file=sys.stderr)
                 sys.exit(1)
         else:
             family_dirs = [d for d in sorted(THEMES_ROOT.iterdir()) if d.is_dir()]
@@ -119,11 +103,11 @@ def main():
                 slug = theme_dir.name
                 sh_path = theme_dir / f"palette-{slug}.sh"
                 if not sh_path.exists():
-                    print(f"  ⏭  {slug}: no palette-{slug}.sh, skipping")
+                    print(f"  {slug}: no palette-{slug}.sh, skipping")
                     skip += 1
                     continue
                 if is_locked(theme_dir):
-                    print(f"  🔒 {slug}: locked, skipping")
+                    print(f"  {slug}: locked, skipping")
                     skip += 1
                     continue
                 try:
@@ -135,7 +119,7 @@ def main():
                                    for k in seeds_keys}
                         missing = [k for k in seeds_keys if not initial.get(k)]
                         if missing:
-                            print(f"  ⏭  {slug}: no seeds to re-derive {missing}, skipping")
+                            print(f"  {slug}: no seeds to re-derive {missing}, skipping")
                             skip += 1
                             continue
                         fam = "Rose-Pine" if slug in ROSE_PINE_SLUGS else fam_dir.name
@@ -146,15 +130,14 @@ def main():
                         # palette — preserves palette-*.sh, needs no seeds. This is what makes
                         # `drmis regen` work on themes stored in the horizn palette, which carry no BASE/LOVE seeds.
                         register_theme(slug, {}, "batch", force=False, output_dir=theme_dir)
-                    print(f"  ✅ {slug}")
+                    print(f"  {slug}: ok")
                     ok += 1
                 except Exception as e:
-                    print(f"  ❌ {slug}: {e}")
+                    print(f"  {slug}: failed: {e}")
                     fail += 1
         print(f"\nBatch complete: {ok} updated, {skip} skipped, {fail} failed")
         return
 
-    # 5. FLAG: --rose-pine — fetch live from official palette, override structural keys
     if args.rose_pine:
         q = (args.query or "").lower()
         variant = "dawn" if "dawn" in q else "moon" if "moon" in q else "main"
@@ -173,11 +156,10 @@ def main():
             print(f"  → run `drmis set {slug}` to apply (after `nrs` if it is a new theme)")
         return
 
-    # 6. FLAG: --manual
     if args.manual:
         codes = args.manual.split(',')
         if len(codes) != 5:
-            print("❌ Error: --manual requires exactly 5 hex codes (base,love,rose,pine,foam)")
+            print("--manual requires exactly 5 hex codes (base,love,rose,pine,foam)", file=sys.stderr)
             return
         initial = {"NIGHT": codes[0], "MARS": codes[1], "VENUS": codes[2], "NEPTUNE": codes[3], "URANUS": codes[4]}
         p = derive_full_palette(initial, rp_strength=args.rp_strength)
@@ -186,7 +168,6 @@ def main():
             print(f"  → run `drmis set {slug}` to apply (after `nrs` if it is a new theme)")
         return
 
-    # 7. FLAG: --list-api
     if args.list_api:
         res = fetch_api_palette(args.list_api, api_cache)
         if res:
@@ -197,11 +178,10 @@ def main():
             print("No results found.")
         return
 
-    # 7a. FLAG: --compare
     if args.compare:
         query = args.query
         if not query:
-            print("❌ --compare requires a query  (e.g. auto-theme.py 'forest' --compare)",
+            print("--compare requires a query  (e.g. auto-theme.py 'forest' --compare)",
                   file=sys.stderr)
             sys.exit(1)
         results: dict[str, dict] = {}
@@ -214,7 +194,6 @@ def main():
             print("No results from any source.")
         return
 
-    # 7b. FLAG: --colorhunt
     if args.colorhunt:
         mapped = map_colorhunt_to_slots(parse_colorhunt_url(args.colorhunt))
         raw_seeds = dict(mapped)
@@ -225,25 +204,18 @@ def main():
             print(f"  → run `drmis set {slug}` to apply (after `nrs` if it is a new theme)")
         return
 
-    # 8. SEARCH EXECUTION (API)
-    # At this point, we know args.query exists because of the check in step 2.
-
-    # PARKED 2026-06-26: Team lookup removed; keyword path handles all queries.
-
-    # Try API Match
-    print(f"🔍 No team found. Trying API for '{args.query}'...")
     api_result = fetch_api_palette(args.query, api_cache)
 
     if not api_result:
-        print(f"❌ No theme found for '{args.query}'.")
+        print(f"No theme found for '{args.query}'.", file=sys.stderr)
         sys.exit(1)
 
     p = api_result["palette"]
-    print(f"  🎨 Palette: {api_result['palette_name']}")
+    print(f"  Palette: {api_result['palette_name']}")
     theme_name = api_result['query']
     slug, _ = register_theme(theme_name, p, "api", force=args.force, output_dir=output_dir)
 
-    print(f"  ✅ Generated: {slug}")
+    print(f"  Generated: {slug}")
     if not args.register_only:
         print(f"  → run `drmis set {slug}` to apply (after `nrs` if it is a new theme)")
 

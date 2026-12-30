@@ -1,8 +1,7 @@
 # Kid on Pinnacle (docs/superpowers/specs/2026-12-10-pinnacle-kid-design.md):
 # the session layer without base.nix's apps, a locked Firefox, their own apps, and
-# Pinnacle with the ways out switched off. Their old niri kiosk (niri.nix,
-# dashboard-server.nix) is no longer imported.
-{ pkgs, lib, ... }:
+# Pinnacle with the ways out switched off.
+{ lib, pkgs, ... }:
 let
   # eggclock.py reads its rarity table from beside itself
   eggclock = lib.fileset.toSource {
@@ -19,6 +18,7 @@ in
     ../battery-low-notify.nix # a toast and a chime at 20% and 10%, so they plugs in before it dies
     ../emulation-light
     ./firefox.nix
+    ./apps.nix
     ./pad-home.nix
     ./music.nix
   ];
@@ -41,6 +41,8 @@ in
     files     = false;
     clipboard = false;
     reload    = false;
+    # Long-press right-click, two-finger scroll, tap-then-drag: they broke drags in their web games
+    touch_gestures = false;
     # Horizon's centre: silly show quotes and tips, no Stoics or headlines
     stoic     = false;
     news      = false;
@@ -58,9 +60,8 @@ in
     fleet        = null;
   };
   pinnacle.maximized = [ "firefox" ];
-  # Horizon lists and launches only these; Pegasus starts the emulators.
+  # Horizon lists and launches only these, firefox.nix's sites and apps.nix; Pegasus starts the emulators.
   pinnacle.apps = [
-    "firefox"
     "tuxpaint"
     "org.kde.krita"
     "org.kde.gcompris"

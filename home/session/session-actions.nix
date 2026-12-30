@@ -1,14 +1,10 @@
-# Moonlight connect/disconnect toggle for the swaync menubar#session row
-# (home/theme/default.nix). Extracted from the former home/waybar/{wayvnc,
-# moonlight}.nix waybar modules — only the toggle action survives; the
-# JSON status path was for the waybar module and has no consumer now.
+# Moonlight connect/disconnect toggle for swaync's session row (home/theme/default.nix).
 { pkgs, lib, config, inventory }:
 
 let
 
-  # Desktop's Tailscale IPv4. Not the `desktop`
-  # MagicDNS name: that also resolves to a Tailscale IPv6 which wlvncc may
-  # try first, but wayvnc listens v4-only and the cert's IP SAN is v4-only.
+  # Desktop's Tailscale IPv4, not its MagicDNS name: that also resolves to an IPv6 address, which
+  # wayvnc doesn't listen on and its cert doesn't cover.
   desktopHost = inventory.desktop.ip;
 in
 {

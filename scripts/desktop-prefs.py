@@ -103,14 +103,16 @@ def role(block: str) -> str:
     m = re.search(r"^\s*on-timeout\s*=\s*(.*)$", block, re.MULTILINE)
     cmd = m.group(1) if m else ""
     for name, mark in (("quit", "hypridle-quit-guard"), ("off", "idle-screen-off"),
-                       ("lock", "pidof hyprlock"), ("dim", "idle-dim dim")):
+                       ("lock", "pidof hyprlock"), ("dim", "idle-dim dim"),
+                       # home/labwc's plainer listeners
+                       ("off", "wlopm --off"), ("lock", "loginctl lock-session"), ("dim", "brightnessctl -s")):
         if mark in cmd:
             return name
     return ""
 
 
 def base_times(base: str) -> dict:
-    return {role(b): int(m.group(2)) for b in BLOCK.findall(base) if (m := TIMEOUT.search(b))}
+    return {r: int(m.group(2)) for b in BLOCK.findall(base) if (r := role(b)) and (m := TIMEOUT.search(b))}
 
 
 def idle_times(base: str, prefs: dict) -> dict:

@@ -49,6 +49,8 @@ def main(argv=None):
     ap.add_argument("--pin-session", action="append", default=[], metavar="USER=SESSION",
                     help="USER may only start session id SESSION (the picker is "
                          "locked while USER is selected); repeatable")
+    ap.add_argument("--hide-user", action="append", default=[], metavar="USER",
+                    help="leave USER out of the picker; repeatable")
     ap.add_argument("--dev", action="store_true", help="run with mock IPC")
     ap.add_argument("--windowed", action="store_true",
                     help="an ordinary window, not an overlay, so an on-screen keyboard fits")
@@ -56,10 +58,12 @@ def main(argv=None):
                     help="UI size multiplier for HiDPI (cage outputs are scale 1)")
     ap.add_argument("--field-scale", type=float, default=None,
                     help="size multiplier for the field cluster only; defaults to --scale")
+    ap.add_argument("--password-hint", default="",
+                    help="placeholder in the empty password box")
     args = ap.parse_args(argv)
 
     palette = load_dsa() if args.palette == "dsa" else load_theme(args.palette_file)
-    users = list_human_users()
+    users = list_human_users(args.hide_user)
     dirs = (args.sessions_dirs + _DEFAULT_DIRS) if args.sessions_dirs else None
     sessions = list_sessions(dirs, default=args.default_session)
     pins = dict(p.split("=", 1) for p in args.pin_session)
@@ -73,7 +77,8 @@ def main(argv=None):
     from .app import GreeterApp
     app = GreeterApp(palette, users, sessions, ipc, scale=args.scale,
                      field_scale=args.field_scale, default_user=args.default_user,
-                     pins=pins, windowed=args.windowed)
+                     pins=pins, windowed=args.windowed,
+                     password_hint=args.password_hint)
     return app.run([])
 
 

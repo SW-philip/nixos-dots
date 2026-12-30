@@ -1,10 +1,10 @@
 # myln-harvest — hourly journal log collector
-{ pkgs, cfg, lib, ... }:
+{ lib, pkgs, cfg, ... }:
 
 let
   reportsDir = "${cfg.storePath}/reports";
 
-  ignoreUnitsAwk = lib.optionalString (cfg.logIgnoreUnits != [])
+  ignoreUnitsAwk = lib.optionalString (cfg.logIgnoreUnits != [ ])
     ''
       unitName = unit; gsub(/:$/, "", unitName)
       if (unitName ~ /^(${lib.concatStringsSep "|" cfg.logIgnoreUnits})$/) next'';
@@ -75,7 +75,7 @@ in
         | awk '/^-- cursor:/ { print substr($0, 12) }' \
         > "$CURSOR_FILE" || true
 
-      # remove the old undated cursor file if it still exists from before this fix
+      # an undated cursor file is from an older version
       rm -f "${reportsDir}/cursor"
 
       COUNT=$(wc -l < "$RAW" 2>/dev/null | tr -d ' ')

@@ -22,19 +22,6 @@ class CommandError(Exception):
     pass
 
 
-# drmis copies the live theme's palette here on every switch
-PALETTE = Path.home() / ".config/waybar/palette.sh"
-
-
-def theme_is_light(palette: Path = PALETTE) -> bool:
-    m = re.search(r'^export NIGHT="#([0-9a-fA-F]{6})"', palette.read_text() if palette.is_file() else "",
-                  re.MULTILINE)
-    if not m:
-        return False
-    r, g, bl = (int(m[1][i:i + 2], 16) for i in (0, 2, 4))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl > 128
-
-
 def run(*argv: str, timeout: float = 15) -> str:
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False,

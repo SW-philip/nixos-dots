@@ -116,9 +116,7 @@ _battery_field() {
 
   # Some HID gamepads (e.g. hid-playstation for DS4/DS5) report battery via a
   # kernel power_supply node keyed by MAC -- entirely separate from bluez's
-  # own Battery1 interface, which bluetoothctl never sees. Confirmed live: a
-  # DS4 (84:30:95:71:B5:79) has no "Battery Percentage:" line at all despite
-  # /sys/class/power_supply/ps-controller-battery-<mac> reading correctly.
+  # own Battery1 interface, which bluetoothctl never sees.
   mac_lower="${mac,,}"
   for supply in /sys/class/power_supply/*; do
     [[ -f "$supply/capacity" ]] || continue
@@ -133,8 +131,8 @@ _battery_field() {
 
 # _mug_fields_from_cache -- read whatever ember-mug-poll.py's own cache
 # already has, mapped onto our generic field names. The mug speaks a
-# proprietary GATT protocol (verified live: no standard Device Information
-# or Battery service resolves at all), so its info comes from the tool
+# proprietary GATT protocol (no standard Device Information or
+# Battery service resolves), so its info comes from the tool
 # that already knows how to talk to it, not from _probe_dis_fields.
 _mug_fields_from_cache() {
   [[ -f "$MUG_CACHE" ]] || { echo "{}"; return; }
@@ -176,7 +174,7 @@ _jbl_fields_from_cache() {
 # _jbl_poll_throttled -- run jbl-speaker-poll unless it already ran recently.
 # The poll opens a BLE scan + GATT session to the speaker, and that bounces the
 # A2DP link on this adapter; the bounce emits a fresh Connected event, which
-# used to re-run the poll and loop forever. The poll rewrites $JBL_CACHE on every
+# would re-run the poll and loop forever. The poll rewrites $JBL_CACHE on every
 # run (failures included), so its mtime is the last-attempt time.
 _JBL_POLL_MIN_GAP=${_JBL_POLL_MIN_GAP:-300}
 _jbl_poll_throttled() {
@@ -191,7 +189,7 @@ _jbl_poll_throttled() {
 
 # _is_jbl <mac> -- is this the JBL speaker? Authoritative once jbl-speaker-poll
 # has cached a `.mac` (a known-good JBL address): true iff it matches, so a
-# different Bluetooth speaker no longer inherits the JBL's battery/model from
+# different Bluetooth speaker doesn't inherit the JBL's battery/model from
 # the shared $JBL_CACHE. Before any successful poll, fall back to bt-classify
 # calling it a "speaker" -- a first-connect best guess.
 _is_jbl() {

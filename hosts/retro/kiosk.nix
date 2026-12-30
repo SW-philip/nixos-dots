@@ -1,7 +1,8 @@
-{ pkgs, lib, allThemes, inventory, ... }:
+{ lib, pkgs, allThemes, inventory, ... }:
 let
-  p = allThemes.slate-lavender.palette;
-  retroMenu = import ../../lib/retro-menu.nix { inherit pkgs p; };
+  t = allThemes.slate-lavender;
+  p = t.palette;
+  retroMenu = import ../../lib/retro-menu.nix { inherit pkgs t; };
   # Moonlight hard-codes the page background its "starting stream" screen and
   # error dialogs sit on; --replace-fail makes a version bump that moves it break the build.
   moonlight = pkgs.moonlight-qt.overrideAttrs (old: {
@@ -191,7 +192,7 @@ in
   # scripts/retro-recover.sh runs it over ssh.
   environment.etc."retro/stream-quit".source = streamQuit;
 
-  fonts.packages = [ (pkgs.callPackage ../../pkgs/josefin-sans.nix { }) ]
+  fonts.packages = [ (pkgs.callPackage ../../pkgs/josefin-sans.nix { }) ] # grade:host-specific
     ++ lib.optional (season == "christmas") christmasFont;
   fonts.fontconfig.defaultFonts.sansSerif = [ "Josefin Sans" ];
 
@@ -200,7 +201,7 @@ in
     extraPackages = [ pkgs.intel-media-driver ];
   };
 
-  services.pipewire = {
+  services.pipewire = { # grade:host-specific
     enable = true;
     alsa.enable = true;
     pulse.enable = true;
@@ -208,10 +209,10 @@ in
     # through the laptop's own speakers while the TV sat on volume 0. Select the
     # HDMI output (kept the analog input) so the default sink is the TV.
     wireplumber.extraConfig."99-hdmi-profile" = {
-      "monitor.alsa.rules" = [{
-        matches = [{ "device.name" = "alsa_card.pci-0000_00_1f.3"; }];
+      "monitor.alsa.rules" = [ {
+        matches = [ { "device.name" = "alsa_card.pci-0000_00_1f.3"; } ];
         actions.update-props."device.profile" = "output:hdmi-stereo+input:analog-stereo";
-      }];
+      } ];
     };
   };
   security.rtkit.enable = true;

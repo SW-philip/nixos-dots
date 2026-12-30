@@ -1,9 +1,11 @@
 # Every app Horizon knows by name, whether or not it is installed here.
 # Section (a slice of the dial) > kind > role: [desktop ids].
+# A section's logo is an icon from the theme (Papirus); its glyph shows where there's none.
 # Typing an app's name finds its role-mates, then its kind, then its section.
 
 Web:
   icon: "󰇧"
+  logo: applications-internet
   Browsing:
     browsers: [floorp, zen-beta, firefox, google-chrome, chromium, microsoft-edge, vivaldi-stable, librewolf, opera]
     private: [tor-browser, mullvad-browser]
@@ -15,13 +17,18 @@ Web:
 
 Games:
   icon: "󰊗"
+  logo: applications-games
   Launchers:
     frontends: [org.pegasus_frontend.Pegasus, retroarch]
     stores: [steam, geforce-now, lutris, heroic]
     streaming: [com.moonlight_stream.Moonlight, dev.lizardbyte.app.Sunshine]
+  Native:
+    arcade: [supertux2, supertuxkart]
+    puzzles: [org.kde.ktuberling, org.kde.blinken]
 
 Media:
   icon: "󰐌"
+  logo: applications-multimedia
   Video:
     players: [mpv, vlc, io.github.celluloid_player.Celluloid, org.gnome.Totem, haruna]
   Audio:
@@ -41,11 +48,10 @@ Media:
 
 Create:
   icon: "󰏘"
+  logo: applications-graphics
   Drawing:
     painting: [org.kde.krita, tuxpaint, gimp]
     notes: [com.github.xournalpp.xournalpp]
-  Learning:
-    activities: [org.kde.gcompris]
   Eggclock:
     eggs: [org.eggclock.MyEggs]
   Writing:
@@ -58,8 +64,22 @@ Create:
     production: [Helio, org.hydrogenmusic.Hydrogen, net.sourceforge.VMPK, ardour9, audacity]
     synths: [surge-xt, dexed, org.rncbc.qsynth]
 
+# The sites are Kid's (home/kid/firefox.nix); no other account has their entries.
+Learn:
+  icon: "󰑴"
+  logo: applications-science
+  Sites:
+    play: [site-pbskids, site-sesame, site-starfall, site-funbrain, site-nick]
+    lessons: [site-khan, site-monster, site-education]
+    explore: [site-natgeo, site-nasa, site-vikidia]
+  Practice:
+    activities: [org.kde.gcompris]
+    words: [org.kde.khangman, org.kde.kanagram]
+    music: [pianobooster]
+
 System:
   icon: "󰒓"
+  logo: preferences-system
   Files:
     managers: [nemo, yazi, org.gnome.Nautilus]
   Monitoring:
@@ -82,6 +102,7 @@ System:
 
 Dev:
   icon: "󰅩"
+  logo: brackets
   Terminals:
     terminals: [com.mitchellh.ghostty, kitty, alacritty]
   Editors:
@@ -127,8 +148,26 @@ _apps:
   tv-gui: "󰔃 TV Blocks"
   org.kde.krita: "󰃣 Krita"
   tuxpaint: "󰏫 Tux Paint"
+  supertux2: "󰻀 SuperTux"
+  supertuxkart: "󰶍 Tux Kart"
+  org.kde.ktuberling: "󰇵 Potato Guy"
+  org.kde.blinken: "󰌵 Blinken"
+  org.kde.khangman: "󰬴 Hangman"
+  org.kde.kanagram: "󰗊 Anagrams"
+  pianobooster: "󰙽 Piano"
   org.kde.gcompris: "󰐱 GCompris"
   org.eggclock.MyEggs: "󰪯 My Eggs"
+  site-pbskids: "󰔂 PBS Kids"
+  site-sesame: "󰆘 Sesame"
+  site-starfall: "󰓎 Starfall"
+  site-funbrain: "󰧑 Funbrain"
+  site-nick: "󰔂 Nick"
+  site-education: "󰏫 Education"
+  site-khan: "󰑴 Khan"
+  site-monster: "󰖢 Monster"
+  site-natgeo: "󰺛 Nat Geo"
+  site-nasa: "󰑣 Space"
+  site-vikidia: "󰂽 Vikidia"
   io.github.sw_philip.vespr: "󰛓 Vespr"
   com.github.xournalpp.xournalpp: "󰽉 Notes"
   startcenter: "󰈙 Office"

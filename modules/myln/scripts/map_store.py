@@ -33,9 +33,7 @@ import subprocess
 import json
 import re
 import sys
-import os
 import time
-import hashlib
 from pathlib import Path
 
 
@@ -337,31 +335,6 @@ def map_store_path(conn: sqlite3.Connection, store_path: str, verbose: bool = Fa
         print(f"    confidence: {confidence}")
 
     return result
-
-
-def format_mapping_context(conn: sqlite3.Connection, store_path: str) -> str | None:
-    """
-    Called by retrieve.py to inject mapping context into a prompt.
-    Returns a formatted string block, or None if no mapping exists.
-    """
-    row = conn.execute(
-        "SELECT package_name, source_file, source_line, input_source, confidence FROM store_mappings WHERE store_path = ?",
-        (store_path,)
-    ).fetchone()
-
-    if not row:
-        return None
-
-    pkg, src, line, inp, conf = row
-    parts = [f"[STORE PATH MAPPING — confidence: {conf}]"]
-    if pkg:
-        parts.append(f"Package: {pkg}")
-    if src:
-        loc = f"{src}:{line}" if line else src
-        parts.append(f"Declared in: {loc}")
-    if inp:
-        parts.append(f"Flake input: {inp}")
-    return "\n".join(parts)
 
 
 # ── Watch mode ───────────────────────────────────────────────────────────────

@@ -12,10 +12,8 @@ DEFAULT_MAC = "00:00:00:00:00:01"
 # advertisement -- a direct `-m <mac>` connect (no discovery step) never
 # populates that, so model stays unknown and the library raises
 # NotImplementedError ("The mug does not have the name attribute") on every
-# single request, aborting the whole batch read (confirmed live: dropping
-# just this one attribute from the request, every other field succeeds
-# cleanly). The mug's name is static and already known, so read it directly
-# instead of over BLE.
+# request, aborting the whole batch read. The name is static, so it's set here
+# instead of read over BLE.
 MUG_NAME = "Work Mug"
 CACHE_PATH = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "waybar" / "ember-mug" / "status.json"
 
@@ -24,8 +22,7 @@ def parse_get_output(raw):
     """Parse `ember-mug get --imperial -r battery current-temp target-temp
     led-colour liquid-state meta firmware` output (one line per attribute, in
     that order) into a dict. meta/firmware are read defensively -- a short
-    reply (fewer than 7 lines) must not sacrifice the core 5 fields that used
-    to be all this parsed."""
+    reply (fewer than 7 lines) must not sacrifice the core 5 fields."""
     lines = raw.strip("\n").split("\n")
     battery_raw, temp_raw, target_temp_raw, led_raw, liquid_raw = lines[:5]
     pct_str, _, status = battery_raw.partition(",")
@@ -51,11 +48,8 @@ def parse_get_output(raw):
     return result
 
 
-# Observed live: a real connect+read (5 attributes) typically takes ~9.7-9.8s
-# -- right at the edge of a 10s timeout, so normal jitter (D-Bus latency, BLE
-# handshake variance) intermittently timed this out even on a fully
-# reachable, already-connected mug. 20s gives real margin; two more
-# attributes (meta, firmware) add more read round-trips, not less margin.
+# A connect plus 5 attributes takes ~9.8s on a reachable mug, and meta and
+# firmware add round-trips, so a 10s timeout fails on normal jitter.
 def fetch_fields(mac, timeout=20, grace=5):
     cmd = ["ember-mug", "get", "-m", mac, "--imperial", "-r", "battery",
            "current-temp", "target-temp", "led-colour", "liquid-state",

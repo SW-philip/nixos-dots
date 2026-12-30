@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Waybar ProtonVPN WireGuard status indicator
 
+set -uo pipefail
+
 PALETTE="$HOME/.config/waybar/palette.sh"
 # shellcheck source=/dev/null
 source "$PALETTE" 2>/dev/null || true
@@ -12,8 +14,6 @@ SUN="${SUN:-#c4a7e7}"
 
 ICON_ON="󰖂"
 ICON_OFF="󰦞"
-
-SNARK_FILE="$HOME/.config/waybar/snark.json"
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/waybar-lib.sh"

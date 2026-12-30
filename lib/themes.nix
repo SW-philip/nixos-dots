@@ -26,6 +26,8 @@ let
         "theme ${slug}: isLight = ${lib.boolToString isLight} but it lives in themes/${family}/";
       {
         inherit family slug wallpaper dir isLight;
+        # Any other folder is one machine's own set: offered only where myConfig.themes names it.
+        private   = !(lib.elem family [ "Dark" "Light" ]);
         palette   = p;
         shContent = builtins.readFile "${dir}/${shName}";
       };
@@ -40,4 +42,4 @@ let
          in lib.nameValuePair t.slug t
        ) themeDirs;
 
-in lib.foldlAttrs (acc: family: _: acc // familyThemes family) {} familyDirs
+in lib.foldlAttrs (acc: family: _: acc // familyThemes family) { } familyDirs

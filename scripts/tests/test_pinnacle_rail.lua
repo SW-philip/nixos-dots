@@ -156,6 +156,23 @@ test("clock: the time takes the same height as digits and as a picture", functio
     eq(face.padding.top * 2 + face.children[1].image.height.fixed, S.time, "picture centred")
 end)
 
+test("the logo opens Horizon from the top of a rail, clock or not", function()
+    local function kids(model)
+        model.side, model.tags, model.logo = "left", tags, "/nix/store/x-logo.png"
+        return view.rail(W, C, S, model).row.children[1].container.child.column.children
+    end
+    local clk = { hh = "18", mm = "42", dow = "Sun", day = "30" }
+    for _, k in ipairs({ kids({}), kids({ clock = clk }) }) do
+        eq(k[1].button.on_press.horizon, true)
+        eq(k[1].button.child.image.handle.path, "/nix/store/x-logo.png")
+    end
+    eq(kids({ clock = clk })[2].button.child.column.children[2].text.text, "Sun")
+    eq(kids({ clock = clk })[2].button.on_press.calendar, true, "the clock is the calendar's")
+    local mid = kids({ clock = clk, mid = true })
+    eq(mid[#tags + 1].column.height, W.length.Fill)
+    eq(mid[#tags + 2].button.child.image.handle.path, "/nix/store/x-logo.png", "with the clock, under the thumb")
+end)
+
 test("tablet mode: the clock sits mid-rail, between two fills", function()
     local col = view.rail(W, C, S, { side = "right", tags = tags, mid = true, status = { { name = "volume", icon = "v" } },
         clock = { hh = "18", mm = "42", dow = "Sun", day = "30" } }).row.children[2].container.child.column
@@ -342,6 +359,7 @@ test("modules: buttons resolve commands, drop missing ones", function()
     eq(modules.buttons("bluetooth", {})[1].panel, "bluetooth")
     eq(modules.direct("notification"), nil)
     eq(modules.direct("volume"), nil)
+    eq(modules.direct("sqlch"), "click")
 end)
 
 test("modules: folders gather their members, and open above their button", function()

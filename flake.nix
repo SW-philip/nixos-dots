@@ -5,9 +5,9 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Desktop's kernel only (hosts/desktop/hardware.nix): the last unstable
     # with zen 7.2.x. 7.3.4-zen1 panicked at boot in a QEMU test of this config.
+    nixpkgs-kernel.url = "github:NixOS/nixpkgs/f4a03c008967841f2a0b3cb7c436fc6fc31671f6";
     # floorp-bin was dropped from nixpkgs 2026-12-12; this is the last rev that still has it.
     nixpkgs-floorp.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
-    nixpkgs-kernel.url = "github:NixOS/nixpkgs/f4a03c008967841f2a0b3cb7c436fc6fc31671f6";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     home-manager-unstable.url = "github:nix-community/home-manager/master";
@@ -169,6 +169,22 @@
       };
       retro = mkHeadless "retro" system "24.11" [ lanzaboote.nixosModules.lanzaboote ];
       pi    = mkHeadless "pi" "aarch64-linux" "26.05" [ ];
+
+      # Phil's dad's laptop: workstation channel and home-manager, none of base.nix.
+      boone = nixpkgs-unstable.lib.nixosSystem {
+        inherit system;
+        specialArgs = fleetArgs;
+        modules = [
+          overlayModule
+          allowUnfreeModule
+          ./hosts/boone/config.nix
+          home-manager-unstable.nixosModules.home-manager
+          hmBase
+          { home-manager.users.sandburg = ./profiles/sandburg/boone.nix; }
+          revModule
+          { myConfig.host = "boone"; system.stateVersion = "26.11"; }
+        ];
+      };
 
       # Placeholder hardware: the ISO carries its closure so installs copy rather than build.
       horizn-template = mkWorkstation "horizn-template" { prepko = ./profiles/prepko/horizn.nix; };

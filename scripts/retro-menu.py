@@ -69,7 +69,7 @@ class Menu(Gtk.Application):
             page.append(Gtk.Box(css_classes=["bar"]))
             page.append(Gtk.Box(css_classes=["lights"]))
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER,
-                       vexpand=True, spacing=48)
+                       vexpand=True, spacing=32, css_classes=["menu"])
         page.append(root)
         row = Gtk.Box(spacing=48, halign=Gtk.Align.CENTER)
         for i, (name, blurb, _, _) in enumerate(APPS):

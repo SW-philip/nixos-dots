@@ -1,5 +1,4 @@
-# Niri session utility scripts — shell derivations for Wayland tools, screen capture,
-# MPRIS, and waybar mode. Extracted from home/theme/default.nix for modularity.
+# Session scripts: Wayland tools, screen capture, MPRIS and the waybar mode.
 { pkgs, lib, animatePit ? false }:
 rec {
   pitLauncher = pkgs.writeShellScript "pit-launcher" ''

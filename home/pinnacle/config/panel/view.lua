@@ -13,8 +13,6 @@ local function txt(W, s, color, px, family, weight, width, halign)
             weight = weight or W.font.weight.NORMAL } } })
 end
 
-local function flat(st) return { active = st, hovered = st, pressed = st } end
-local function gap(W, px) return W.column({ height = W.length.Fixed(px), children = {} }) end
 local function rule(W, C)
     return W.container({ width = W.length.Fill, height = W.length.Fixed(1),
         style = { background = { color = C.hairline } }, child = W.column({ children = {} }) })

@@ -15,7 +15,6 @@ let
     ./niri-session-env.nix
     ./go-librespot.nix
     ./squeekboard.nix
-    ./yt-dlp.nix
     ./pinnacle.nix
     ./darktable-ai.nix
     ./protonmail-bridge.nix

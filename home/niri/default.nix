@@ -1,5 +1,5 @@
 # niri's own session units: output profiles, the wallpaper layers, its portal file.
-{ config, pkgs, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   # surface (8 GB) keeps the still pit
   s = import ../session/scripts.nix { inherit pkgs lib; animatePit = config.myConfig.isDesktop; };

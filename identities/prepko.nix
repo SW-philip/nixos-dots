@@ -10,9 +10,7 @@ let
     ''from="${inventory.${host}.ip}",no-X11-forwarding ${key}'';
 in
 {
-  ############################################################
-  # prepko — primary user account
-  ############################################################
+  # ── prepko — primary user account ──
   users.users.prepko = {
     isNormalUser = true;
     shell = pkgs.zsh;

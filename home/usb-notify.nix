@@ -4,15 +4,9 @@ let
     name = "usb-notify";
     runtimeInputs = [ pkgs.systemd pkgs.gawk pkgs.libnotify pkgs.pipewire ];
     text = ''
-      # udevadm monitor's block-per-event format, same awk state-machine shape
-      # as surface-kbd-monitor (profiles/surface-tablet.nix): accumulate
-      # KEY=VALUE lines into vars, act on the blank-line block terminator.
-      # DEVTYPE=="usb_device" filters out per-interface sub-events so a
-      # composite device (hub, webcam+mic) fires one notification, not one
-      # per interface. ID_*_FROM_DATABASE (hwdb-matched, human-readable) is
-      # preferred when present; on this hardware it usually isn't, so the
-      # fallback to udev's own ID_VENDOR/ID_MODEL (underscore-separated,
-      # cleaned up here) is the common case, not a rare edge.
+      # udevadm prints KEY=VALUE lines and a blank line per event: collect, then act on the blank.
+      # DEVTYPE usb_device gives one toast per device, not one per interface. The hwdb name is
+      # nicer but rarely there, so it falls back to udev's own, underscores cleaned up.
       udevadm monitor --udev --property --subsystem-match=usb | awk '
         /^UDEV/       { action=""; devtype=""; vendor=""; model=""; next }
         /^ACTION=/    { action = substr($0, 8) }

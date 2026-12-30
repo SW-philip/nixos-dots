@@ -17,7 +17,6 @@ import math
 import re
 import sys
 import os
-from pathlib import Path
 
 
 def simple_bow_embed(text: str, dim: int = 384) -> list[float]:

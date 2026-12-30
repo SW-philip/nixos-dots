@@ -1,112 +1,78 @@
 # Their Firefox: everything blocked except a curated allowlist, family DoH, locked.
-{ pkgs, lib, allThemes, ... }:
+{ lib, allThemes, ... }:
 let
   moon = allThemes.indigo-rose.palette;
 
-  # HARD RULE: NO YouTube, and NO creator / influencer / "channel" sites — EVER.
-  # Curated educational sites for their age only, each its own tile and its own
-  # WebsiteFilter exceptions (`allow`), so the two can't drift apart. The filter
-  # gates pages, not a page's images and scripts, so a site's CDNs need no entry.
-  sites = [
-    { name = "PBS Kids";          icon = "📺"; url = "https://pbskids.org/";
-      allow = [ "pbskids.org" "*.pbskids.org" ]; }
-    { name = "Starfall";          icon = "⭐"; url = "https://www.starfall.com/h/";
-      allow = [ "www.starfall.com" "*.starfall.com" ]; }
-    # Subscription; the rest are free.
-    { name = "ABCmouse";          icon = "🐭"; url = "https://www.abcmouse.com/";
-      allow = [ "abcmouse.com" "*.abcmouse.com" ]; }
-    { name = "Khan Academy";      icon = "🎓"; url = "https://www.khanacademy.org/";
-      allow = [ "learn.khanacademy.org" "*.khanacademy.org" ]; }
-    # Usborne Foundation (charity): phonics game.
-    { name = "Teach Your Monster"; icon = "👾"; url = "https://www.teachyourmonster.org/";
-      # Login redirects through the old .com before landing back on .org.
-      allow = [ "teachyourmonster.org" "*.teachyourmonster.org" "teachyourmonstertoread.com" "*.teachyourmonstertoread.com" ]; }
-    # Sesame Workshop (nonprofit).
-    { name = "Sesame Street";     icon = "🍪"; url = "https://www.sesamestreet.org/";
-      allow = [ "sesamestreet.org" "*.sesamestreet.org" ]; }
-    { name = "NASA Space Place";  icon = "🚀"; url = "https://spaceplace.nasa.gov/";
-      allow = [ "spaceplace.nasa.gov" ]; }
-    { name = "Nat Geo Kids";      icon = "🦁"; url = "https://kids.nationalgeographic.com/";
-      allow = [ "kids.nationalgeographic.com" ]; }
-    # Vikidia, not Wikipedia — an encyclopedia actually written for kids (~8-13),
-    # not just Wikipedia with simpler words. Full Wikipedia was pulled
-    # deliberately: the kid is sharp enough to wiki-walk from any article into
-    # genuinely dark subject matter in a couple clicks, which Vikidia's
-    # curated/kid-authored scope doesn't have.
-    { name = "Vikidia";           icon = "📖"; url = "https://vikidia.org/";
-      allow = [ "vikidia.org" "*.vikidia.org" ]; }
-  ];
-  rows = (builtins.length sites + 2) / 3;
-  tile = s: ''<a class="tile" href="${s.url}"><span class="icon">${s.icon}</span>${s.name}</a>'';
+  # "Continue with Google" opens this in a popup. Only the sign-in host: never
+  # *.google.com (search), never accounts.youtube.com.
+  googleSignIn = "accounts.google.com";
 
-  # Firefox's homepage: one tile per site. Plain https:// links, so no launcher/GIO
-  # involved — Firefox just navigates, same as any normal link click.
-  sitesHtml = pkgs.writeText "kid-sites.html" ''
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <meta charset="utf-8">
-    <style>
-      html, body {
-        margin: 0; height: 100%;
-        background: ${moon.PIT};
-        font-family: sans-serif;
-      }
-      /* Tiles sized from the window, not in pixels, so all of them fit at the laptop
-         scale and at tablet mode's bigger one, landscape or portrait. */
-      body {
-        display: flex; align-items: center; justify-content: center;
-        --cols: 3;
-        --rows: ${toString rows};
-        --gap: 3vmin;
-        --w: min(calc((100vw - (var(--cols) + 1) * var(--gap)) / var(--cols)),
-                 calc((100vh - (var(--rows) + 1) * var(--gap)) / var(--rows) * 1.2));
-      }
-      .tiles {
-        display: grid; grid-template-columns: repeat(var(--cols), var(--w));
-        gap: var(--gap);
-      }
-      a.tile {
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        width: var(--w); height: calc(var(--w) / 1.2);
-        box-sizing: border-box;
-        border-radius: calc(var(--w) * 0.12);
-        background: ${moon.PIT_SURFACE};
-        border: calc(var(--w) * 0.02) solid ${moon.HORIZON};
-        color: ${moon.LIGHT};
-        text-decoration: none;
-        font-size: calc(var(--w) * 0.1);
-        font-weight: bold;
-        text-align: center;
-      }
-      a.tile .icon { font-size: calc(var(--w) * 0.3); margin-bottom: calc(var(--w) * 0.04); }
-      a.tile:active { background: ${moon.SUN}; border-color: ${moon.SUN}; }
-    </style>
-    </head>
-    <body>
-      <div class="tiles">
-        ${lib.concatMapStringsSep "\n        " tile sites}
-      </div>
-    </body>
-    </html>
-  '';
+  ublock = "uBlock0@raymondhill.net";
+
+  # HARD RULE: NO YouTube, and NO creator / influencer / "channel" sites — EVER.
+  # Never add youtube.com, youtubekids.com or a creator's channel. Curated educational sites for
+  # their age only, each its own app in Horizon and its own WebsiteFilter exceptions (`allow`), so
+  # the two can't drift apart. The filter gates pages and frames, not a page's images and scripts,
+  # so a site's CDNs need no entry. "*.x" covers x itself too.
+  # A key is the desktop id behind "site-" (home/pinnacle/config/apps.yaml) and the badge in ./sites.
+  sites = {
+    pbskids = { name = "PBS Kids"; url = "https://pbskids.org/";
+      allow = [ "*.pbskids.org" ]; };
+    starfall = { name = "Starfall"; url = "https://www.starfall.com/h/";
+      allow = [ "*.starfall.com" ]; };
+    khan = { name = "Khan Academy"; url = "https://www.khanacademy.org/";
+      allow = [ "*.khanacademy.org" googleSignIn ]; };
+    # Usborne Foundation (charity): phonics game.
+    monster = { name = "Teach Your Monster"; url = "https://www.teachyourmonster.org/";
+      # Login redirects through the old .com before landing back on .org.
+      allow = [ "*.teachyourmonster.org" "*.teachyourmonstertoread.com" ]; };
+    # Sesame Workshop (nonprofit).
+    sesame = { name = "Sesame Street"; url = "https://www.sesamestreet.org/";
+      # Its art makers and some games are framed in from these two.
+      allow = [ "*.sesamestreet.org" "interactive.sesameonline.net" "sesame-game-prod.s3.us-east-1.amazonaws.com" ]; };
+    nasa = { name = "NASA Space Place"; url = "https://spaceplace.nasa.gov/";
+      allow = [ "spaceplace.nasa.gov" ]; };
+    natgeo = { name = "Nat Geo Kids"; url = "https://kids.nationalgeographic.com/";
+      allow = [ "kids.nationalgeographic.com" ]; };
+    funbrain = { name = "Funbrain"; url = "https://www.funbrain.com/";
+      # Tinybop's science models are framed in. Its videos stay blocked: they come from a
+      # third-party player (batterypop.net).
+      allow = [ "*.funbrain.com" "schools.tinybop.com" ]; };
+    # IXL. Free with a daily limit. Cloudflare's "are you a browser" check runs in a frame.
+    education = { name = "Education.com"; url = "https://www.education.com/games/";
+      allow = [ "*.education.com" "challenges.cloudflare.com" ]; };
+    # nickjr.com lands here too. Shows as well as games, with ads.
+    nick = { name = "Nickelodeon"; url = "https://www.nick.com/";
+      allow = [ "*.nick.com" "*.nickjr.com" ]; };
+    # Vikidia, not Wikipedia: it is written for 8 to 13 year olds. From any Wikipedia article
+    # they're a few clicks from genuinely dark subject matter.
+    vikidia = { name = "Vikidia"; url = "https://en.vikidia.org/wiki/Main_Page";
+      allow = [ "*.vikidia.org" ]; };
+  };
 in
 {
-  ########################################
-  # Firefox — locked by enterprise policy. Everything is blocked except the
-  # curated allowlist below.
-  #
-  # HARD RULE: NO YouTube, and NO creator / influencer / "channel" sites — EVER.
-  # The block-everything-except model enforces this by default. Do NOT add
-  # youtube.com, youtubekids.com, or any creator channel to the Exceptions.
-  # Curated educational sites only. Re-verify on every edit.
-  ########################################
+  # Horizon lists each site as an app. They share one Firefox window: a tap on another
+  # site turns it to that one.
+  xdg.dataFile = lib.mapAttrs' (id: site: lib.nameValuePair "applications/site-${id}.desktop" {
+    text = ''
+      [Desktop Entry]
+      Type=Application
+      Name=${site.name}
+      Exec=firefox ${site.url}
+      Icon=${./sites + "/${id}.png"}
+      X-Pinnacle-Raise=firefox
+    '';
+  }) sites;
+  pinnacle.apps = map (id: "site-${id}") (lib.attrNames sites);
+
+  # Everything is blocked by enterprise policy except the sites above; the hard rule there applies.
   # Their existing profile, adopted in place so their site logins survive.
   # profiles.ini predates Home Manager managing it, hence force; so does the
   # userContent.css drmis wrote here back when they was on niri.
   home.file.".mozilla/firefox/profiles.ini".force = true;
   home.file.".mozilla/firefox/rpu9mkd5.default/user.js".force = true;
   home.file.".mozilla/firefox/rpu9mkd5.default/chrome/userContent.css".force = true;
+  home.file.".mozilla/firefox/rpu9mkd5.default/chrome/userChrome.css".force = true;
 
   programs.firefox = {
     enable = true;
@@ -115,7 +81,32 @@ in
       id = 0;
       path = "rpu9mkd5.default";
       isDefault = true;
-      settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+      settings = {
+        "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+        # With no tab strip a new tab would hide the page behind it: links and Horizon's
+        # launches open in the one tab. 2 still lets a sign-in popup be its own window.
+        "browser.link.open_newwindow" = 1;
+        "browser.link.open_newwindow.override.external" = 1;
+        "browser.link.open_newwindow.restriction" = 2;
+        # "Leave this page?" would hold a game on screen when they taps another site
+        "dom.disable_beforeunload" = true;
+      };
+      # Only a Back button. The URL bar is hidden in place, not removed, because the
+      # "save password?" panel hangs off it. Sign-in popups keep their title bar and its close button.
+      userChrome = ''
+        :root:not([chromehidden~="toolbar"]) #TabsToolbar,
+        #PersonalToolbar, #toolbar-menubar, #PanelUI-button, #unified-extensions-button,
+        #forward-button, #stop-reload-button, #nav-bar .titlebar-buttonbox-container,
+        #context-openlinkintab, #context-openlinkinusercontext-menu,
+        #context-openlink, #context-openlinkprivate { display: none !important; }
+        #nav-bar-customization-target > :not(#back-button) { visibility: hidden !important; }
+        #nav-bar { background: ${moon.PIT} !important; border: none !important; }
+        #back-button .toolbarbutton-icon {
+          width: 88px !important; height: 44px !important; padding: 8px !important;
+          border-radius: 22px !important;
+          background: ${moon.SUN} !important; color: ${moon.PIT} !important;
+        }
+      '';
       # Without this Firefox treats a finger drag on a game as a page pan: the
       # game gets a few moves, then pointercancel, and the piece stops.
       userContent = ''
@@ -125,29 +116,19 @@ in
     policies = {
       WebsiteFilter = {
         Block = [ "<all_urls>" ];
-        Exceptions = lib.concatMap (site: lib.concatMap (host: [ "https://${host}/*" "http://${host}/*" ]) site.allow) sites ++ [
-          # <all_urls> includes file://, so their start page needs its own exception.
-          # Only that one page: a bare file:///* lets their browse the filesystem.
-          "file://${sitesHtml}"
-        ];
+        Exceptions = lib.concatMap (host: [ "https://${host}/*" "http://${host}/*" ]) (lib.unique (lib.concatMap (site: site.allow) (lib.attrValues sites)));
       };
 
-      # Open straight to a tile page for every allowed site, matching
-      # the dashboard's look, instead of dropping the kid onto just one of them
-      # with no way to reach the others short of typing a URL.
+      # Only for a window Horizon didn't open (Ctrl+N, Alt+Home).
       Homepage = {
-        URL = "file://${sitesHtml}";
+        URL = sites.pbskids.url;
         StartPage = "homepage";
         Locked = true;
       };
       NewTabPage = false;
 
-      # Every kill of the firefox process (niri close-window, service
-      # restart, anything short of the app's own Quit) counts as an
-      # unclean shutdown. Without this, that trips Firefox's own "Restore
-      # Session?" prompt on next launch, sitting between the kid and the
-      # homepage instead of the tile page loading straight away — confirmed
-      # live after closing/relaunching the window during this fix.
+      # Closing the window or restarting the service counts as an unclean shutdown. Without this
+      # the next launch stops at "Restore Session?" instead of the site.
       Preferences = {
         "browser.sessionstore.resume_from_crash" = {
           Value = false;
@@ -164,7 +145,19 @@ in
         Fallback = false;
         Locked = true;
       };
-      ExtensionSettings."*".installation_mode = "blocked";
+      ExtensionSettings = {
+        "*".installation_mode = "blocked";
+        # Funbrain and Nick carry ads. From Mozilla's store, so it keeps itself up to date.
+        ${ublock} = {
+          installation_mode = "force_installed";
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+        };
+      };
+      # Nothing for their to switch off: no popup, no settings page.
+      "3rdparty".Extensions.${ublock} = {
+        disableDashboard = true;
+        disabledPopupPanel = true;
+      };
       BlockAboutAddons = true;
       DisableFirefoxAccounts = true;
       # On so their site logins save once and they never retypes them; about:logins

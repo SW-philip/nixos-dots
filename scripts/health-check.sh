@@ -278,7 +278,11 @@ services=("NetworkManager" "sshd")
 # pipewire and sqlch-daemon hang off graphical-session.target, so they only exist once
 # someone logs in. After goodnight reboots a host it sits at greetd until then.
 SESSION_UP=false
-$IS_GRAPHICAL && [ -n "$(loginctl show-user "$(id -un)" -p Display --value 2>/dev/null)" ] && SESSION_UP=true
+# Display can also name an ssh login (type tty), such as the one running this check.
+display=$(loginctl show-user "$(id -un)" -p Display --value 2>/dev/null)
+case "$([ -n "$display" ] && loginctl show-session "$display" -p Type --value 2>/dev/null)" in
+  wayland|x11) $IS_GRAPHICAL && SESSION_UP=true ;;
+esac
 $IS_GRAPHICAL && ! $SESSION_UP && unk "session services unchecked (nobody logged in)"
 $SESSION_UP && services+=("pipewire")
 $IS_DESKTOP && services+=("smartd" "iptv-serve")

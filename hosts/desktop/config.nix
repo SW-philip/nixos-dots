@@ -1,12 +1,10 @@
-{ inputs, config, pkgs, lib, inventory, ports, ... }:
+{ config, lib, pkgs, inputs, inventory, ports, ... }:
 let
   pegasusPc = import ./pegasus-pc.nix { inherit pkgs; };
   pegasusCloud = import ./pegasus-cloud.nix { inherit pkgs; };
 in
 {
-  ############################################################
-  # Imports
-  ############################################################
+  # ── Imports ──
   imports = [
     ../../roles/base.nix
     ./desktop.nix
@@ -38,20 +36,18 @@ in
     ./impermanence.nix
   ];
 
-  ############################################################
-  # Host identity
-  ############################################################
+  # ── Host identity ──
   networking.hostName = "SWphil";
   greetd.greeting = "Welcome back, Phil.";
 
   # The Samsung TV, when it's the greeter's screen.
   greetd.tvOutput = "HDMI-A-1";
 
-  # Auto-login into pinnacle so sunshine.service (graphical-session.target,
-  # modules/sunshine.nix) is up for remote streaming after a cold boot. The
-  # session starts locked: the flag file makes the autologin-lock
-  # user unit (home/session/default.nix) run the lock screen, so unlocking needs the password, locally or over Moonlight. greetd falls back to the greeter
-  # (default_session) if the session exits. Surface keeps this off (Kid).
+  # Auto-login into Pinnacle so sunshine.service (graphical-session.target, modules/sunshine.nix)
+  # is up for streaming after a cold boot. The session starts locked: the flag file makes the
+  # autologin-lock user unit (home/session/default.nix) run the lock screen, so it still takes the
+  # password, locally or over Moonlight. If the session exits, greetd falls back to the greeter.
+  # Surface keeps this off (Kid).
   services.greetd.settings.initial_session = {
     command = "${pkgs.writeShellScript "autologin" ''
       touch "$XDG_RUNTIME_DIR/autologin-lock"
@@ -72,9 +68,7 @@ in
     '')
   ];
 
-  ############################################################
-  # Secrets (SOPS)
-  ############################################################
+  # ── Secrets (SOPS) ──
   # The password hash is unset until `secrets passwd ghost_password_hash`: don't deploy before.
   ghost.passwordFromSops = true;
   ghost.vpn.secretsFile = ../../secrets/desktop.yaml;
@@ -85,8 +79,8 @@ in
     # scrape (scripts/skyscraper-scrape.sh) appends this to a throwaway copy
     # of ~/.skyscraper/config.ini for the igdb pass, so the creds never sit
     # in that plain file or in Skyscraper's argv (`-u` would expose them).
-    secrets.igdb_client_id = {};
-    secrets.igdb_client_secret = {};
+    secrets.igdb_client_id = { };
+    secrets.igdb_client_secret = { };
     templates."skyscraper-igdb.ini" = {
       owner = config.myConfig.user;
       content = ''
@@ -107,13 +101,11 @@ in
     };
   };
 
-  ############################################################
-  # Audio — BT headset priority (MAC specific to this machine)
-  ############################################################
+  # ── Audio ──
   services.pipewire.wireplumber.extraConfig."99-bt-headset" = { # grade:host-specific
     "monitor.bluez.rules" = [
       {
-        matches = [{ "api.bluez5.address" = "00:00:00:00:00:02"; }];
+        matches = [ { "api.bluez5.address" = "00:00:00:00:00:02"; } ];
         actions.update-props = {
           "priority.session" = 3000;
           "priority.driver"  = 3000;
@@ -122,22 +114,15 @@ in
     ];
   };
 
-  # Nothing is plugged into the onboard optical S/PDIF out, but its stock
-  # session priority (~736) outranks the NVIDIA HDMI sink (~696), so any time
-  # WirePlumber has to auto-pick a sink — TV off at login, or Sunshine
-  # exiting a stream with `sink-sunshine-stereo` left as a dangling default —
-  # it lands on a port that never drains at 48kHz. RetroArch's synchronous
-  # audio driver (and the sync-to-audio path in most standalone emulators)
-  # then paces emulation off that dead sink and everything runs at ~half
-  # speed with crackling audio. Dolphin is the lone exception; its cubeb
-  # backend doesn't gate speed on the audio buffer. Drop the S/PDIF sink
-  # below HDMI so the automatic fallback order is BT > HDMI > optical.
-  # If a real optical device is ever connected, select it by hand — it
-  # won't auto-switch anymore.
+  # Nothing is plugged into the optical out, but its stock priority (~736) beats the TV's HDMI
+  # sink (~696). Whenever WirePlumber picks a sink itself (TV off at login, Sunshine leaving a
+  # stream) it lands on one that never drains, and emulators that sync to audio run at half speed.
+  # Below HDMI the fallback is Bluetooth, HDMI, optical; a real optical device has to be selected
+  # by hand.
   services.pipewire.wireplumber.extraConfig."99-spdif-deprioritise" = { # grade:host-specific
     "monitor.alsa.rules" = [
       {
-        matches = [{ "node.name" = "alsa_output.pci-0000_00_1f.3.iec958-stereo"; }];
+        matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.iec958-stereo"; } ];
         actions.update-props = {
           "priority.session" = 100;
           "priority.driver"  = 100;

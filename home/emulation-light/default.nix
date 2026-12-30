@@ -1,12 +1,9 @@
 { pkgs, ... }:
 {
-  # Light emulator + Pegasus setup for the Intel-iGPU hosts, which can't run
-  # the heavy standalone emulators (dolphin-emu/pcsx2/cemu/xemu/azahar/
-  # eden) — only ppsspp, vita3k + libretro cores. Imported verbatim by
-  # home/pegasus-surface (prepko) and home/kid, the same "hand-cloned
-  # copies silently drift" trap that home/emulation solves for the desktop /
-  # retro-kiosk pair. pegasus-frontend itself is a system package on surface
-  # (hosts/surface/config.nix), so it is not listed here.
+  # Emulators and Pegasus for the Intel-iGPU hosts, which can't run the heavy standalone ones
+  # (dolphin-emu, pcsx2, cemu, xemu, azahar, eden): ppsspp, vita3k and libretro cores only. Shared
+  # by home/pegasus-surface (prepko) and home/kid so the two can't drift. pegasus-frontend
+  # is a system package on surface (hosts/surface/config.nix), so it isn't listed here.
   home.packages = with pkgs; [
     ppsspp
     vita3k
@@ -21,14 +18,11 @@
     libretro.flycast
   ];
 
-  # libretro.<core> launchers ship with joypad_autoconfig_dir unset, so
-  # RetroArch never autoconfigures the DS4 (connects fine, zero buttons
-  # bound). Also, config_save_on_exit = "false" is load-bearing —
-  # RetroArch's default ("true") rewrites this whole file on quit, turning
-  # the home-manager symlink into a plain file and silently reverting the fix.
-  # savefile_directory points every account at the shared NFS-backed save
-  # store (docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md);
-  # savestates stay local.
+  # The libretro.<core> launchers leave joypad_autoconfig_dir unset, so a DS4 connects with no
+  # buttons bound. config_save_on_exit must stay "false": otherwise RetroArch rewrites this file
+  # on quit, which replaces the home-manager symlink with a plain file and undoes the fix.
+  # savefile_directory is the shared NFS save store
+  # (docs/superpowers/specs/2026-08-29-shared-retroarch-saves-design.md); savestates stay local.
   xdg.configFile."retroarch/retroarch.cfg" = {
     force = true;
     text = ''
@@ -38,14 +32,10 @@
     '';
   };
 
-  # Mupen64Plus-Next ships no nix-pinned defaults, so RetroArch writes this
-  # file itself on first N64 launch using whatever upstream currently
-  # defaults to. cpucore defaulting to an interpreter instead of the JIT, or
-  # rdp-plugin defaulting to the software-only "angrylion" renderer, both
-  # produce single-digit framerates — pin the fast path explicitly so it
-  # can't silently regress. force = true for the same reason as
-  # retroarch.cfg above: changing a core option from the Quick Menu rewrites
-  # this file, which would detach the home-manager symlink from nix.
+  # Pinned because RetroArch otherwise writes this file on the first N64 launch with upstream's
+  # defaults, and either an interpreter cpucore or the software "angrylion" renderer drops to
+  # single-digit framerates. force: changing a core option from the Quick Menu rewrites the file
+  # and detaches the symlink.
   xdg.configFile."retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt" = {
     force = true;
     text = ''
@@ -55,10 +45,8 @@
     '';
   };
 
-  # Pegasus does NOT recurse into subdirectories looking for
-  # metadata.pegasus.txt — each system dir must be listed explicitly, or
-  # Pegasus just logs "No metadata files found" and shows nothing. Matches
-  # the light system list hosts/surface/config.nix generates metadata for.
+  # Pegasus doesn't look for metadata.pegasus.txt in subdirectories, so every system dir is
+  # listed. Matches the systems hosts/surface/config.nix generates metadata for.
   xdg.configFile."pegasus-frontend/game_dirs.txt".text = ''
     /srv/roms/nes
     /srv/roms/snes

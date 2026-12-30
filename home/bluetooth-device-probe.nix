@@ -21,16 +21,14 @@ in
     };
     Service = {
       Environment = [
-        # bt-device-probe.sh's own bare `bt-classify` call needs the profile
-        # bin dirs on PATH -- that's where home.packages' writeShellScriptBin
-        # wrapper (home/waybar/bluetooth.nix) actually lands. Confirmed live:
-        # an explicit Environment=PATH= on a unit fully replaces (not merges
-        # with) the systemd --user manager's environment.d-sourced default
-        # PATH, so this service can't rely on that default including it.
+        # bt-device-probe.sh calls bt-classify (home/waybar/bluetooth.nix) by bare name. A PATH
+        # set on a unit replaces the user manager's, so the profile bin dirs have to be listed.
         "PATH=${lib.makeBinPath [
           pkgs.bluez pkgs.jq pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.findutils
         ]}:${scriptsDir}:${config.home.homeDirectory}/.nix-profile/bin:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin"
       ];
+      # The script reads `gdbus monitor`, not a long-lived bluetoothctl REPL: that caches every
+      # advertising device it hears and grows to ~290 MB.
       ExecStart = "${probeScript}/bin/bluetooth-device-probe";
       # gdbus monitor exiting (e.g. bluez restart) drops us out of the read
       # loop with a clean status, so "always", not "on-failure".

@@ -1,4 +1,4 @@
-{ inputs, pkgs, lib, config, ... }:
+{ config, lib, pkgs, inputs, ... }:
 let
   pythonEnv = import ./python-env.nix pkgs;
 in
@@ -27,9 +27,7 @@ in
     userSettings.languages.Nix.language_servers = [ "nixd" "!nil" ];
   };
 
-  ########################################
-  # Programs
-  ########################################
+  # ── Programs ──
   programs = {
     mpv = {
       enable  = true;
@@ -61,19 +59,14 @@ in
     [[ -z $SSH_AUTH_SOCK && -S $XDG_RUNTIME_DIR/gcr/ssh ]] && export SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/gcr/ssh
   '';
 
-
-  ########################################
-  # yt-dlp
-  ########################################
+  # ── yt-dlp ──
   xdg.configFile."yt-dlp/config".text = ''
     --downloader aria2c
     --downloader-args "aria2c:-x 16 -s 16 -k 1M"
     --concurrent-fragments 5
   '';
 
-  ########################################
-  # Packages
-  ########################################
+  # ── Packages ──
   home.packages = with pkgs; [
     git neovim wget
     jq ripgrep fd bat

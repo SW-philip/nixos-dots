@@ -33,10 +33,6 @@ def action_for_key(name: str) -> str | None:
     return _BY_KEY.get(name.lower())
 
 
-def header_text(host: str, user: str) -> str:
-    return f"{host} · {user}"
-
-
 def header_markup(host: str, user: str) -> str:
     """Pango markup for the header: the hostname bold, the rest regular."""
     return f"<b>{escape(host)}</b> · {escape(user)}"

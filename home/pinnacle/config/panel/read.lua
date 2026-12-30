@@ -52,6 +52,23 @@ function M.nmcli_fields(line)
     return fields
 end
 
+-- "<uuid>:<ssid>" per saved Wi-Fi profile. One entry per SSID, holding every
+-- profile that names it, so forgetting leaves none behind.
+function M.wifi_saved(s)
+    local by, list = {}, {}
+    for _, line in ipairs(lines(s)) do
+        local uuid, ssid = line:match("^([%x%-]+):(.+)$")
+        if uuid then
+            if not by[ssid] then
+                by[ssid] = { ssid = ssid, uuids = {} }; list[#list + 1] = by[ssid]
+            end
+            table.insert(by[ssid].uuids, uuid)
+        end
+    end
+    table.sort(list, function(a, b) return a.ssid < b.ssid end)
+    return list
+end
+
 -- `nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY dev wifi list`: one entry per SSID
 -- (the strongest access point), hidden networks dropped; the joined one first,
 -- then by signal.

@@ -8,7 +8,7 @@
 # hardCutSensitivity is a volume-jump threshold (libprojectM ProjectM.cpp):
 # LOWER means more hard cuts. hardCutDuration is the minimum seconds between
 # them.
-{ pkgs, lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   presets = pkgs.fetchFromGitHub {

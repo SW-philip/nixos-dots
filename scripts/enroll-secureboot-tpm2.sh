@@ -48,7 +48,7 @@ case "$(hostname)" in
         ["$(blkid -s UUID -o value /dev/disk/by-partlabel/horizn-luks)"]="cryptroot"
       )
     else
-      echo "ERROR: Unrecognised hostname '$(hostname)'. Edit this script to add your machine."
+      echo "ERROR: Unrecognised hostname '$(hostname)'. Edit this script to add your machine." >&2
       exit 1
     fi
     ;;
@@ -84,12 +84,6 @@ sb_status() {
   info "Secure Boot status"
   sbctl status
   echo
-}
-
-sb_enrolled() {
-  # Returns 0 if keys are already enrolled
-  sbctl status 2>/dev/null | grep -q "Secure Boot:.*enabled" || \
-  sbctl status 2>/dev/null | grep -q "Keys:.*Enrolled"
 }
 
 in_setup_mode() {
@@ -296,7 +290,7 @@ case "$MODE" in
     ;;
   *)
     err "Unknown option: $MODE"
-    echo "Usage: $0 [--sb | --tpm2 | --wipe-tpm2]"
+    echo "Usage: $0 [--sb | --tpm2 | --wipe-tpm2]" >&2
     exit 1
     ;;
 esac

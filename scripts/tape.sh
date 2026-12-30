@@ -18,8 +18,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ${#URLS[@]} -eq 0 ]]; then
-  echo "Usage: tape.sh [--n filename] <URL> [URL2 ...]"
-  echo "  Optional: QUALITY=1080 tape.sh <URL>  (e.g. 720, 1080, 1440, 2160)"
+  echo "Usage: tape.sh [--n filename] <URL> [URL2 ...]" >&2
+  echo "  Optional: QUALITY=1080 tape.sh <URL>  (e.g. 720, 1080, 1440, 2160)" >&2
   exit 1
 fi
 

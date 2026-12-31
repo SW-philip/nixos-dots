@@ -142,6 +142,7 @@ def apply(keys) -> None:
         scale_screens()
     if "bar" in keys:
         subprocess.run(["systemctl", "--user", "restart", "labwc-rail.service"], check=True)
+        subprocess.run(["desktop-prefs", "reload-swaync"], check=False)
     if "depth" in keys:
         subprocess.run(["systemctl", "--user", "restart", "labwc-depth.service"], check=True)
     subprocess.run(["pkill", "-HUP", "-x", "-u", str(os.getuid()), "labwc"], check=False)

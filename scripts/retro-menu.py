@@ -36,6 +36,8 @@ STICK_THRESHOLD = 0.6
 QUICK_EXIT_SECS = 8
 # Swallow the press that ended an app (and its release) so it doesn't land here.
 SETTLE_SECS = 0.6
+# Jellyfin and Moonlight catch SIGTERM to quit cleanly; one that hangs keeps playing.
+KILL_SECS = 5
 
 
 def on_screen():
@@ -143,7 +145,9 @@ class Menu(Gtk.Application):
         self.child_started = time.monotonic()
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self.child.pid, self.on_child_exit)
 
-    def on_child_exit(self, _pid, status):
+    def on_child_exit(self, pid, status):
+        # A helper that outlives the app would keep its sound going under the menu.
+        self.signal_group(pid, signal.SIGKILL)
         quick = time.monotonic() - self.child_started < QUICK_EXIT_SECS
         failed = not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0
         name, _, _, streamed = self.child_app
@@ -160,11 +164,21 @@ class Menu(Gtk.Application):
     def go_home(self):
         self.home_timer = None
         if self.child and on_screen():
-            try:
-                os.killpg(self.child.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            self.signal_group(self.child.pid, signal.SIGTERM)
+            GLib.timeout_add_seconds(KILL_SECS, self.force_home, self.child)
         return GLib.SOURCE_REMOVE
+
+    def force_home(self, child):
+        if self.child is child:
+            self.signal_group(child.pid, signal.SIGKILL)
+        return GLib.SOURCE_REMOVE
+
+    @staticmethod
+    def signal_group(pgid, sig):
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            pass
 
     # ── gamepads ────────────────────────────────────────────────────────
     def scan_pads(self):

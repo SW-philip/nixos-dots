@@ -1,0 +1,26 @@
+--- a/src/layout.rs
++++ b/src/layout.rs
+@@ -350,7 +350,7 @@
+ 
+             let pressed_buttons = layout.state.active_buttons.clone();
+             let pressed_buttons = pressed_buttons.iter_pressed();
+-            let button_info = layout.find_index_by_position(point);
++            let button_info = layout.find_index_by_position(point.clone());
+ 
+             if let Some((row, position_in_row)) = button_info {
+                 let current_pos = ButtonPosition {
+@@ -373,7 +373,13 @@
+                         );
+                     }
+                 }
+-                if !found {
++                // Releasing a view-switching button above may have changed the view,
++                // so row and position_in_row may not exist in it any more.
++                let index = match found {
++                    true => None,
++                    false => layout.find_index_by_position(point),
++                };
++                if let Some((row, position_in_row)) = index {
+                     let button = ButtonPosition {
+                         view: layout.state.current_view.clone(),
+                         row,

@@ -3,7 +3,6 @@
 # apps, and is what the guest account gets, so anything personal lands here.
 { config, lib, pkgs, inputs, inventory, ports, ... }:
 let
-  pythonEnv = import ../python-env.nix pkgs;
 
   sqlchYtdlp = pkgs.writeShellScript "yt-dlp-wait" ''
     YT_DLP=${pkgs.yt-dlp}/bin/yt-dlp POPUP_MPV=${pkgs.mpv}/bin/mpv exec ${pkgs.python3}/bin/python3 ${../../scripts/yt-dlp-wait.py} "$@"
@@ -160,9 +159,6 @@ in
     sqlch           # prepko only: it has a YouTube source, so never system-wide
     vespr            # writing page; a star comes out every ten minutes
     snowhush         # weather snow/rain over Pinnacle (home/pinnacle/config/snowhush.lua); noncommercial licence
-    (writeShellScriptBin "get-theme" ''
-      exec ${pythonEnv}/bin/python3 ~/nixos/scripts/auto-theme.py "$@"
-    '')
   ] ++ lib.mapAttrsToList
     (name: script: writeShellScriptBin name ''exec ~/nixos/scripts/${script} "$@"'')
     {

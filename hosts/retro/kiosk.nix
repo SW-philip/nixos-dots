@@ -212,6 +212,11 @@ in
       "monitor.alsa.rules" = [ {
         matches = [ { "device.name" = "alsa_card.pci-0000_00_1f.3"; } ];
         actions.update-props."device.profile" = "output:hdmi-stereo+input:analog-stereo";
+      } {
+        # With the TV off or on another input the HDMI profile is unavailable and
+        # WirePlumber falls back to analog: whatever was playing blared from the laptop.
+        matches = [ { "node.name" = "~alsa_output.pci-0000_00_1f.3.*analog.*"; } ];
+        actions.update-props."node.disabled" = true;
       } ];
     };
   };

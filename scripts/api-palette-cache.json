@@ -1,0 +1,24 @@
+{
+  "go birds": {
+    "query": "go birds",
+    "palette_name": "Golden Amber",
+    "tags": [
+      "amber",
+      "bright",
+      "coastal",
+      "gold",
+      "light",
+      "summer",
+      "warm",
+      "yellow"
+    ],
+    "colors": [
+      "#d69b2e",
+      "#e6b04c",
+      "#f1c15f",
+      "#f6d96f",
+      "#f9e1a4"
+    ],
+    "fetched_at": "2026-09-25T16:29:22.482880"
+  }
+}

@@ -491,6 +491,35 @@ if W.animate then
     end
     count(pb.decode(".snowcap.widget.v1.WidgetDef", bytes))
     check("the disc, tiles and labels all move", moving == 1 + 2 * #sections, tostring(moving))
+    local function opens(motion)
+        local v = horizon.view({ w = 708, h = 1140, full = false, colors = theme.colors(nil), day = true, pick = 1,
+            motion = motion, opening = 7, half = half, sections = sections, parked = {}, half_image = "/y.png" })
+        local ok4, sent = pcall(pb.encode, ".snowcap.widget.v1.WidgetDef", W.widget_def_into_api(v))
+        check("an opening view encodes", ok4, tostring(sent))
+        return pb.decode(".snowcap.widget.v1.WidgetDef", sent).mouse_area.child.animate
+    end
+    local rise = opens(7)
+    check("opening slides and fades the whole launcher", rise and rise.fade and rise.turn_degrees > 0)
+    check("a later motion doesn't slide it again", not opens(8))
+    for _, full in ipairs({ false, true }) do
+        local v = horizon.view({ w = 708, h = 1140, full = full, colors = theme.colors(nil), day = true, pick = 1,
+            leaving = 9, half = half, sections = sections, parked = {}, half_image = "/y.png", full_image = "/y.png" })
+        local ok5, sent = pcall(pb.encode, ".snowcap.widget.v1.WidgetDef", W.widget_def_into_api(v))
+        check("a closing view encodes", ok5, tostring(sent))
+        local region = pb.decode(".snowcap.widget.v1.WidgetDef", sent).input_region
+        check("closing lets clicks through", region and not region.add)
+        local hold = region.child.animate
+        local go = hold.child.animate
+        -- how far each holds the scene from its place when it starts, right and down
+        local function start(a)
+            local arm, turn = 1140 / 2 - a.center_y, math.rad(a.turn_degrees)
+            return -arm * math.sin(turn), arm * math.cos(turn) - arm
+        end
+        local hx, hy = start(hold)
+        local gx, gy = start(go)
+        check("closing starts where it was", math.abs(hx + gx) < 0.1 and math.abs(hy + gy) < 0.1)
+        check("and ends off the screen", hx >= horizon.geometry(708, 1140, full, 4, 0).radius, tostring(hx))
+    end
 end
 local rail = require("rail.view").rail(W, theme.colors(nil), theme.sizes, { side = "right", mid = true,
     tags = { { name = "1", active = true } }, clock = { hh = "18", mm = "42", dow = "Sun", day = "30" } })

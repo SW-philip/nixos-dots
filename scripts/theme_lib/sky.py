@@ -25,9 +25,10 @@ def _rgb(hex_color: str) -> str:
     return f"{int(h[0:2],16)},{int(h[2:4],16)},{int(h[4:6],16)}"
 
 
-def to_sky(p: dict) -> dict:
-    """Derived palette dict -> the 44-key horizn palette dict."""
-    r = rank_accents(p)
+def to_sky(p: dict, order: tuple | None = None) -> dict:
+    """Derived palette dict -> the 44-key horizn palette dict. `order` names the
+    accents that become SUN, MOON, STAR and METEOR; without it vividness decides."""
+    r = [p[k] for k in order] if order else rank_accents(p)
     m = {
         # Ground
         "NIGHT": p["NIGHT"], "DUSK": p["DUSK"], "FADE": p["FADE"],

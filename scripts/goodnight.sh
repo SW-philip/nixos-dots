@@ -405,17 +405,19 @@ fmt_secs() { local s=$1; if (( s >= 3600 )); then printf '%dh%02dm' $((s / 3600)
 age_hours() { local d=$1; echo $(( ($(date +%s) - $(date -d "${d:0:4}-${d:4:2}-${d:6:2} ${d:9:2}:${d:11:2}" +%s)) / 3600 )); }
 
 phase_backups() {
-  local lines=() worst=ok d name newest hrs
+  local lines=() worst=ok d name newest hrs warn_h fail_h
   note() { lines+=("$1: $2"); [[ $(rank "$1") -gt $(rank "$worst") ]] && worst=$1; return 0; }
 
   # btrbk: judge by the newest snapshot on the backup disk, not the unit (a lock clash leaves
   # the unit failed until its next run although the data is fine).
-  for name in home persist; do
+  # The surface's are fetched when it is awake (modules/surface-backup-pull.nix), and it travels.
+  for name in home persist surface-home surface-persist; do
+    case $name in surface-*) warn_h=96 fail_h=336 ;; *) warn_h=30 fail_h=48 ;; esac
     newest=$(run_on desktop "ls -1 /mnt/backup/btrbk/$name 2>/dev/null | sort | tail -n1" 2>/dev/null || true)
     if [[ $newest =~ \.([0-9]{8}T[0-9]{4})$ ]]; then
       hrs=$(age_hours "${BASH_REMATCH[1]}")
-      if (( hrs > 48 )); then note fail "btrbk $name: newest backup snapshot is ${hrs}h old"
-      elif (( hrs > 30 )); then note warn "btrbk $name: newest backup snapshot is ${hrs}h old"
+      if (( hrs > fail_h )); then note fail "btrbk $name: newest backup snapshot is ${hrs}h old"
+      elif (( hrs > warn_h )); then note warn "btrbk $name: newest backup snapshot is ${hrs}h old"
       else note ok "btrbk $name: newest backup snapshot ${hrs}h old"; fi
     else
       note fail "btrbk $name: no backup snapshots found (is /mnt/backup mounted?)"

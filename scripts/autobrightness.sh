@@ -69,7 +69,9 @@ while true; do
         p=$cur
         while [ "$p" -ne "$target" ]; do
           if [ "$p" -lt "$target" ]; then p=$((p + 1)); else p=$((p - 1)); fi
-          brightnessctl -q set "${p}%"
+          # logind refuses while this session isn't the active one: just after a resume, or
+          # with another account on screen. Leave it for the next reading.
+          brightnessctl -q set "${p}%" 2>/dev/null || break
           sleep 0.03
         done
         last_set=$(current)

@@ -37,6 +37,11 @@ let
   '';
   streamEnd = pkgs.writeShellScript "stream-end" ''
     rm -f "$XDG_RUNTIME_DIR/sunshine-streaming"
+    # Leaving a TV stream stops what was playing in it, or it carries on out of
+    # desktop's speakers. The Surface (below 1080p) leaves the music alone.
+    if [ "''${SUNSHINE_CLIENT_HEIGHT:-1080}" -ge 1080 ]; then
+      ${pkgs.coreutils}/bin/timeout 5 ${lib.getExe pkgs.playerctl} -a stop || true
+    fi
     if [ "$XDG_CURRENT_DESKTOP" = pinnacle ]; then
       ${monitorPorts}
       exec ${wlrRandr} --output "$left" --on --pos 0,0 --scale 1 \

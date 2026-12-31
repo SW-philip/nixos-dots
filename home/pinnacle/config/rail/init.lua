@@ -20,6 +20,7 @@ local popover = require("rail.popover")
 local toast = require("rail.toast")
 local sky = require("rail.sky")
 local skyjob = require("rail.skyjob")
+local glow = require("rail.glow")
 
 local M = {}
 local rails -- per_output registry, set in M.setup
@@ -174,6 +175,18 @@ local function rail_sky(output, status)
     return skyjob.get(job, M.refresh)
 end
 
+local GLOWS = (os.getenv("HOME") or "") .. "/.cache/pinnacle/glow"
+
+-- The pictures behind each icon, resting and lit; an entry has none until both are made.
+local function light(status)
+    for _, entry in ipairs(status or {}) do
+        local w, h, marks = view.marks(theme.sizes, entry)
+        local rest = skyjob.get(glow.job(GLOWS, w, h, marks, colors.glow), M.refresh)
+        local lit = skyjob.get(glow.job(GLOWS, w, h, marks, colors.accent, true), M.refresh)
+        entry.halo = rest and lit and { rest = rest, lit = lit } or nil
+    end
+end
+
 local function make(output)
     local side = monitors.side(output) or "left"
 
@@ -188,6 +201,8 @@ local function make(output)
         local alone = #Output.get_all_enabled() == 1
         local ok, status = pcall(status_model, side, alone)
         if not ok then print("rail status: " .. tostring(status)); status = nil end
+        local lok, err = pcall(light, status)
+        if not lok then print("rail glow: " .. tostring(err)) end
         self.model = {
             side = side,
             tags = tags,
@@ -195,6 +210,7 @@ local function make(output)
             logo = logo,
             mid = require("tablet").applies(output),
             status = status,
+            hot = self.model and self.model.hot,
         }
         local sok, path = pcall(rail_sky, self.output, status)
         if not sok then print("rail sky: " .. tostring(path)) end
@@ -207,6 +223,12 @@ local function make(output)
         warm_skies(want, output.name)
     end
     function program:update(msg)
+        -- hover only repaints: rebuilding for it would be wasted work
+        if msg.enter then self.model.hot = msg.enter; return end
+        if msg.exit then
+            if self.model.hot == msg.exit then self.model.hot = nil end
+            return
+        end
         if msg.horizon then
             require("horizon").toggle(output)
         elseif msg.calendar then

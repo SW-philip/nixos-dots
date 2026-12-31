@@ -20,17 +20,24 @@ let
     '');
   };
 
+  # A line per change of the listener's cache, which it renames into place. The timeout notices
+  # a cache gone stale.
   mugRail = pkgs.writeShellScript "mug-rail" ''
-    export PATH="${lib.makeBinPath [ pkgs.jq pkgs.gawk pkgs.coreutils ]}:$PATH"
-    exec ${pkgs.bash}/bin/bash ${../eww/scripts/mug.sh} --rail
+    export PATH="${lib.makeBinPath [ pkgs.jq pkgs.gawk pkgs.coreutils pkgs.inotify-tools ]}:$PATH"
+    dir="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar/ember-mug"
+    mkdir -p "$dir"
+    while :; do
+      ${pkgs.bash}/bin/bash ${../eww/scripts/mug.sh} --rail || exit
+      inotifywait -qq -t 160 -e moved_to "$dir"
+      [ $? -ne 1 ] || exit
+    done
   '';
   # fleet only for an account that runs the probe (prepko): ghost has the source from
   # base.nix but no snapshot, and shouldn't learn the fleet exists
   feeds = lib.optionalAttrs (config.statusFeeds ? fleet && config.systemd.user.services ? fleet-status) {
     fleet        = railSource "fleet";
-  } // lib.optionalAttrs (config.systemd.user.services ? ember-mug-poll) {
-    # reads the poller's cache
-    mug          = { exec = toString mugRail; interval = 30; };
+  } // lib.optionalAttrs (config.systemd.user.services ? ember-mug-listen) {
+    mug          = { exec = toString mugRail; };
   } // {
     volume       = source "volume";
     network      = source "network";

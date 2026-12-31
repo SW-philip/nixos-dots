@@ -2,9 +2,30 @@
 # windows with title bars. The host registers the session (hosts/boone/config.nix).
 { config, lib, pkgs, inputs, allThemes, ... }:
 let
-  # Not `menu`: its --prompt never reaches rofi's app list, which then says "drun".
-  menu = "${pkgs.writeShellScript "labwc-apps" ''
-    exec ${pkgs.rofi}/bin/rofi -show drun -display-drun "Apps" -theme-str 'window { width: 38ch; } listview { lines: 8; }'
+  togglePkg = import ../toggle.nix { inherit pkgs; };
+  toggle = "${togglePkg}/bin/toggle";
+  # What the bar, the keys and the desktop menu open: a second click closes it.
+  calendar = "${toggle} -w org.gnome.Calendar ${pkgs.gnome-calendar}/bin/gnome-calendar";
+  mixer = "${toggle} -w com.saivert.pwvucontrol ${pkgs.pwvucontrol}/bin/pwvucontrol";
+  settings = "${toggle} -w dev.prepko.settings settings";
+  power = "${toggle} -w dev.prepko.lix-logout ${pkgs.lix-logout}/bin/lix-logout";
+  music = "${toggle} sqlch-gui-toggle";
+
+  # A panel in the corner by the logo. nwg-drawer fills the screen less its margins, so they
+  # are worked out from the screen.
+  menu = "${toggle} ${pkgs.writeShellScript "labwc-apps" ''
+    PATH=${lib.makeBinPath (with pkgs; [ jq wlr-randr ])}:$PATH
+    edge=$(jq -r '.bar // "left"' "''${XDG_STATE_HOME:-$HOME/.local/state}/labwc-prefs.json" 2>/dev/null)
+    read -r right left top bottom < <(wlr-randr --json | jq -r --arg edge "''${edge:-left}" '
+      def room(have; want): [(have - want - 8 | floor), 0] | max;
+      ($edge == "top" or $edge == "bottom") as $flat
+      | first(.[] | select(.enabled)) | .scale as $s | first(.modes[] | select(.current))
+      | room(.width / $s - (if $flat then 0 else 52 end); 646) as $x
+      | room(.height / $s - (if $flat then 52 else 0 end); 536) as $y
+      | [ (if $edge == "right" then 8, $x else $x, 8 end), (if $edge == "bottom" then $y, 8 else 8, $y end) ] | @tsv')
+    exec ${pkgs.nwg-drawer}/bin/nwg-drawer -nocats -nofs -closebtn right -c 4 -is 40 -spacing 6 \
+      -i Papirus-Dark -term foot -s "$HOME/.config/labwc-rail/drawer.css" \
+      -mr "''${right:-8}" -ml "''${left:-8}" -mt "''${top:-8}" -mb "''${bottom:-8}"
   ''}";
   feeds = config.statusFeeds;
   lock = "${config.myConfig.lockScreenScript}";
@@ -71,7 +92,6 @@ let
     on-click-right = feed.right or "";
   };
 
-  mixer = "${pkgs.pwvucontrol}/bin/pwvucontrol";
   setVolume = d: "${pkgs.wireplumber}/bin/wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ ${d}";
   sunny = d: "${pkgs.brightnessctl}/bin/brightnessctl -q -n s ${d}";
 
@@ -105,7 +125,7 @@ let
         else "<span size='13056' weight='600'>{:%I\n%M</span>\n<span size='8448' alpha='49151'>%a\n%e}</span>";
       justify = "center"; align = 0.5;
       tooltip-format = "<tt>{calendar}</tt>";
-      on-click = "${pkgs.gnome-calendar}/bin/gnome-calendar";
+      on-click = calendar;
     };
     "group/spaces" = { inherit orientation; modules = [ "custom/space-prev" "ext/workspaces" "custom/space-next" ]; };
     "custom/space-prev" = arrow (if flat then ''"\uf053"'' else ''"\uf077"'') "left";
@@ -120,9 +140,9 @@ let
     };
 
     "group/connect" = { inherit orientation; modules = [ "custom/network" "custom/bluetooth" "custom/volume" ]; };
-    "custom/sqlch" = status "sqlch" feeds.sqlch // { on-scroll-up = feeds.sqlch.scroll_up; on-scroll-down = feeds.sqlch.scroll_down; };
-    "custom/network" = status "network" feeds.network // { on-click-right = ""; };
-    "custom/bluetooth" = status "bluetooth" feeds.bluetooth;
+    "custom/sqlch" = status "sqlch" feeds.sqlch // { on-click = music; on-scroll-up = feeds.sqlch.scroll_up; on-scroll-down = feeds.sqlch.scroll_down; };
+    "custom/network" = status "network" feeds.network // { on-click = "${toggle} ${feeds.network.click}"; on-click-right = ""; };
+    "custom/bluetooth" = status "bluetooth" feeds.bluetooth // { on-click = "${toggle} ${feeds.bluetooth.click}"; };
     "custom/volume" = status "volume" feeds.volume // {
       on-click = mixer;
       on-click-right = feeds.volume.click; # mute
@@ -131,22 +151,26 @@ let
     };
     # The tooltip already has the forecast; a click opens the radar.
     "custom/weather" = status "weather" feeds.weather // {
-      on-click = feeds.weather.right;
+      on-click = "${toggle} ${feeds.weather.right}";
       on-click-right = feeds.weather.middle or "";
     };
     "custom/battery" = status "battery" feeds.battery;
-    "custom/notification" = config.programs.waybar.settings.surfaceTopBar."custom/notification" // { format = "{icon}"; justify = "center"; align = 0.5; };
+    "custom/notification" = config.programs.waybar.settings.surfaceTopBar."custom/notification" // {
+      format = "{icon}"; justify = "center"; align = 0.5;
+      # The shared click opens the eww panel, which only runs under niri.
+      on-click = "${pkgs.swaynotificationcenter}/bin/swaync-client -t -sw";
+    };
     "custom/settings" = {
       format = builtins.fromJSON ''"\udb81\udc93"'';
       justify = "center"; align = 0.5;
       tooltip-format = "Settings";
-      on-click = "settings";
+      on-click = settings;
     };
     "custom/power" = {
       format = builtins.fromJSON ''"\udb81\udc25"'';
       justify = "center"; align = 0.5;
       tooltip-format = "Lock, log out, restart or shut down";
-      on-click = "${pkgs.lix-logout}/bin/lix-logout";
+      on-click = power;
     };
   };
   railConfigs = pkgs.linkFarm "labwc-rails" (lib.genAttrs' [ "left" "right" "top" "bottom" ] (edge:
@@ -181,12 +205,12 @@ let
         <keybind key="Super_L" onRelease="yes">${run menu}</keybind>
         ${key "W-b" (run "firefox")}
         ${key "W-e" (run "nemo")}
-        ${key "W-s" (run "sqlch-gui-toggle")}
+        ${key "W-s" (run music)}
         ${key "W-l" (run lock)}
-        ${key "W-i" (run "settings")}
+        ${key "W-i" (run settings)}
         ${key "W-equal" ''<action name="ZoomIn"/>''}
         ${key "W-minus" ''<action name="ZoomOut"/>''}
-        ${key "W-Escape" (run "${pkgs.lix-logout}/bin/lix-logout")}
+        ${key "W-Escape" (run power)}
         ${lib.concatMapStringsSep "\n" (n: key "W-${n}" ''<action name="GoToDesktop" to="${n}"/>'') [ "1" "2" "3" "4" ]}
         ${lib.concatMapStringsSep "\n" (d: key spaceKey.${d} ''<action name="GoToDesktop" to="${d}"/>'') [ "left" "right" ]}
         ${key "Print" (run "sh -c 'mkdir -p ~/Pictures && ${pkgs.grim}/bin/grim ~/Pictures/screenshot-$(date +%F-%H%M%S).png'")}
@@ -197,6 +221,14 @@ let
         ${key "XF86_MonBrightnessDown" (run (sunny "5%-"))}
         ${key "XF86_AudioPlay" (run "${pkgs.playerctl}/bin/playerctl play-pause")}
       </keyboard>
+      <mouse>
+        <default/>
+        <!-- By default every button opens the menu on the desktop; an empty binding drops it. -->
+        <context name="Root">
+          <mousebind button="Left" action="Press"/>
+          <mousebind button="Middle" action="Press"/>
+        </context>
+      </mouse>
     </labwc_config>
   '';
 
@@ -209,7 +241,7 @@ let
 in
 {
   myConfig.labwc = true;
-  home.packages = [ labwcTheme labwcPrefs pkgs.wlr-randr ];
+  home.packages = [ labwcTheme labwcPrefs pkgs.wlr-randr togglePkg ];
 
   # After linkGeneration: rc.xml was a home-manager link once.
   home.activation.labwcPrefs = lib.hm.dag.entryAfter [ "linkGeneration" "dconfSettings" ] ''
@@ -231,6 +263,7 @@ in
   xdg.configFile = {
     "labwc-rail/style.css".source = ./rail.css;
     "labwc-rail/flat.css".source = ./rail-flat.css;
+    "labwc-rail/drawer.css".source = ./drawer.css;
     "labwc/environment".text = ''
       XDG_CURRENT_DESKTOP=labwc
       XCURSOR_THEME=${config.home.pointerCursor.name}
@@ -249,14 +282,14 @@ in
           <item label="Apps">${run menu}</item>
           <item label="Firefox">${run "firefox"}</item>
           <item label="Files">${run "nemo"}</item>
-          <item label="Music">${run "sqlch-gui-toggle"}</item>
+          <item label="Music">${run music}</item>
           <separator/>
           <item label="Next theme">${run "${config.myConfig.drmisBin} next"}</item>
-          <item label="Settings">${run "settings"}</item>
+          <item label="Settings">${run settings}</item>
           <item label="Magnifying glass"><action name="ToggleMagnify"/></item>
           <separator/>
           <item label="Lock">${run lock}</item>
-          <item label="Power">${run "${pkgs.lix-logout}/bin/lix-logout"}</item>
+          <item label="Power">${run power}</item>
         </menu>
       </openbox_menu>
     '';

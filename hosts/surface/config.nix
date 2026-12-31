@@ -12,6 +12,7 @@
     ../../modules/bluetooth-idle-off.nix
     ../../modules/ghost.nix
     ../../modules/ghost-vpn.nix
+    ../../modules/surface-backup-source.nix
     ./hardware.nix
     ./boot.nix
     ./features.nix

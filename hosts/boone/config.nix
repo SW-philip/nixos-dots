@@ -68,7 +68,7 @@ in
     isNormalUser = true;
     description = "Sandburg";
     shell = pkgs.bash;
-    extraGroups = [ "networkmanager" "video" "audio" "input" "bluetooth" "lp" ];
+    extraGroups = [ "networkmanager" "video" "audio" "input" "bluetooth" "lp" "lpadmin" "scanner" ];
   };
   # prepko has no password here: key-only ssh, pinned to his tailnet addresses.
   security.sudo.extraRules = [ {
@@ -77,6 +77,9 @@ in
   } ];
   nix.settings.trusted-users = [ "prepko" ];
   programs.zsh.enable = true; # prepko's login shell
+  # home-manager's unit is there for every account but only sandburg's has a command, so it
+  # failed at each of prepko's logins. A oneshot runs both of sandburg's.
+  systemd.user.services.home-manager.serviceConfig.ExecStart = "${pkgs.coreutils}/bin/true";
   services.openssh.settings.AllowUsers = [ "prepko" ];
 
   # ── Remote help ──
@@ -103,54 +106,68 @@ in
   security.pam.services.gtklock = { };
 
   # ── Hardware services ──
-  hardware.bluetooth.enable = true;
   hardware.graphics.enable = true;
-  services.pipewire = { # grade:host-specific
-    enable = true;
-    pulse.enable = true;
-    alsa.enable = true;
-    wireplumber.enable = true;
-    extraConfig.pipewire."99-no-x11-bell"."context.properties"."module.x11.bell" = false;
-  };
+  hardware.graphics.extraPackages = [ pkgs.intel-vaapi-driver ]; # i965: iHD starts at Broadwell
+  security.rtkit.enable = true; # realtime priority for PipeWire's audio thread
   services.power-profiles-daemon.enable = true;
   services.upower.enable = true;
   services.thermald.enable = true;
-  services.smartd.enable = true;
-  services.printing.enable = true;
   services.gvfs.enable = true;
+
+  # ── Printing: his printer's make is unknown, so every common way in ──
+  # Avahi finds network printers, which then show up in print dialogs unasked; ipp-usb does
+  # the same for newer USB ones. Older USB ones are set up when plugged in, from a driver here.
+  services.printing = {
+    enable = true;
+    browsed.enable = false; # CUPS makes queues for printers it finds without it
+    drivers = with pkgs; [ gutenprint hplip brlaser splix epson-escpr epson-escpr2 cnijfilter2 ];
+  };
+  services.avahi = { enable = true; nssmdns4 = true; };
+  services.ipp-usb.enable = true;
+  programs.system-config-printer.enable = true;
+  hardware.sane = { enable = true; extraBackends = [ pkgs.hplip ]; };
+  # Adding a printer wants an admin's password, and no account here has one.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id.indexOf("org.opensuse.cupspkhelper.mechanism.") == 0 && subject.isInGroup("lpadmin"))
+        return polkit.Result.YES;
+    });
+  '';
 
   zramSwap.memoryPercent = 100;
   # Behind zram, for the day a dozen tabs outgrow 4 GB.
   swapDevices = [ { device = "/swapfile"; size = 4096; priority = 1; } ];
+  # labwc and everything it starts share one session scope, which is what oomd would kill;
+  # earlyoom picks a process. zram fills first and is just under half of all swap, so 40 %
+  # free means the disk is already taking pages.
+  systemd.oomd.enable = false;
+  services.earlyoom = {
+    enable = true;
+    freeMemThreshold = 8;
+    freeSwapThreshold = 40;
+    extraArgs = [
+      "--prefer" "^(Isolated.Web|Web.Content)" # Firefox tabs
+      "--avoid" "^(labwc|greetd|systemd|dbus-broker|pipewire|wireplumber|Xwayland)"
+    ];
+  };
+
+  goodnight.jobs = lib.mkForce { }; # it never comes here, so fstrim keeps its own timer
 
   documentation.enable = false;
   services.journald.settings.Journal.SystemMaxUse = "200M";
-  nix.gc = { # grade:host-specific
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 30d";
+  # Not nix.gc: by age alone, a quiet month would leave no older generation to boot.
+  programs.nh = {
+    enable = true;
+    clean = { enable = true; dates = "weekly"; extraArgs = "--keep 3 --keep-since 30d"; };
   };
 
-  # ── Look ──
-  fonts.packages = with pkgs; [
-    noto-fonts
-    noto-fonts-color-emoji
-    nerd-fonts.jetbrains-mono
-    nerd-fonts.hack
-    nerd-fonts.symbols-only
-    eb-garamond
-    (callPackage ../../pkgs/josefin-sans.nix { })
-  ];
-  environment.sessionVariables = {
-    NIXOS_OZONE_WL     = "1";
-    GDK_BACKEND        = "wayland,x11";
-    QT_QPA_PLATFORM    = "wayland;xcb";
-    MOZ_ENABLE_WAYLAND = "1";
-    GTK_USE_PORTAL     = "1";
-  };
+  # The widths of Word's Calibri and Cambria, so documents sent to him keep their layout.
+  fonts.packages = with pkgs; [ carlito caladea ];
+
   xdg.mime.defaultApplications =
     lib.genAttrs [ "video/mp4" "video/x-matroska" "video/webm" "audio/mpeg" "audio/flac" "audio/ogg" ] (_: "mpv.desktop")
+    // lib.genAttrs [ "image/jpeg" "image/png" "image/gif" "image/webp" "image/bmp" "image/tiff" "image/heif" "image/avif" "image/svg+xml" ] (_: "xviewer.desktop")
     // lib.genAttrs [ "text/html" "x-scheme-handler/http" "x-scheme-handler/https" "application/pdf" ] (_: "firefox.desktop");
 
-  environment.systemPackages = with pkgs; [ brightnessctl pciutils usbutils smartmontools btop foot.terminfo ];
+  environment.systemPackages = with pkgs; [ brightnessctl pciutils usbutils smartmontools btop foot.terminfo hunspellDicts.en_US ];
 }

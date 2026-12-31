@@ -1,0 +1,24 @@
+--- a/ffi/SDL3.lua
++++ b/ffi/SDL3.lua
+@@ -670,6 +670,10 @@
+             setPointerDownState(slot, true, x, y)
+         end
+         genTouchDownEvent(event, slot, x, y)
++    elseif event.type == SDL.SDL_EVENT_FINGER_CANCELED then
++        -- The compositor took the touch sequence over: no finger will be lifted.
++        finger_pointers = {}
++        genEmuEvent(C.EV_SDL, event.type, 0)
+     elseif event.type == SDL.SDL_EVENT_MOUSE_WHEEL then
+         genEmuEvent(C.EV_SDL, SDL.SDL_EVENT_MOUSE_WHEEL, event.wheel)
+     elseif event.type == SDL.SDL_EVENT_DROP_FILE then
+--- a/frontend/device/sdl/device.lua
++++ b/frontend/device/sdl/device.lua
+@@ -287,6 +287,8 @@
+                 local fake_release_ev = Event:new("Gesture", fake_ges_release)
+                 UIManager:sendEvent(fake_pan_ev)
+                 UIManager:sendEvent(fake_release_ev)
++            elseif ev.code == SDL.SDL.SDL_EVENT_FINGER_CANCELED then
++                device_input:resetState()
+             elseif ev.code == SDL.SDL.SDL_EVENT_DROP_FILE then
+                 local dropped_file_path = ev.value
+                 if dropped_file_path and dropped_file_path ~= "" then

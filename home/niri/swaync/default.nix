@@ -233,7 +233,7 @@ let
       "control-center-margin-top": 8,
       "control-center-margin-bottom": 8,
       "control-center-margin-right": 8,
-      "control-center-margin-left": 0,
+      "control-center-margin-left": ${if config.myConfig.labwc then "8" else "0"},
       "notification-icon-size": 48,
       "notification-body-image-height": 100,
       "notification-body-image-width": 200,
@@ -254,6 +254,8 @@ let
       "notification-visibility": {
       },
       "widgets": ${builtins.toJSON (
+        # Under labwc the bar and Settings have the controls; most of these are niri's.
+        if config.myConfig.labwc then [ "title" "dnd" "notifications" ] else
         [ "title" "notifications" "label#hdr-audio" "volume" ]
         ++ lib.optional config.myConfig.hasBacklight "backlight"
         ++ [
@@ -272,6 +274,7 @@ let
         "label#hdr-connectivity": { "text": "Connectivity" },
         "label#hdr-system": { "text": "System" },
         "label#hdr-appearance": { "text": "Appearance" },
+        "dnd": { "text": "Do Not Disturb" },
         "volume": {},
         "backlight": { "device": "intel_backlight" },
         "buttons-grid#connectivity": { "actions": ${builtins.toJSON connectivityActions} },

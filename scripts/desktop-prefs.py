@@ -5,6 +5,7 @@
   desktop-prefs mute APP | unmute APP | muted | apps
   desktop-prefs awake on|off|toggle|status
   desktop-prefs reset-input
+  desktop-prefs reload-swaync
   desktop-prefs render swaync|hypridle   (prints the config path; the units run this)
 
 Keys: popup (seconds), history (count), dim, lock, off (seconds),
@@ -77,8 +78,18 @@ def update(change) -> dict:
 
 # swaync
 
+def labwc_bar() -> str:
+    try:
+        return json.loads((STATE / "labwc-prefs.json").read_text()).get("bar", "left")
+    except (OSError, ValueError, AttributeError):
+        return "left"
+
+
 def swaync_config(base: str, prefs: dict) -> str:
     cfg = json.loads(base)
+    if os.environ.get("XDG_CURRENT_DESKTOP") == "labwc":
+        # The panel opens on the bell's side of the screen.
+        cfg["control-center-positionX"] = "left" if labwc_bar() == "left" else "right"
     if "popup" in prefs:
         cfg["timeout"] = prefs["popup"]
         cfg["timeout-low"] = max(2, round(prefs["popup"] * 0.6))
@@ -303,6 +314,8 @@ def main(argv) -> None:
             print("\n".join(seen_apps()))
         case ["awake", ("on" | "off" | "toggle" | "status") as how]:
             awake(how)
+        case ["reload-swaync"]:
+            reload_swaync()
         case ["render", ("swaync" | "hypridle") as name]:
             print(render(name))
         case _:

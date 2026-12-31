@@ -2,50 +2,25 @@
 let
   scriptsDir = "${config.home.homeDirectory}/.config/waybar/scripts";
   mugMac = "00:00:00:00:00:01";
-
-  # Reads the mug over BLE into ~/.cache/waybar/ember-mug/status.json; the bar only ever reads
-  # that cache.
-  # flock, because bt-device-probe.sh also runs this on every connect, and polling is itself a
-  # connect: two BLE sessions at once bounce the mug's connection and race on the cache file.
-  pollScript = pkgs.writeShellScriptBin "ember-mug-poll" ''
-    export PATH="${lib.makeBinPath [ pkgs.python-ember-mug ]}:$PATH"
-    lockdir="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar/ember-mug"
-    mkdir -p "$lockdir"
-    exec ${pkgs.util-linux}/bin/flock -w 25 "$lockdir/poll.lock" \
-      ${pkgs.python3}/bin/python3 ${scriptsDir}/ember-mug-poll.py "${mugMac}"
-  '';
+  python = pkgs.python3.withPackages (ps: [ (ps.toPythonModule pkgs.python-ember-mug) ]);
 in
 {
-  options.waybar.emberMug.enable = lib.mkEnableOption "Ember mug poll service/timer";
+  options.waybar.emberMug.enable = lib.mkEnableOption "Ember mug listener";
 
   config = lib.mkIf config.waybar.emberMug.enable {
-    home.packages = [ pollScript ];
-
-    # A oneshot on a timer, like the radar cache in weather.nix.
-    systemd.user.services.ember-mug-poll = {
+    # Holds the mug's one connection and writes ~/.cache/waybar/ember-mug/status.json, which is
+    # all the bars read. While the mug is connected bluetooth-idle-off leaves the radio on.
+    systemd.user.services.ember-mug-listen = {
       Unit = config.lib.session.unit { wayland = true; pinnacle = true; } {
-        Description = "Poll Ember mug status into cache";
-        After = [ "bluetooth.service" ];
+        Description = "Keep the Ember mug's status in the cache";
       };
       Service = {
-        Type = "oneshot";
-        ExecStart = "${pollScript}/bin/ember-mug-poll";
+        ExecStart = "${python}/bin/python3 ${scriptsDir}/ember-mug-listen.py ${mugMac}";
+        Environment = "PATH=${lib.makeBinPath [ pkgs.systemd ]}";
+        Restart = "always";
+        RestartSec = 30;
       };
-    };
-
-    systemd.user.timers.ember-mug-poll = {
-      Unit.Description = "Ember mug status poll timer";
-      Timer = {
-        # Not OnUnitActiveSec: it counts from the service's last start, so a
-        # timer started mid-session, or a first run skipped by the session
-        # condition, never fires again.
-        OnCalendar = "minutely";
-        # A fixed offset per host, so two hosts rarely reach for the mug at once.
-        RandomizedDelaySec = "50s";
-        FixedRandomDelay = true;
-        AccuracySec = "1s";
-      };
-      Install.WantedBy = [ "timers.target" ];
+      Install.WantedBy = [ "graphical-session.target" ];
     };
   };
 }

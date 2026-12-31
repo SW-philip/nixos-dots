@@ -4,7 +4,7 @@
   pair-themes.py                 every <slug> / <slug>-light and <slug>-dark / <slug> pair
   pair-themes.py A B [C ...]     one group, in order: A -> B -> C -> A  (a pair is just two)
 
-Idempotent. make-variant.py does the first form itself; the second is for hand-made
+Idempotent. `drmis new --pair` links what it makes; the second form is for hand-made
 groups, such as the Rosé Pine variants that swap among themselves."""
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from theme_lib.paths import THEMES_ROOT
-from theme_lib.variant import find_pairs, set_pair
+from theme_lib.pairs import find_pairs, set_pair
 
 
 def find_dir(slug: str) -> Path:

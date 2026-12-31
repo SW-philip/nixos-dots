@@ -79,3 +79,13 @@ def test_eq(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "eq_running", lambda: False)
     with pytest.raises(b.CommandError, match="isn't running"):
         b.eq_preset()
+
+
+def test_vpn_available(tmp_path, monkeypatch):
+    fake = tmp_path / "systemctl"
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+    fake.write_text("#!/bin/sh\nexit 1\n")
+    fake.chmod(0o755)
+    assert not b.vpn_available()
+    fake.write_text("#!/bin/sh\necho wg-quick-protonvpn-ny.service linked ignored\n")
+    assert b.vpn_available()

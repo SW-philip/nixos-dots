@@ -84,7 +84,7 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
     """Writes a full shell-compatible palette for Waybar and wallpaper scripts.
 
     `seeds` are the 5 original input colors (NIGHT/MARS/VENUS/NEPTUNE/URANUS), emitted as
-    SEED_* exports so `auto-theme.py --batch --force` can re-derive the palette
+    SEED_* exports so `drmis regen --force` can re-derive the palette
     later — the horizn palette itself no longer carries them.
     """
     lines = [
@@ -128,7 +128,7 @@ def write_sh(path: Path, p: dict, name: str, seeds: dict | None = None):
 
     if seeds:
         lines.append("")
-        lines.append("# --- Seeds (original input colors, for `--batch --force` re-derive) ---")
+        lines.append("# --- Seeds (original input colors, for `drmis regen --force`) ---")
         lines.extend(f'export SEED_{k}="{seeds[k]}"' for k in SEED_KEYS if k in seeds)
 
     path.write_text("\n".join(lines) + "\n")

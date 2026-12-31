@@ -25,6 +25,11 @@ local function scaled(n, r) return math.floor(n * r / BASE + 0.5) end
 -- one before. The search halo turns the other way, a gear on the rim. EASE_IN is how
 -- gently they set off: 1 at full speed, 2 slowly.
 M.SPIN = { seconds = 0.55, sweep = 40, stagger = 0.06, spread = 0.36, ease_in = 1.5, fps = 50 }
+-- Opening, the whole launcher also slides out from the edge as it fades in, `from` of the
+-- disc's radius away. Nothing shows until its pictures are loaded, so it comes as one.
+M.RISE = { seconds = 0.45, from = 0.3 }
+-- Closing, it slides back behind the edge, all the way: Snowcap can't fade things out.
+M.SET = { seconds = 0.35, ease_in = 2 }
 function M.ease(t) return 1 - (1 - t ^ M.SPIN.ease_in) ^ 3 end
 -- Pure: how long the i-th of n buttons waits before it sets off
 function M.wait(i, n)
@@ -1380,17 +1385,70 @@ local function view(token)
     for _, t in ipairs(targets) do
         if t.points then shapes[#shapes + 1] = { x = t.x, y = t.y, points = t.points } end
     end
+    local scene = W.stack({ children = layers })
+    -- Snowcap only turns things into place: a sliver of a turn about a point far below
+    -- (or above, to come from the left) is a slide
+    local function slide(child, key, seconds, dx, ease_in, fade_in)
+        local far = 1e5
+        return W.animate({ child = child, key = key, duration_ms = seconds * 1000, ease_in = ease_in,
+            turn_degrees = math.deg(math.abs(dx) / far), center_x = token.w / 2,
+            center_y = token.h / 2 + (dx < 0 and -far or far), rotate = false, fade = fade_in })
+    end
+    -- only while opening's own motion runs: More or a section has a new key
+    if token.motion and token.motion == token.opening then
+        scene = slide(scene, token.opening, M.RISE.seconds, M.RISE.from * g.radius, M.SPIN.ease_in, true)
+    end
+    if token.leaving then
+        local left = token.w
+        for _, t in ipairs(targets) do
+            for i = 1, #(t.points or {}), 2 do left = math.min(left, (t.x or 0) + t.points[i]) end
+        end
+        local dx = token.w - math.max(0, left) + glow_for(g.radius)
+        -- a motion ends where the layout puts things, and what's laid out past the screen
+        -- isn't drawn. So one holds it all off screen (a minute long, it has hardly
+        -- begun) and another starts by cancelling that, then lets go
+        scene = slide(scene, token.leaving, M.SET.seconds, -dx, M.SET.ease_in)
+        scene = slide(scene, token.leaving, 60, dx, 4)
+        -- clicks go to what's underneath
+        return W.input_region({ add = false, width = W.length.Fixed(token.w), height = W.length.Fixed(token.h), child = scene })
+    end
     return W.mouse_area({ move_shapes = shapes, on_move = function(p) return { at = p } end, on_exit = { gone = true },
         on_press = { press = true }, on_release = { release = true },
-        interaction = over and W.mouse.interaction.POINTER or nil, child = W.stack({ children = layers }) })
+        interaction = over and W.mouse.interaction.POINTER or nil, child = scene })
 end
 
 M.view = view
 
-function M.close()
+local leaving -- the launcher on its way out
+local function drop()
+    local o = leaving
+    leaving = nil
+    if o then pcall(o.handle.close, o.handle) end
+end
+
+-- Slides it out; `now` for when the screen is about to change under it.
+function M.close(now)
     local o = M.open
     M.open = nil
-    if o and o.handle then pcall(o.handle.close, o.handle) end
+    if now or (o and o.handle) then drop() end
+    if not (o and o.handle) then return end
+    leaving = o
+    if now or not require("snowcap.widget").animate then return drop() end
+    local ok, err = pcall(function()
+        local clock = require("cqueues").monotime()
+        o.leaving = math.floor(clock * 1e6)
+        o.hot, o.down = nil, nil
+        -- Snowcap forgets a motion after a minute and would play it again
+        if o.motion and clock - o.motion / 1e6 > 2 then o.motion = nil end
+        require("pinnacle.grpc.client").client.loop:wrap(function()
+            require("cqueues").sleep(M.SET.seconds + 0.1)
+            if leaving == o then drop() end
+        end)
+        -- the keyboard goes back to the windows at once
+        o.handle:update({ keyboard_interactivity = require("snowcap.layer").keyboard_interactivity.NONE })
+        o.handle:send_message({ redraw = true })
+    end)
+    if not ok then print("horizon close: " .. tostring(err)); if leaving == o then drop() end end
 end
 
 local launches_n = 0
@@ -1577,6 +1635,7 @@ local function typed(o, key)
 end
 
 local function open(output)
+    drop()
     pcall(M.fetch_spots) -- today's sun, for the next open if it isn't here yet
     local theme = require("rail.theme")
     local size = output:logical_size()
@@ -1663,6 +1722,7 @@ local function open(output)
     token.full_image = picture(palette, token.full_radius, true, token.day, token.night, token.k)
     M.open = token
     spin(token)
+    token.opening = token.motion
 
     local program = {}
     function program:update(msg)

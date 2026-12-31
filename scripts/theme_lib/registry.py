@@ -1,4 +1,4 @@
-"""Theme registration and existence checks.
+"""Theme registration.
 
 The live desktop is themed by the Nix pipeline (home/theme/default.nix + drmis),
 which re-derives every app config from the palette. So registering a theme means
@@ -14,8 +14,8 @@ from theme_lib.legibility import legibility_problems
 from theme_lib.sky import to_sky
 from theme_lib.naming import slugify
 from theme_lib.palette_files import SEED_KEYS, write_nix, write_sh
-from theme_lib.paths import DARK_DIR, MAKE_WALLPAPER, NIXOS_ROOT, THEMES_ROOT
-from theme_lib.variant import set_pair
+from theme_lib.paths import DARK_DIR, MAKE_WALLPAPER, NIXOS_ROOT
+from theme_lib.pairs import set_pair
 
 
 def _read_sh_palette(sh_path: Path) -> dict:
@@ -31,7 +31,8 @@ def _read_sh_palette(sh_path: Path) -> dict:
 
 
 def register_theme(name: str, palette: dict, source: str, force: bool = False,
-                    output_dir: Path | None = None, raw_seeds: dict | None = None) -> tuple[str, bool]:
+                    output_dir: Path | None = None, raw_seeds: dict | None = None,
+                    accent_order: tuple | None = None, wallpaper: bool = True) -> tuple[str, bool]:
     """Write a theme's palette files and wallpaper; return (slug, already_existed).
 
     If the theme directory already exists with a palette.sh and force is False,
@@ -42,7 +43,8 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
     harmonizer, since the harmonizer can move MARS/VENUS/NEPTUNE/URANUS
     to different hues and `palette` no longer reflects what was actually fed in.
     Without this, the recorded SEED_* values silently drift from the real seeds,
-    making a later `--batch --force` re-derive non-idempotent.
+    making a later `regen --force` re-derive non-idempotent.
+    `accent_order` is to_sky's `order`. `wallpaper=False` leaves the pictures to the caller.
     """
     slug = slugify(name)
     theme_dir = output_dir if output_dir is not None else DARK_DIR / slug
@@ -55,7 +57,7 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
     else:
         for msg in legibility_problems(palette):
             print(f"  {slug}: {msg}")
-        sky = to_sky(palette)
+        sky = to_sky(palette, accent_order)
         source_dict = raw_seeds if raw_seeds is not None else palette
         seeds = {k: source_dict[k] for k in SEED_KEYS if k in source_dict}
         nix = theme_dir / f"palette-{slug}.nix"
@@ -67,7 +69,7 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
             set_pair(theme_dir, pair.group(1))
 
     # Wallpaper Generation — the wallpaper-<slug>.png is consumed live by drmis.
-    if MAKE_WALLPAPER.exists():
+    if wallpaper and MAKE_WALLPAPER.exists():
         print(f"🖼️  Generating wallpaper for {slug}...")
         try:
             result = subprocess.run(
@@ -82,17 +84,3 @@ def register_theme(name: str, palette: dict, source: str, force: bool = False,
             print("Wallpaper generation timed out after 60s, skipping")
 
     return slug, already
-
-
-def theme_exists(slug: str) -> bool:
-    """True if a theme directory named `slug` exists under any family folder.
-
-    Families are discovered dynamically, so category families (Custom, and
-    future Movies/Bands) are seen without editing a hardcoded list.
-    """
-    if not THEMES_ROOT.is_dir():
-        return False
-    for family in THEMES_ROOT.iterdir():
-        if family.is_dir() and (family / slug).is_dir():
-            return True
-    return False

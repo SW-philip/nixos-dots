@@ -19,20 +19,21 @@ window#waybar.bottom { border-top-width: 1px; }
   text-shadow: none;
 }
 
+/* waybar 0.16 puts a custom module's hover on the unnamed box around it. */
 #custom-apps {
   margin: 8px 6px 6px;
   min-width: 40px;
   min-height: 40px;
   background: url("logo.png") center no-repeat;
 }
-#custom-apps:hover { background: alpha(@light, 0.18) url("logo.png") center no-repeat; }
+box:hover > #custom-apps { background: alpha(@light, 0.18) url("logo.png") center no-repeat; }
 
 #clock { margin: 0 4px 8px; padding: 6px 0; background: @fade; color: @sun; }
 #clock:hover { background: alpha(@light, 0.18); }
 
 #workspaces button { margin: 0 3px; padding: 5px 0; background: @sun; color: @night; font-weight: 600; }
 #custom-space-prev, #custom-space-next { padding: 5px 0; min-width: 38px; font-size: 10px; color: alpha(@dawn, 0.66); border-radius: 9px 2px 9px 2px; }
-#custom-space-prev:hover, #custom-space-next:hover { background: alpha(@light, 0.18); color: @light; }
+box:hover > #custom-space-prev, box:hover > #custom-space-next { background: alpha(@light, 0.18); color: @light; }
 
 #taskbar { margin-top: 8px; }
 #taskbar button { margin: 2px 6px; padding: 7px 0; background: transparent; }
@@ -48,8 +49,8 @@ window#waybar.bottom { border-top-width: 1px; }
   background: transparent;
   color: @dawn;
 }
-#custom-sqlch:hover, #custom-weather:hover, #custom-notification:hover, #custom-battery:hover,
-#custom-settings:hover, #custom-power:hover, #custom-network:hover, #custom-bluetooth:hover, #custom-volume:hover {
+box:hover > #custom-sqlch, box:hover > #custom-weather, box:hover > #custom-notification, box:hover > #custom-battery,
+box:hover > #custom-settings, box:hover > #custom-power, box:hover > #custom-network, box:hover > #custom-bluetooth, box:hover > #custom-volume {
   background: alpha(@light, 0.18);
 }
 #custom-notification, #custom-settings, #custom-power { font-size: 18px; }
@@ -68,6 +69,16 @@ window#waybar.bottom { border-top-width: 1px; }
 #custom-notification.none { color: alpha(@dawn, 0.66); }
 #custom-battery.alert, #custom-network.alert, #custom-volume.alert, #custom-weather.alert { color: @flare; }
 #custom-notification.notification { color: @sun; }
+
+/* the glow. Inset: a halo outside the plate is cut off at the margin and leaves marks. */
+#clock:hover, #taskbar button:hover, #workspaces button:hover,
+box:hover > #custom-apps, box:hover > #custom-sqlch, box:hover > #custom-weather,
+box:hover > #custom-notification, box:hover > #custom-battery, box:hover > #custom-settings,
+box:hover > #custom-power, box:hover > #custom-network, box:hover > #custom-bluetooth, box:hover > #custom-volume,
+box:hover > #custom-space-prev, box:hover > #custom-space-next {
+  box-shadow: inset 0 0 8px alpha(@sun, 0.7);
+  text-shadow: 0 0 7px alpha(@sun, 0.9);
+}
 
 tooltip { background: @pit; border: 1px solid alpha(@light, 0.22); border-radius: 13px 3px 13px 3px; }
 tooltip label { color: @dawn; }

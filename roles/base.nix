@@ -69,8 +69,6 @@
   programs.zsh.enable = true;
 
   # ── Networking / SSH ──
-  systemd.services.NetworkManager-wait-online.enable = false;
-
   # Wifi radio off while any ethernet is connected, back on when the last one
   # drops. Recomputes from nmcli state on every event (a vanished USB NIC can't
   # be identified by interface name); the marker means we only re-enable wifi
@@ -161,26 +159,9 @@
     iw               # nl80211 wireless configuration
   ];
 
-  # ── Fonts ──
-  fonts.packages = with pkgs; [
-    noto-fonts
-    noto-fonts-color-emoji
-    nerd-fonts.hack
-    nerd-fonts.jetbrains-mono
-    nerd-fonts.symbols-only
-    eb-garamond
-    # Josefin Sans (waybar + hyprlock clock/date) — variable TTF (wght 100..700) from google/fonts.
-    (callPackage ../pkgs/josefin-sans.nix { })
-  ];
-
   # ── Wayland session environment ──
   environment.sessionVariables = {
-    NIXOS_OZONE_WL     = "1";
-    GDK_BACKEND        = "wayland,x11";
-    QT_QPA_PLATFORM    = "wayland;xcb";
     SDL_VIDEODRIVER    = "wayland,x11";
-    MOZ_ENABLE_WAYLAND = "1";
-    GTK_USE_PORTAL     = "1";
     GDK_SCALE          = "1";
     GDK_DPI_SCALE      = "1";
   };
@@ -270,18 +251,7 @@
   '';
 
   # ── Bluetooth ──
-  hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
-
-  # ── Audio (PipeWire); hosts add extraConfig and jack ──
-  services.pipewire = {
-    enable = true;
-    pulse.enable = true;
-    alsa.enable = true;
-    wireplumber.enable = true;
-    # x11-bell's X IO-error handler segfaults pipewire whenever xwayland-satellite's :0 drops.
-    extraConfig.pipewire."99-no-x11-bell"."context.properties"."module.x11.bell" = false;
-  };
 
   # ── Firmware, phone, drives, games ──
   services.fwupd.enable = true;

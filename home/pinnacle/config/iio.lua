@@ -65,7 +65,7 @@ function M.setup()
     local spawn = require("rail.spawn")
 
     rotator = M.rotator(function(transform)
-        require("horizon").close() -- laid out for the shape it opened in
+        require("horizon").close(true) -- laid out for the shape it opened in
         local o = Output.get_by_name(OUTPUT)
         if o then o:set_transform(transform) end
     end)

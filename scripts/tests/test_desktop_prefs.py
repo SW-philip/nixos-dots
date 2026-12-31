@@ -49,6 +49,14 @@ class Prefs(unittest.TestCase):
         self.assertEqual(dp.render("hypridle").read_text(), HYPR)
         self.assertEqual(json.loads(dp.render("swaync").read_text()), json.loads(SWAYNC))
 
+    def test_labwc_panel_opens_beside_the_bar(self):
+        f = dp.STATE / "labwc-prefs.json"
+        self.addCleanup(f.unlink, missing_ok=True)
+        with mock.patch.dict(os.environ, XDG_CURRENT_DESKTOP="labwc"):
+            for text, side in (("[]", "left"), ('{"bar": "bottom"}', "right"), ('{"bar": "left"}', "left")):
+                dp.write(f, text)
+                self.assertEqual(json.loads(dp.render("swaync").read_text())["control-center-positionX"], side)
+
     def test_lock_moves_dim_and_quit_with_it(self):
         dp.main(["set", "lock", "120"])
         t = dp.base_times(dp.TARGET["hypridle"].read_text())

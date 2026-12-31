@@ -55,7 +55,7 @@ DIFFUSE_STDDEV = 90
 # base field never competes for attention with the blobs' own theme hue.
 FLAT_BG = "#242424"
 # Light themes get the mirror-image field: same hue-free idea, light end.
-FLAT_BG_LIGHT = "#e6e6e6"
+FLAT_BG_LIGHT = "#d4d4d4"  # about as light as a light theme's page, so it never outshines it
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_THEMES_ROOT = REPO / "themes"

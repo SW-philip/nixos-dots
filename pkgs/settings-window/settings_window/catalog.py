@@ -517,7 +517,10 @@ def unmarked(page: Page) -> Page:
                                  for g in page.groups])
 
 
-LABWC_PAGES = [unmarked(p) for p in (EASY, EASY_INPUT, SOUND, NETWORK, BLUETOOTH,
+# boone has no VPN (roles/common.nix, not base.nix)
+EASY_NETWORK = replace(NETWORK, groups=[g for g in NETWORK.groups if g.title != "Private connection"])
+
+LABWC_PAGES = [unmarked(p) for p in (EASY, EASY_INPUT, SOUND, EASY_NETWORK, BLUETOOTH,
                replace(LOOK, groups=[Group("Theme", picked(LOOK, "Theme")), EASY_BAR]), FINGERPRINT, EASY_POWER)]
 
 

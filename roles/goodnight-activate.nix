@@ -16,7 +16,9 @@ in
   environment.systemPackages = [ activate ];
 
   security.sudo.extraRules = [ {
-    users = [ config.myConfig.user ];
+    # Whom goodnight logs in as, not myConfig.user: that is Phil's dad on boone, and the wrapper
+    # is root to anyone who can add a store path.
+    users = [ "prepko" ];
     commands = [
       { command = "/run/current-system/sw/bin/goodnight-activate"; options = [ "NOPASSWD" ]; }
       # goodnight's reboot phase; sudoers matches the arguments exactly, so only a plain reboot

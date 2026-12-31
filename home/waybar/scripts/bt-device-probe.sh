@@ -129,7 +129,7 @@ _battery_field() {
   done
 }
 
-# _mug_fields_from_cache -- read whatever ember-mug-poll.py's own cache
+# _mug_fields_from_cache -- read whatever ember-mug-listen.py's own cache
 # already has, mapped onto our generic field names. The mug speaks a
 # proprietary GATT protocol (no standard Device Information or
 # Battery service resolves), so its info comes from the tool
@@ -279,12 +279,12 @@ probe_cmd() {
   type=$(bt-classify type "$mac")
 
   if [[ "$mac" == "$MUG_MAC" ]]; then
-    # Don't trust whatever ember-mug-poll.timer's independent 60s cycle last
-    # wrote -- the mug's BLE connection is short-lived (bluetoothd logs
-    # repeated "No route to host" reconnect failures), so the timer's next
-    # fire routinely lands after the mug has already dropped again. Force a
-    # fresh read right now, while we know it's actually connected.
-    ember-mug-poll "$mac" 2>/dev/null || true
+    # ember-mug-listen holds the mug's one connection; a second client here would
+    # drop it. Give it time to reach a mug that has only just connected.
+    for _ in {1..15}; do
+      jq -e '.ok and (now - .fetched_at < 90)' "$MUG_CACHE" >/dev/null 2>&1 && break
+      sleep 5
+    done
     fields_json=$(_mug_fields_from_cache)
   elif _is_jbl "$mac"; then
     # Fresh read while we know it's connected -- the timer routinely last

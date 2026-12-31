@@ -15,7 +15,8 @@ return function(msg, frame)
                     for _, w in ipairs(Window.get_all()) do
                         if pips.matches(w:app_id(), it) then
                             local tag = not w:is_on_active_tag() and (w:tags() or {})[1]
-                            if tag then tag:switch_to() end
+                            if tag and tag:name() == "parked" then require("tablet").show(w.id)
+                            elseif tag then tag:switch_to() end
                             -- or the window now under the pointer takes the focus back
                             require("binds").quiet_until = cqueues.monotime() + 0.4
                             w:set_focused(true)

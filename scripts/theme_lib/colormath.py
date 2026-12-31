@@ -1,6 +1,5 @@
 """Minimal, dependency-free color math: HSL conversion, adjustment, and readability helpers."""
 import math
-import re
 
 
 def _green_sat_ceiling(h: float) -> float:
@@ -133,32 +132,6 @@ def delta_e_cie76(hex_a: str, hex_b: str) -> float:
     la = srgb_to_lab(hex_a)
     lb = srgb_to_lab(hex_b)
     return math.sqrt(sum((p - q) ** 2 for p, q in zip(la, lb)))
-
-def parse_colorhunt_url(url: str) -> list[str]:
-    """Extract 4 hex colors from a colorhunt.co palette URL (slug = 4×6 hex, no HTTP)."""
-    slug = url.rstrip("/").split("/")[-1]
-    if not re.fullmatch(r"[0-9a-fA-F]{24}", slug):
-        raise ValueError(f"Not a valid ColorHunt palette slug: {slug!r} (expected 24 hex chars)")
-    return [f"#{slug[i:i + 6].lower()}" for i in range(0, 24, 6)]
-
-
-def map_colorhunt_to_slots(colors: list[str]) -> dict:
-    """Map 4 ColorHunt colors onto the 5 slots derive_full_palette needs.
-
-    Luminance-detect NIGHT; the remaining 3 fill MARS/NEPTUNE/URANUS in palette order.
-    VENUS mirrors MARS (4 colors can't fill 5 accent slots); derive_full_palette
-    then computes VENUS-adjacent depth, JUPITER, and SATURN.
-    """
-    by_lum = sorted(colors, key=relative_luminance)
-    base = by_lum[0] if relative_luminance(by_lum[0]) < 0.2 else by_lum[-1]
-    accents = [c for c in colors if c != base]
-    return {
-        "NIGHT": base,
-        "MARS": accents[0],
-        "VENUS": accents[0],
-        "NEPTUNE": accents[1],
-        "URANUS": accents[2],
-    }
 
 
 def _theme_mode(hex_color: str) -> str:

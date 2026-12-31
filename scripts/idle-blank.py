@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""idle-blank: turn retro's TV output off when idle, then suspend (hosts/retro/idle-blank.nix)."""
+"""idle-blank: turn retro's TV output off when idle, then suspend (hosts/retro/idle-blank.nix).
+
+Also closes the running app when the TV goes away. `idle-blank home` only does that, and waits.
+"""
 import glob
+import json
 import os
 import pwd
 import select
+import socket
 import subprocess
+import sys
 import time
 
 IDLE_SECS = 11 * 60
@@ -16,12 +22,38 @@ RUNUSER = "runuser"
 # A compositor can light an output at its preferred mode (the TV's 4K30) on hotplug or
 # when we turn it back on; hold it at this one instead. Unset: leave the mode alone.
 MODE = os.environ.get("RETRO_MODE")
+MENU_SOCK = "/run/retro-remote/menu.sock"
+# HDMI must stay gone this long before the app is closed: a mode change drops it briefly.
+TV_GONE_SECS = 10
 
 fds = {}
 last_activity = time.monotonic()
 last_stream_check = 0.0
 blanked = False
 blank_tried = False
+tv_seen = 0.0  # when HDMI was last connected; None once its loss has been handled
+
+
+def menu(line):
+    """One request to retro-menu's control socket; the running app's name, or None."""
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(3)
+            s.connect(MENU_SOCK)
+            s.sendall(f"{line}\n".encode())
+            return json.loads(s.makefile().readline()).get("app")
+    except (OSError, ValueError):
+        return None
+
+
+def close_app_and_wait():
+    if not menu("quit"):
+        return
+    deadline = time.monotonic() + 8  # past retro-menu's KILL_SECS
+    while menu("status") and time.monotonic() < deadline:
+        time.sleep(0.3)
+    # The menu now tells Sunshine to end the stream, which needs the network.
+    time.sleep(3)
 
 
 def randr(*args):
@@ -90,6 +122,10 @@ def streaming():
     return "moonlight" in out
 
 
+if sys.argv[1:] == ["home"]:
+    close_app_and_wait()
+    sys.exit()
+
 while True:
     rescan()
     if fds:
@@ -121,10 +157,15 @@ while True:
     if not hdmi_connected():
         # The TV is on another input (or off), so nobody is watching retro: stay awake and
         # reachable, and restart the idle clock so it doesn't suspend the moment the signal returns.
+        # An app left open would play on unseen, so send retro back to its menu.
+        if tv_seen and now - tv_seen > TV_GONE_SECS:
+            menu("quit")
+            tv_seen = None
         last_activity = now
         blanked = False
         blank_tried = False
         continue
+    tv_seen = now
     idle = now - last_activity
     if idle > IDLE_SECS + SUSPEND_SECS:
         # Not gated on blanked: with the kiosk stopped there is no output to blank, but the

@@ -49,6 +49,26 @@ function M.rgba(hex, alpha)
     }
 end
 
+-- c's hue at lightness l, at least sat saturated (HSL): a theme's dark base colour
+-- stays itself as light, where mixing it with white would grey it.
+local function relight(c, l, sat)
+    local r, g, b = c.red, c.green, c.blue
+    local hi, lo = math.max(r, g, b), math.min(r, g, b)
+    local d, h, s = hi - lo, 0, 0
+    if d > 0 then
+        s = d / (1 - math.abs(hi + lo - 1))
+        if hi == r then h = ((g - b) / d) % 6
+        elseif hi == g then h = (b - r) / d + 2
+        else h = (r - g) / d + 4 end
+        s = math.max(s, sat)
+    end
+    local chroma = (1 - math.abs(2 * l - 1)) * s
+    local x, m = chroma * (1 - math.abs(h % 2 - 1)), l - chroma / 2
+    local rgb = ({ { chroma, x, 0 }, { x, chroma, 0 }, { 0, chroma, x },
+        { 0, x, chroma }, { x, 0, chroma }, { chroma, 0, x } })[math.floor(h) % 6 + 1]
+    return { red = rgb[1] + m, green = rgb[2] + m, blue = rgb[3] + m, alpha = 1 }
+end
+
 -- Look → Accent (look.lua), set by init.lua before anything asks for colours.
 -- If the accent is METEOR, live takes SUN, so the accent never also means "live";
 -- alert is always FLARE, which isn't an accent choice.
@@ -68,8 +88,26 @@ function M.colors(palette)
     -- every palette key as a colour, for feeds that name keys (weather mood)
     local keys = {}
     for k, v in pairs(palette) do keys[k] = M.rgba(v) end
+    -- the rail icons' light: the theme's own hue (darker on a light rail)
+    local base, ground = pick("FADE"), pick("PIT")
+    local pale = ground.red + ground.green + ground.blue > 1.5
+    local glow = relight(base, pale and 0.45 or 0.55, 0.75)
+    -- a dark bar is lifted toward the theme colour, so it sits above the windows
+    if not pale then
+        ground = { red = ground.red + (base.red - ground.red) * 0.25,
+            green = ground.green + (base.green - ground.green) * 0.25,
+            blue = ground.blue + (base.blue - ground.blue) * 0.25, alpha = 1 }
+    end
+    -- etched lines: a shallow cut and, under it, a faint lip catching the glow
+    local cut = { red = ground.red * 0.7, green = ground.green * 0.7, blue = ground.blue * 0.7, alpha = 1 }
+    local lip = { red = glow.red, green = glow.green, blue = glow.blue, alpha = 0.16 }
     return {
+        cut = cut,
+        lip = lip,
+        glow = glow,
+        tint = relight(base, pale and 0.3 or 0.76, 0.75), -- a resting icon, so none of them are white
         rail = pick("PIT"),
+        bar = ground, -- the rail itself; popovers stay on rail
         plate = pick("PIT", 0.55), -- behind a rail icon, so the weather picture doesn't swallow it
         hairline = pick("LIGHT", 0.12),
         edge = pick("LIGHT", 0.22), -- a popup's outer border, so it reads against the windows behind

@@ -66,7 +66,10 @@ def network_summary() -> str:
 
 
 def vpn_available() -> bool:
-    return bool(run("systemctl", "list-unit-files", "wg-quick-protonvpn-*", "--no-legend"))
+    # not run(): systemctl exits 1 when nothing matches
+    p = subprocess.run(["systemctl", "list-unit-files", "wg-quick-protonvpn-*", "--no-legend"],
+                       capture_output=True, text=True, check=False)
+    return bool(p.stdout.strip())
 
 
 def bluetooth_on() -> bool:

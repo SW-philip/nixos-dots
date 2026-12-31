@@ -53,6 +53,13 @@ let
 
   home = config.home.homeDirectory;
 
+  # Bars are dark in both modes: a light theme's rail, popovers and tmux bar wear its
+  # dark partner. These two were fitted by hand with pale bars and keep them.
+  paleBars = [ "kid" "axolotl-light" ];
+  shellOf = t:
+    let partner = allThemes.${t.palette.PAIR or ""} or t;
+    in if t.isLight && !partner.isLight && !(lib.elem t.slug paleBars) then partner else t;
+
   # ── Per-theme derivations — generated from allThemes ──
   themeConfigs = lib.mapAttrs (slug: t:
     let
@@ -85,14 +92,14 @@ let
       libadwaitaCss  = pkgs.writeText "libadwaita-gtk4-${slug}.css"     (import ../libadwaita/gtk4.css.nix t.palette);
       squeekboardCss = pkgs.writeText "squeekboard-gtk-${slug}.css"     (mkSqueekboardCss { p = t.palette; });
       rofiColors     = pkgs.writeText "rofi-colors-${slug}.rasi"        (mkRofiColors    { p = t.palette; inherit lib; });
-      pinnacleLua    = pkgs.writeText "pinnacle-palette-${slug}.lua"    (import ../pinnacle/palette.lua.nix { p = t.palette; inherit lib; logo = mkHoriznLogo { inherit t pkgs; size = 72; }; });
+      pinnacleLua    = pkgs.writeText "pinnacle-palette-${slug}.lua"    (import ../pinnacle/palette.lua.nix { p = (shellOf t).palette; desk = t.palette; inherit lib; logo = mkHoriznLogo { t = shellOf t; inherit pkgs; size = 72; }; });
       lixLogoutCss   = pkgs.writeText "lix-logout-style-${slug}.css"    (mkLixLogoutCSS  { p = t.palette; inherit l; });
       settingsCss    = pkgs.writeText "settings-window-style-${slug}.css" (mkSettingsCSS { p = t.palette; inherit l; });
       uniremoteCss   = pkgs.writeText "uniremote-style-${slug}.css"     (mkUniremoteCss  { p = t.palette; });
       ghostty        = pkgs.writeText "ghostty-config-${slug}"          (mkGhosttyConfig { p = t.palette; });
       ghosttyRemote  = pkgs.writeText "ghostty-remote-${slug}"          (mkGhosttyRemote { p = t.palette; });
       ghosttyCss     = pkgs.writeText "ghostty-gtk-${slug}.css"         (mkGhosttyCss    { p = t.palette; });
-      tmuxTheme      = pkgs.writeText "tmux-theme-${slug}.conf"         (import ../tmux/theme.nix { p = t.palette; });
+      tmuxTheme      = pkgs.writeText "tmux-theme-${slug}.conf"         (import ../tmux/theme.nix { p = (shellOf t).palette; });
       digikamColors  = pkgs.writeText "digikam-${slug}.colors"          (import ../digikam/colors.nix { p = t.palette; });
       hyprlockConf   = pkgs.writeText "hyprlock-${slug}.conf"           (mkHyprlock      { p = t.palette; inherit l config lib; lockInfo = lib.getExe pkgs.lock-info; });
       gtklockCss     = pkgs.writeText "gtklock-${slug}.css"             (mkGtklockCss    { p = t.palette; home = config.home.homeDirectory; });
@@ -237,7 +244,7 @@ let
     exec ${drmisPython}/bin/python3 -c 'import sys; sys.path.insert(0, "${drmisSrc}"); import drmis; drmis.main()' "$@"
   '';
 
-  # What a restricted account gets on its PATH: the authoring commands (pick,
+  # What a restricted account gets on its PATH: the authoring commands (new, pick,
   # regen, get) all need ~/nixos. Stepping stays inside the restricted theme map.
   drmisCmd = if !restricted then drmis else pkgs.writeShellScriptBin "drmis" ''
     case "''${1:-}" in

@@ -68,6 +68,8 @@ in
   home.packages = map (a: a.pkg) (lib.attrValues apps)
     ++ [ pkgs.kdePackages.kdeedu-data ]; # the word lists for Hangman and Anagrams
 
+  xdg.configFile."koreader/patches/2-kid.lua".source = ./koreader.lua;
+
   # Same ids as the packages' own entries, which these hide.
   xdg.dataFile = {
     "soundfonts/piano.sf2".source = "${pkgs.soundfont-generaluser-gs}/share/soundfonts/GeneralUser-GS.sf2";

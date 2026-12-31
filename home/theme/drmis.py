@@ -10,7 +10,7 @@ FLOORP_ROOT    = Path.home() / ".config" / "floorp"
 EMBER_MUG_MAC  = "00:00:00:00:00:01"
 
 def family_flags():
-    """Map every theme family on disk to a --<family> scaffold flag, discovered
+    """Map every theme family on disk to its --<family> flag, discovered
     from THEMES_ROOT so a new family folder works without editing this file.
     Lowercased keys → case-insensitive matching (--Custom == --custom).
     A family folder name like "Dark" yields the flag "--dark"."""
@@ -472,13 +472,10 @@ usage:
   drmis prev                  step to the previous theme in this mode (list order, wraps)
   drmis mode light|dark|toggle  switch to this theme's light/dark pair
   drmis pick                  interactive grouped theme menu
-  drmis get [<theme>]              inspect palette  (default: current)
-  drmis get --<family> <name>      scaffold via keyword/API search into themes/<family>/
-                                   (any folder under themes/, e.g. --dark, --light)
-  drmis get --rose-pine <variant>  scaffold Rose Pine variant (main/moon/dawn) from official site into Dark/
-  drmis get --new <n> [--family F] scaffold in any family
-  drmis get --compare <query>      compare query across palette sources
-  drmis get --sources              list available palette sources
+  drmis get [<theme>]         inspect palette  (default: current)
+  drmis new [--light|--dark]  make a theme, picking its colours one at a time
+  drmis new --pair <theme>    make a theme's partner in the other mode
+  drmis new --remake-lights   go through the old, glaring light themes in one run
 
   drmis regen                      regenerate derived files for all themes (preserves palette.sh)
   drmis regen <family>             limit to one family: {families}
@@ -531,6 +528,9 @@ def main():
     elif cmd == "get":
         from drmis_tui import do_get
         do_get(rest)
+    elif cmd == "new":
+        from drmis_tui import do_new
+        sys.exit(do_new(rest))
     elif cmd == "regen":
         from drmis_tui import do_regen
         do_regen(rest)

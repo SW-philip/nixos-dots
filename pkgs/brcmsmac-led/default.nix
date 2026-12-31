@@ -19,6 +19,10 @@ stdenv.mkDerivation {
       '*/drivers/net/wireless/broadcom/brcm80211/brcmsmac/*' \
       '*/drivers/net/wireless/broadcom/brcm80211/include/*'
     cd build
+    # The wireless button resets the card's output-enable bits, which led.c sets only at
+    # probe: from then on the light ignored every write. Set the direction each time.
+    substituteInPlace brcm80211/brcmsmac/led.c \
+      --replace-fail 'gpiod_set_value(' 'gpiod_direction_output('
     cat > Kbuild <<'EOF'
     subdir-ccflags-y += -DCONFIG_BCMA_DRIVER_GPIO=1 -DCONFIG_BRCMSMAC_LEDS=1
     obj-m += bcma/ brcm80211/brcmsmac/

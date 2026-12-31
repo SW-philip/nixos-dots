@@ -22,6 +22,8 @@ M.ACTIONS = {
     { id = "notifications", label = "Notifications" },
     { id = "prev_tag", label = "Previous tag" },
     { id = "next_tag", label = "Next tag" },
+    { id = "go_right", label = "Next, or park" },
+    { id = "go_left", label = "Previous, or pull out" },
     { id = "recall", label = "Recall a parked window" },
     { id = "lock", label = "Lock" },
     { id = "close", label = "Close window" },
@@ -32,8 +34,12 @@ M.ACTIONS = {
 M.DEFAULTS = {
     pad_up = "next_tag", pad_down = "prev_tag", pad_left = "notifications", pad_right = "launcher",
     pinch_out = "launcher", pinch_in = "panel", hold = "lock",
-    edge_top = "panel", edge_bottom = "launcher", edge_left = "recall", edge_right = "notifications",
+    edge_top = "panel", edge_bottom = "launcher", edge_left = "go_left", edge_right = "go_right",
 }
+-- Files from before go_left and go_right hold every gesture, untouched ones too, so the
+-- old edge defaults in one move to the new.
+local VERSION = 2
+local OLD_EDGES = { edge_left = "recall", edge_right = "notifications" }
 
 local function known_action(id)
     for _, a in ipairs(M.ACTIONS) do if a.id == id then return true end end
@@ -56,13 +62,14 @@ function M.clean(t)
     local out = {}
     for _, g in ipairs(M.GESTURES) do
         local v = type(t) == "table" and t[g.id] or nil
+        if v and not t.version and v == OLD_EDGES[g.id] then v = nil end
         out[g.id] = known_action(v) and v or M.DEFAULTS[g.id]
     end
     return out
 end
 
 function M.serialize(t)
-    local lines = { "return {" }
+    local lines = { "return {", "    version = " .. VERSION .. "," }
     for _, g in ipairs(M.GESTURES) do
         lines[#lines + 1] = string.format("    %s = %q,", g.id, t[g.id])
     end

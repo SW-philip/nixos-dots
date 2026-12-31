@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BAT_PATH="/sys/class/power_supply/BAT1"
+# The name differs by laptop: BAT1 on surface, BAT0 on boone.
+BAT_PATH=""
+for d in "${BATTERY_SYSFS:-/sys/class/power_supply}"/BAT*; do
+    [[ -e "$d/capacity" ]] && { BAT_PATH=$d; break; }
+done
 SNARK_FILE="$HOME/.config/waybar/snark.json"
 PALETTE_FILE="$HOME/.config/waybar/palette.sh"
 
@@ -29,7 +33,7 @@ ARROW=""        # ↑ charging / ↓ discharging / empty on AC / full
 DRAW=""         # instantaneous power draw, e.g. "8.4 W"
 snark_b=""      # optional second snark pool to draw from
 
-if [[ -d "$BAT_PATH" ]]; then
+if [[ -n "$BAT_PATH" ]]; then
     status=$(cat "$BAT_PATH/status")
     PERCENT=$(cat "$BAT_PATH/capacity")
 
@@ -40,9 +44,17 @@ if [[ -d "$BAT_PATH" ]]; then
     elif [ "$PERCENT" -le 85 ]; then tier="high"
     else                             tier="full"; fi
 
-    energy_now=$(cat "$BAT_PATH/energy_now" 2>/dev/null || echo 0)
-    energy_full=$(cat "$BAT_PATH/energy_full" 2>/dev/null || echo 0)
-    power_now=$(cat "$BAT_PATH/power_now" 2>/dev/null || echo 0)
+    if [[ -e "$BAT_PATH/energy_now" ]]; then
+        energy_now=$(cat "$BAT_PATH/energy_now" 2>/dev/null || echo 0)
+        energy_full=$(cat "$BAT_PATH/energy_full" 2>/dev/null || echo 0)
+        power_now=$(cat "$BAT_PATH/power_now" 2>/dev/null || echo 0)
+    else
+        # Some batteries count charge (µAh, µA) instead; × µV / 10^6 gives µWh and µW.
+        volts=$(cat "$BAT_PATH/voltage_now" 2>/dev/null || echo 0)
+        energy_now=$(( $(cat "$BAT_PATH/charge_now" 2>/dev/null || echo 0) * volts / 1000000 ))
+        energy_full=$(( $(cat "$BAT_PATH/charge_full" 2>/dev/null || echo 0) * volts / 1000000 ))
+        power_now=$(( $(cat "$BAT_PATH/current_now" 2>/dev/null || echo 0) * volts / 1000000 ))
+    fi
 
     # power_now is µW; instantaneous draw matches what UPower reports
     if (( power_now > 0 )); then

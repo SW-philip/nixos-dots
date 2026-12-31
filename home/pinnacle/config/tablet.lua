@@ -1,6 +1,8 @@
 -- Tablet mode: on while the Surface's Type Cover is off. A window takes the
 -- screen to itself, or shares it with one other if both apps are in SHARE; the
--- rest wait on a "parked" tag until swiped back or the cover returns.
+-- rest wait on a "parked" tag until swiped back or the cover returns. On a scroll
+-- tag the edge swipes step through its windows in the order they were opened; on a
+-- dwindle tag they park the one in use and pull one back out, cover on or off.
 -- Desk posture (panel → Display, the card over vespr, or Mod+Shift+grave): cover off but used as a monitor at a desk, so
 -- none of that applies: normal tiling, laptop scale, no rotation. The cover
 -- returning ends it. It also starts by itself when the desktop's pointer crosses
@@ -28,7 +30,7 @@ end
 -- Pure: focus recency and who is parked where.
 function M.core()
     local recent = {} -- window ids, most recently used first
-    local parked = {} -- { id, home }, oldest first
+    local parked = {} -- { id, home, away }, oldest first; away: put there by hand
 
     local function drop(list, id, key)
         for i = #list, 1, -1 do
@@ -39,7 +41,27 @@ function M.core()
     function c.seen(id) drop(recent, id); table.insert(recent, 1, id) end
     function c.unpark(id) drop(parked, id, "id") end
     function c.gone(id) drop(recent, id); c.unpark(id) end
-    function c.park(id, home) c.unpark(id); parked[#parked + 1] = { id = id, home = home } end
+    function c.park(id, home, away)
+        c.unpark(id)
+        parked[#parked + 1] = { id = id, home = home, away = away or nil }
+    end
+
+    -- the most recently used of these ids
+    function c.front(ids)
+        for _, id in ipairs(recent) do
+            for _, x in ipairs(ids) do if x == id then return id end end
+        end
+        return ids[1]
+    end
+
+    -- the window `by` steps from `from` among a tag's `visible` and parked ones, oldest
+    -- first; nil past either end
+    function c.step(tag, visible, from, by)
+        local ids = { table.unpack(visible) }
+        for _, p in ipairs(parked) do if p.home == tag then ids[#ids + 1] = p.id end end
+        table.sort(ids)
+        for i, id in ipairs(ids) do if id == from then return ids[i + by] end end
+    end
 
     -- the ids among `visible` that don't fit; shares(id) says who can pair up
     function c.overflow(visible, shares)
@@ -54,28 +76,32 @@ function M.core()
 
     function c.parked() return { table.unpack(parked) } end
 
-    -- for a swipe: the one waiting longest, so repeated swipes reach them all
+    -- for a swipe: the last one put away by hand, then the one waiting longest, so
+    -- repeated swipes reach them all
     function c.recall(tag)
+        for i = #parked, 1, -1 do
+            if parked[i].away and parked[i].home == tag then return parked[i].id end
+        end
         for _, p in ipairs(parked) do
             if p.home == tag then return p.id end
         end
         return parked[1] and parked[1].id
     end
 
-    -- for an emptied screen: the one this tag lost last
+    -- for an emptied screen: the one this tag lost last, not one put away by hand
     function c.latest(tag)
         for i = #parked, 1, -1 do
-            if parked[i].home == tag then return parked[i].id end
+            if parked[i].home == tag and not parked[i].away then return parked[i].id end
         end
     end
 
     function c.dump()
         local out = {}
-        for _, p in ipairs(parked) do out[#out + 1] = p.id .. " " .. p.home .. "\n" end
+        for _, p in ipairs(parked) do out[#out + 1] = p.id .. " " .. p.home .. (p.away and " away" or "") .. "\n" end
         return table.concat(out)
     end
     function c.load(s)
-        for id, home in s:gmatch("(%d+) (%S+)") do c.park(tonumber(id), home) end
+        for id, home, away in s:gmatch("(%d+) (%S+)([^\n]*)") do c.park(tonumber(id), home, away == " away") end
     end
     return c
 end
@@ -125,7 +151,7 @@ local pose = M.posture()
 local BRIDGE_GONE = 30 -- seconds without the bridge; it drops and returns on a Wi-Fi blip
 local listeners = {}
 local core = M.core()
-local recall, toggle_desk
+local recall, park, step, toggle_desk
 
 -- handheld tablet: cover off and not at a desk
 function M.on() return on == true and not pose.desk end
@@ -148,6 +174,8 @@ end
 -- f(handheld) now, if the cover has been read, and on every change
 function M.on_change(f) listeners[#listeners + 1] = f end
 function M.recall() if recall then recall() end end
+function M.park() if park then park() end end
+function M.step(by) if step then step(by) end end
 function M.toggle_desk() if toggle_desk then toggle_desk() end end
 local list, show
 -- { { id, app_id }, ... }, most recently parked first
@@ -278,13 +306,59 @@ function M.setup(requester)
     end
 
     recall = function()
-        if not M.on() then return end
         local tag = here()
-        local id = tag and core.recall(tag:name())
+        if not tag or tag:name() == PARKED then return end
+        local id = core.recall(tag:name())
         if not id then return end
         local w = by_id()[id]
         if w then bring(w, tag) else core.unpark(id) end
         save()
+        later()
+    end
+
+    local function on_tag(all, tag)
+        local ids = {}
+        for id, w in pairs(all) do if tagged(w, tag) then ids[#ids + 1] = id end end
+        table.sort(ids)
+        return ids
+    end
+    local function current(ids)
+        local w = Window.get_focused()
+        for _, id in ipairs(ids) do if w and w.id == id then return id end end
+        return core.front(ids)
+    end
+
+    park = function()
+        local tag, to = here(), parking()
+        if not tag or not to or tag:name() == PARKED then return end
+        local all = by_id()
+        local ids = on_tag(all, tag)
+        local id = current(ids)
+        if not id then return end
+        core.park(id, tag:name(), true)
+        save()
+        all[id]:move_to_tag(to)
+        for i, x in ipairs(ids) do if x == id then table.remove(ids, i); break end end
+        local next_id = core.front(ids)
+        if next_id then all[next_id]:set_focused(true) end
+        later()
+    end
+
+    step = function(by)
+        local tag = here()
+        if not tag or tag:name() == PARKED then return end
+        local all = by_id()
+        local ids = on_tag(all, tag)
+        local id = core.step(tag:name(), ids, current(ids), by)
+        local w = id and all[id]
+        if not w then return end
+        if tagged(w, tag) then
+            w:set_focused(true)
+            w:raise()
+        else
+            bring(w, tag)
+            save()
+        end
         later()
     end
 
@@ -299,7 +373,7 @@ function M.setup(requester)
 
     show = function(id)
         local w, tag = by_id()[id], here()
-        if not M.on() or not w or not tag then return end
+        if not w or not tag then return end
         bring(w, tag)
         save()
         later()

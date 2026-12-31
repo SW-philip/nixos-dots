@@ -68,6 +68,13 @@ rec {
   # a closed session's processes, and an orphaned loop put a stale menu (old
   # launchers, reading the same pads) on the next session's socket.
   mkLoop = menu: pkgs.writeShellScript "retro-menu-loop" ''
-    while kill -0 "$PPID" 2>/dev/null; do ${menu}/bin/retro-menu; sleep 1; done
+    while kill -0 "$PPID" 2>/dev/null; do
+      # sway aborts when a window maps before it has ever had an output, so with
+      # the TV off or on another input the session crashed every two seconds.
+      if ${pkgs.sway}/bin/swaymsg -r -t get_outputs | ${pkgs.gnugrep}/bin/grep -q '"active": true'; then
+        ${menu}/bin/retro-menu
+      fi
+      sleep 1
+    done
   '';
 }

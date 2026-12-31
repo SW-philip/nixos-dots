@@ -42,7 +42,7 @@
 
   # ── Meta ──────────────────────────────────────────────────────
   ARC               = "12px";
-  PAIR              = "olive-plum-light";
+  PAIR    = "olive-plum-light";
   HALO              = "0 1px 2px rgba(0,0,0,0.80)";
   UMBRA_RGB         = "3,4,0";
   UMBRA_A_OUTER     = "0.50";

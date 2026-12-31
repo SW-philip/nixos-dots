@@ -1,4 +1,4 @@
-"""Palette derivation: Rose Pine blending and depth/accent expansion from seed colors."""
+"""Palette derivation: depth/accent expansion from seed colors."""
 import math
 from itertools import combinations
 
@@ -21,45 +21,6 @@ from theme_lib.legibility import (
     surfaces,
     worst_contrast,
 )
-
-# Rose Pine semantic hue targets: (hue/360, l_min, l_max, s_min) for dark themes.
-# Light-theme L bounds are mirrored automatically in rosepineify().
-_RP_ROLES: dict[str, tuple[float, float, float, float]] = {
-    "MARS":       (346/360, 0.58, 0.75, 0.45),  # red-pink — critical/error
-    "VENUS":     (  3/360, 0.65, 0.80, 0.38),  # salmon-pink — softer accent
-    "NEPTUNE":    (200/360, 0.36, 0.57, 0.30),  # teal — cool primary
-    "URANUS": (189/360, 0.62, 0.78, 0.30),  # light teal — cool secondary
-}
-
-def rosepineify(initial: dict, is_dark: bool, strength: float = 0.7) -> dict:
-    """Blend each accent seed toward its Rose Pine hue target.
-
-    strength=0.0 → no change.  strength=1.0 → exact RP hues.
-    Hue is blended via the shortest circular arc; L is nudged toward the
-    per-role midpoint when it falls outside [l_min, l_max]; S is lifted to
-    s_min when below it.
-    """
-    if strength <= 0.0:
-        return dict(initial)
-    result = dict(initial)
-    for key, (target_h, l_min, l_max, s_min) in _RP_ROLES.items():
-        if key not in result:
-            continue
-        h, s, l = _hex_to_hsl(result[key])
-        # Mirror L bounds for light themes
-        if not is_dark:
-            l_min, l_max = 1.0 - l_max, 1.0 - l_min
-        # Blend hue via shortest circular path
-        diff = (target_h - h + 0.5) % 1.0 - 0.5
-        new_h = (h + diff * strength) % 1.0
-        # Nudge L into range
-        l_mid = (l_min + l_max) / 2
-        new_l = l + (l_mid - l) * strength if l < l_min or l > l_max else l
-        # Lift S to minimum
-        new_s = s if s >= s_min else s + (s_min - s) * strength
-        result[key] = _hsl_to_hex(new_h, _clamp(new_s), _clamp(new_l))
-    return result
-
 
 def harmonize_accents_by_rank(mapped: dict, keys: tuple, anchor_hues: list,
                                strength: float, min_sat: float = 0.0) -> dict:
@@ -115,15 +76,15 @@ _UNIVERSAL_MIN_SAT = 0.35
 # proportionally toward NIGHT until every text slot clears its floor on every
 # surface. A dark teal/cyan ground's full-depth FADE is too light for any accent
 # lightness to reach 4.5:1 while staying ΔE-distinct.
-_DEPTH_SCALES = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2)
+DEPTH_SCALES = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2)
 
 
-def _lch(hex_color: str) -> tuple[float, float, float]:
+def lch(hex_color: str) -> tuple[float, float, float]:
     L, a, b = srgb_to_lab(hex_color)
     return L, math.hypot(a, b), math.atan2(b, a)
 
 
-def _lch_hex(L: float, C: float, h: float) -> str:
+def lch_hex(L: float, C: float, h: float) -> str:
     """Nearest sRGB colour at this L*/hue: chroma is cut back to the gamut
     edge, then the HSL round trip applies the neon-green saturation ceiling."""
     L = _clamp(L, 0.0, 100.0)
@@ -141,7 +102,7 @@ def _lch_hex(L: float, C: float, h: float) -> str:
     return _hsl_to_hex(*_hex_to_hsl(hex_color))
 
 
-def _to_floor(color: str, grounds: list[str], floor: float) -> str:
+def to_floor(color: str, grounds: list[str], floor: float) -> str:
     """Move `color`'s L* (CIELAB hue and chroma kept, gamut allowing) toward
     whichever pole reads better on `grounds`, just far enough to clear `floor`
     everywhere. Lifting in HSL instead washes accents out to pastel."""
@@ -154,12 +115,12 @@ def _to_floor(color: str, grounds: list[str], floor: float) -> str:
     floor = min(floor, worst_contrast(pole, grounds) - 0.5)
     if worst_contrast(color, grounds) >= floor:
         return color
-    L, C, h = _lch(color)
+    L, C, h = lch(color)
     step = 1.0 if pole == "#ffffff" else -1.0
     cand = color
     while 0.0 < L < 100.0:
         L += step
-        cand = _lch_hex(L, C, h)
+        cand = lch_hex(L, C, h)
         if worst_contrast(cand, grounds) >= floor:
             return cand
     return cand
@@ -175,14 +136,14 @@ def _grade_light(accents: dict, grounds: list[str]) -> dict:
     """Re-space light-theme accents over a graded L* band, hue and chroma kept.
     Order follows the floor-lifted lightness (so seed character survives); the
     lightest sits at its floor, the rest step darker, which only adds contrast."""
-    order = sorted(accents, key=lambda k: -_lch(accents[k])[0])
-    top = _lch(accents[order[0]])[0]
+    order = sorted(accents, key=lambda k: -lch(accents[k])[0])
+    top = lch(accents[order[0]])[0]
     step = _LIGHT_ACCENT_SPREAD / (len(order) - 1)
     graded = {}
     for rank, k in enumerate(order):
-        L, C, h = _lch(accents[k])
+        L, C, h = lch(accents[k])
         target = min(L, top - rank * step)
-        graded[k] = _lch_hex(target, C, h) if target < L else accents[k]
+        graded[k] = lch_hex(target, C, h) if target < L else accents[k]
     return graded
 
 
@@ -201,7 +162,7 @@ def _separate(colors: dict, grounds: list[str], floor: float, max_steps: int = 1
     a light FADE's floor squeezes them into a narrow L* band; this spreads
     them back out inside it."""
     colors = dict(colors)
-    state = {k: list(_lch(v)) for k, v in colors.items()}
+    state = {k: list(lch(v)) for k, v in colors.items()}
     c_bounds = {k: (C * 0.6, C + 20.0) for k, (_, C, _) in state.items()}
     current = _shortfall(colors)
     for _ in range(max_steps):
@@ -214,7 +175,7 @@ def _separate(colors: dict, grounds: list[str], floor: float, max_steps: int = 1
                 nC = _clamp(C + dC, *c_bounds[k])
                 if dC and nC == C:
                     continue
-                cand = _lch_hex(L + dL, nC, h)
+                cand = lch_hex(L + dL, nC, h)
                 if cand == colors[k] or worst_contrast(cand, grounds) < floor:
                     continue
                 score = _shortfall({**colors, k: cand})
@@ -226,12 +187,9 @@ def _separate(colors: dict, grounds: list[str], floor: float, max_steps: int = 1
     return colors
 
 
-def _with_depth(mapped: dict, is_dark: bool, scale: float) -> dict:
-    """Surfaces at `scale` x the full elevation ladder, then ink and every text
-    slot fitted to them."""
-    def _to_rgb(h_str):
-        h = h_str.lstrip('#')
-        return f"{int(h[0:2],16)},{int(h[2:4],16)},{int(h[4:6],16)}"
+def ladder(night: str, is_dark: bool, scale: float) -> dict:
+    """Every surface above NIGHT, at `scale` x the full elevation ladder."""
+    mapped = {"NIGHT": night}
 
     # --- 1. STRUCTURAL DEPTH ---
     # Larger L gaps (9%/17% vs 5%/10%) and wider hue shift (9°/16° vs 3.6°/7.2°) so each
@@ -256,6 +214,22 @@ def _with_depth(mapped: dict, is_dark: bool, scale: float) -> dict:
         target = mapped[t]
         mapped[f"GRAD_{t}_HI"] = _adjust(target, l=0.04, s=0.02)
         mapped[f"GRAD_{t}_LO"] = _adjust(target, l=-0.04, s=-0.02)
+    return mapped
+
+
+def _with_depth(mapped: dict, is_dark: bool, scale: float) -> dict:
+    """Surfaces at `scale` x the full elevation ladder, then ink and every text
+    slot fitted to them."""
+    return fit(mapped | ladder(mapped["NIGHT"], is_dark, scale), is_dark)
+
+
+def fit(mapped: dict, is_dark: bool, picked: bool = False) -> dict:
+    """Ink, accents and signals fitted to the surfaces already in `mapped`.
+    `picked` accents were chosen by eye: they get the contrast floor and nothing else."""
+    def _to_rgb(h_str):
+        h = h_str.lstrip('#')
+        return f"{int(h[0:2],16)},{int(h[2:4],16)},{int(h[4:6],16)}"
+
     grounds = surfaces(mapped)
 
     # --- 4. TEXT HIERARCHY (Contrast-Guaranteed Ink) ---
@@ -266,17 +240,19 @@ def _with_depth(mapped: dict, is_dark: bool, scale: float) -> dict:
     # firefox chrome) sits ~0.17 L off NIGHT, and an accent that clears NIGHT can
     # read at 2:1 there. Runs after harmonize_accents_by_rank (which reassigns
     # hues, and hue alone shifts luminance) so it has the final say.
-    lifted = {k: _to_floor(mapped[k], grounds, MIN_TEXT_CONTRAST) for k in _UNIVERSAL_ACCENT_KEYS}
-    if not is_dark:
-        lifted = _grade_light(lifted, grounds)
-    mapped.update(_separate(lifted, grounds, MIN_TEXT_CONTRAST))
+    lifted = {k: to_floor(mapped[k], grounds, MIN_TEXT_CONTRAST) for k in _UNIVERSAL_ACCENT_KEYS}
+    if not picked:
+        if not is_dark:
+            lifted = _grade_light(lifted, grounds)
+        lifted = _separate(lifted, grounds, MIN_TEXT_CONTRAST)
+    mapped.update(lifted)
 
     # --- 6. SHADOWS, EDGES & SIGNALS ---
     mapped["UMBRA"] = _adjust(mapped["NIGHT"], l=-0.25 if is_dark else -0.4, s=0.15, h=-0.05)
     mapped["UMBRA_RGB"] = _to_rgb(mapped["UMBRA"])
     mapped["FLARE_RGB"] = _to_rgb(mapped["MARS"])
-    mapped["CORONA"] = _to_floor(_adjust(mapped["MARS"], l=-0.05), grounds, MIN_TEXT_CONTRAST)
-    mapped["AURORA"] = _to_floor(_adjust(mapped["MARS"], h=0.05), grounds, MIN_TEXT_CONTRAST)
+    mapped["CORONA"] = to_floor(_adjust(mapped["MARS"], l=-0.05), grounds, MIN_TEXT_CONTRAST)
+    mapped["AURORA"] = to_floor(_adjust(mapped["MARS"], h=0.05), grounds, MIN_TEXT_CONTRAST)
     mapped["FLARE"] = mapped["MARS"]
     mapped["SPOT"] = mapped["SATURN"]
 
@@ -289,13 +265,11 @@ def _with_depth(mapped: dict, is_dark: bool, scale: float) -> dict:
     return mapped
 
 
-def derive_full_palette(mapped: dict, rp_strength: float = 0.0, family: str | None = None,
+def derive_full_palette(mapped: dict, family: str | None = None,
                         harmonize: bool = True) -> dict:
     """Takes a dict with NIGHT, MARS, VENUS, NEPTUNE, URANUS and derives the full depth."""
     mode = _theme_mode(mapped["NIGHT"])
     is_dark = mode == "dark"
-    if rp_strength > 0.0:
-        mapped = rosepineify(mapped, is_dark, rp_strength)
 
     # --- HARMONIC ACCENTS ---
     # Tint + small hue shift from the input team colors — no large hue jumps.
@@ -333,7 +307,7 @@ def derive_full_palette(mapped: dict, rp_strength: float = 0.0, family: str | No
     # ΔE-close at any depth), contrast failures outrank distinctness ones, and
     # ties keep the deeper ladder.
     best, best_rank = None, None
-    for scale in _DEPTH_SCALES:
+    for scale in DEPTH_SCALES:
         p = _with_depth(dict(mapped), is_dark, scale)
         rank = (len(contrast_problems(p)), len(distinctness_problems(p)))
         if best_rank is None or rank < best_rank:

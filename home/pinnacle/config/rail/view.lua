@@ -3,6 +3,7 @@
 local ui = require("ui")
 local songs = require("rail.songs")
 local map = require("rail.map")
+local glow = require("rail.glow")
 local M = {}
 
 M.image_ok = ui.image_ok
@@ -67,20 +68,77 @@ function M.tag_chip(W, C, S, tag)
     })
 end
 
-function M.status_icon(W, C, S, name, icon, open)
+local BARE = { text = true, light = true }
+
+-- An icon's colour under its glow: the accent when lit, its own when that means
+-- something, else the tint.
+local function lamp_ink(C, lamp, role)
+    if lamp.lit then return C.accent end
+    if role == "dim" then return C.dim end
+    return not BARE[role or "text"] and C[role] or C.tint
+end
+
+-- child over its glow, w × h; the button around it then draws nothing itself.
+local function glowing(W, C, lamp, child, w, h)
+    local clear = { background = { color = C.none } }
+    return W.stack({ children = {
+        W.Image({ handle = { path = lamp.glow }, width = W.length.Fixed(w), height = W.length.Fixed(h) }),
+        child,
+    } }), { active = clear, hovered = clear, pressed = clear }
+end
+
+local PAD = 6 -- above and below a status icon
+local LIFT = glow.STYLE == "pool" and glow.LIFT or 0 -- room for the pool under a glyph
+local function rise(lamp) return lamp and lamp.lit and LIFT > 0 and glow.RISE or 0 end
+
+local function icon_height(S, icon)
+    return 2 * PAD + LIFT + math.ceil(S.glyph * 1.25) + (icon.value and 1 + math.ceil(S.value * 1.25) or 0)
+end
+
+-- A folder button's miniatures: line px to a cell, two cells to a row.
+local function mini_grid(S, n)
+    -- over a pool the rows close up and sit high
+    local line = S.folder // 2 - (LIFT > 0 and 4 or 2)
+    return line, LIFT > 0 and glow.RISE or (S.folder - (n + 1) // 2 * line) // 2
+end
+
+-- Where an entry's glyphs sit in its button, for the picture behind them:
+-- width, height, marks {glyph, x, y (from the centre), size}.
+function M.marks(S, entry)
+    if entry.folder and entry.open then
+        return S.icon, S.folder, { { glyph = utf8.char(0xF0140), x = 0, y = 0, size = S.glyph } }
+    elseif entry.folder then
+        local line, top = mini_grid(S, #entry.minis)
+        local out = {}
+        for i, icon in ipairs(entry.minis) do
+            local col, row = (i - 1) % 2, (i - 1) // 2
+            out[i] = { glyph = icon.glyph, x = 3 + col * line + line // 2 - S.icon // 2,
+                y = top + row * line + line // 2 - S.folder // 2, size = S.folder // 3 }
+        end
+        return S.icon, S.folder, out
+    end
+    local h = icon_height(S, entry.icon)
+    return S.icon, h, { { glyph = entry.icon.glyph, x = 0,
+        y = PAD + math.ceil(S.glyph * 1.25) // 2 - h // 2, size = S.glyph } }
+end
+
+-- lamp: { glow = picture, lit } or nil (no picture yet: the plate).
+function M.status_icon(W, C, S, name, icon, open, lamp)
     local style = { background = { color = open and C.chip or C.plate }, border = { radius = S.radius } }
     local hover = { background = { color = C.hover }, border = { radius = S.radius } }
     local children = {
-        text(W, icon.glyph, open and C.accent or C[icon.role] or C.text, S.glyph, MONO, W.font.weight.NORMAL),
+        text(W, icon.glyph, lamp and lamp_ink(C, lamp, icon.role) or open and C.accent or C[icon.role] or C.text,
+            S.glyph, MONO, W.font.weight.NORMAL),
     }
     if icon.value then
-        children[2] = text(W, icon.value, C[icon.value_role or icon.role] or C.text, S.value, MONO,
+        local role = icon.value_role or icon.role
+        children[2] = text(W, icon.value, lamp and lamp_ink(C, lamp, role) or C[role] or C.text, S.value, MONO,
             W.font.weight.NORMAL)
     end
     local child = W.column({
         item_alignment = W.alignment.CENTER,
         width = W.length.Fill,
-        spacing = 1,
+        spacing = 1 + (lamp and LIFT + rise(lamp) or 0),
         children = children,
     })
     -- icon.mark: a small alert sign in the corner, over the icon so nothing moves
@@ -95,20 +153,30 @@ function M.status_icon(W, C, S, name, icon, open)
             child = run(W, "󰀦", C.alert, 11, W.font.weight.NORMAL, MONO),
         }) } })
     end
+    local pad, styles = PAD, { active = style, hovered = hover, pressed = hover }
+    if lamp then
+        child, styles = glowing(W, C, lamp, W.container({ width = W.length.Fill,
+            padding = { top = pad - rise(lamp), right = 0, bottom = 0, left = 0 }, style = { background = { color = C.none } },
+            child = child }), S.icon, icon_height(S, icon))
+        pad = 0
+    end
     return W.button({
         width = W.length.Fixed(S.icon),
-        padding = { top = 6, right = 0, bottom = 6, left = 0 },
+        padding = { top = pad, right = 0, bottom = pad, left = 0 },
         on_press = { module = name },
-        style = { active = style, hovered = hover, pressed = hover },
+        style = styles,
         child = child,
     })
 end
 
 -- Shut: the icons inside, in miniature, two to a row, so it says what it holds.
 -- Open: a lit close button. Both are S.folder tall, so it never moves.
-function M.folder_button(W, C, S, entry)
+function M.folder_button(W, C, S, entry, lamp)
     local style, hover, child
-    if entry.open then
+    if entry.open and lamp then
+        child = text(W, utf8.char(0xF0140), lamp_ink(C, lamp), S.glyph, MONO, W.font.weight.NORMAL,
+            W.length.Fixed(S.folder - 2 * rise(lamp)))
+    elseif entry.open then
         style = { background = { color = C.accent }, border = { radius = S.radius } }
         hover = style
         child = text(W, utf8.char(0xF0140), C.on_accent, S.glyph, MONO, W.font.weight.NORMAL, -- nf-md-chevron_down
@@ -116,32 +184,56 @@ function M.folder_button(W, C, S, entry)
     else
         style = { background = { color = C.plate }, border = { radius = S.radius } }
         hover = { background = { color = C.hover }, border = { radius = S.radius } }
-        local line, rows = S.folder // 2 - 2, {}
+        local line, top = mini_grid(S, #entry.minis)
+        local rows = {}
         for i, icon in ipairs(entry.minis) do
             if i % 2 == 1 then rows[#rows + 1] = {} end
-            table.insert(rows[#rows], text(W, icon.glyph, C[icon.role] or C.text, S.folder // 3, MONO,
+            local ink = lamp and lamp_ink(C, lamp, icon.role) or C[icon.role] or C.text
+            table.insert(rows[#rows], text(W, icon.glyph, ink, S.folder // 3, MONO,
                 W.font.weight.NORMAL, W.length.Fixed(line)))
         end
         for i, row in ipairs(rows) do rows[i] = W.row({ width = W.length.Fill, children = row }) end
         child = W.column({ width = W.length.Fill,
-            padding = { top = (S.folder - #rows * line) // 2, right = 3, bottom = 0, left = 3 }, children = rows })
+            padding = { top = top - rise(lamp), right = 3, bottom = 0, left = 3 }, children = rows })
     end
+    local styles = { active = style, hovered = hover, pressed = hover }
+    if lamp then child, styles = glowing(W, C, lamp, child, S.icon, S.folder) end
     return W.button({
         width = W.length.Fixed(S.icon),
         height = W.length.Fixed(S.folder),
         padding = { top = 0, right = 0, bottom = 0, left = 0 },
         on_press = { folder = entry.folder },
-        style = { active = style, hovered = hover, pressed = hover },
+        style = styles,
         child = child,
     })
 end
 
 -- the outline that says "these belong together": a folder button and, open, its icons
-local function tray(W, C, S, children)
-    return W.container({
-        width = W.length.Fixed(S.icon),
-        style = { background = { color = C.well }, border = { color = C.edge, width = 1, radius = S.radius } },
-        child = W.column({ item_alignment = W.alignment.CENTER, width = W.length.Fill, spacing = 4, children = children }),
+-- The glows say what belongs together, so lit rails drop the outline.
+local function etch(W, C, width)
+    return W.column({ children = { hairline(W, C, width, C.cut), hairline(W, C, width, C.lip) } })
+end
+
+local function etch_down(W, C, height)
+    local function stroke(color)
+        return W.container({ width = W.length.Fixed(1), height = W.length.Fixed(height),
+            style = { background = { color = color } }, child = W.column({ children = {} }) })
+    end
+    return W.row({ children = { stroke(C.cut), stroke(C.lip) } })
+end
+
+-- An open drawer: its own piece of the bar, etched above, below and along the
+-- bar's inner edge. height: what its buttons stack to.
+local function tray(W, C, S, held, height, side)
+    local full = S.width - 1
+    local icons = W.column({ item_alignment = W.alignment.CENTER, width = W.length.Fixed(full - 2), spacing = 4,
+        padding = { top = 3, right = 0, bottom = 3, left = 0 }, children = held })
+    local edge = etch_down(W, C, height + 6)
+    return W.column({
+        width = W.length.Fixed(full),
+        children = { etch(W, C, W.length.Fixed(full)),
+            W.row({ children = side == "right" and { edge, icons } or { icons, edge } }),
+            etch(W, C, W.length.Fixed(full)) },
     })
 end
 
@@ -227,16 +319,43 @@ function M.rail(W, C, S, model)
     end
     if model.status and #model.status > 0 then
         children[#children + 1] = gap(W.length.Fill)
-        local held = {}
+        -- widget(lamp), lit under the pointer or while its popover is up
+        local function hovered(entry, key, on, widget)
+            local halo = entry.halo
+            if not (W.stack and halo and readable(halo.rest) and readable(halo.lit)) then return widget(nil) end
+            on = on or model.hot == key
+            return W.mouse_area({ on_enter = { enter = key }, on_exit = { exit = key },
+                child = widget({ glow = on and halo.lit or halo.rest, lit = on }) })
+        end
+        local held, tall, after = {}, 0, nil
+        -- a line between neighbours; a drawer brings its own edges
+        local function add(widget, kind)
+            if after == "button" and kind == "button" then
+                children[#children + 1] = etch(W, C, W.length.Fixed(S.icon - 12))
+            end
+            children[#children + 1] = widget
+            after = kind
+        end
+        local function hold(widget, height)
+            tall = tall + height + (#held > 0 and 4 or 0)
+            held[#held + 1] = widget
+        end
         for _, entry in ipairs(model.status) do
+            local function icon(lamp) return M.status_icon(W, C, S, entry.name, entry.icon, entry.open, lamp) end
             if entry.folder then
-                held[#held + 1] = M.folder_button(W, C, S, entry)
-                children[#children + 1] = tray(W, C, S, held)
-                held = {}
+                local button = hovered(entry, entry.name, false,
+                    function(lamp) return M.folder_button(W, C, S, entry, lamp) end)
+                if entry.open then
+                    hold(button, S.folder)
+                    add(tray(W, C, S, held, tall, model.side), "drawer")
+                    held, tall = {}, 0
+                else
+                    add(button, "button")
+                end
             elseif entry.tray then
-                held[#held + 1] = M.status_icon(W, C, S, entry.name, entry.icon, entry.open)
+                hold(hovered(entry, entry.name, entry.open, icon), icon_height(S, entry.icon))
             else
-                children[#children + 1] = M.status_icon(W, C, S, entry.name, entry.icon, entry.open)
+                add(hovered(entry, entry.name, entry.open, icon), "button")
             end
         end
     end
@@ -260,7 +379,7 @@ function M.rail(W, C, S, model)
     local body = W.container({
         width = W.length.Fixed(S.width - 1),
         height = W.length.Fill,
-        style = { background = { color = C.rail } },
+        style = { background = { color = C.bar } },
         child = column,
     })
     -- Snowcap borders are all-sides, so the inner-edge hairline is its own 1px strip.
@@ -737,7 +856,7 @@ function M.broken(W, C, S)
     return W.container({
         width = W.length.Fixed(S.width),
         height = W.length.Fill,
-        style = { background = { color = C.rail } },
+        style = { background = { color = C.bar } },
         child = text(W, "!", C.dim, 13, MONO, W.font.weight.NORMAL),
     })
 end

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Poll a JBL 'Portable'-app speaker (Go 4 / Clip 5 / Flip 6-7 / Charge 5) for
 battery + status over its proprietary Harman 0xAA BLE control protocol, and
-cache the result for waybar. Mirrors home/waybar/scripts/ember-mug-poll.py.
+cache the result for waybar. Same cache pattern as ember-mug-listen.py.
 
 Protocol reverse-engineering: github.com/hudsonbrendon/jbl-charge5
 Live capture that grounds the parser: SWjbl (JBL Go 4), 2026-08-28.

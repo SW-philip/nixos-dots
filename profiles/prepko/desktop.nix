@@ -17,6 +17,7 @@
     ../../home/pegasus
     ../../home/bluetooth-idle-notify.nix
     ../../home/archive.nix
+    ../../home/boone-tend.nix
     ../../home/krita-ai.nix
     ../../home/torrent.nix
     ../../home/porchlight.nix

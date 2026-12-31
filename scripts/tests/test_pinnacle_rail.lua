@@ -189,7 +189,7 @@ end)
 test("broken view is a full-width rail", function()
     local b = view.broken(W, C, S).container
     eq(b.width.fixed, S.width)
-    eq(b.style.background.color, C.rail)
+    eq(b.style.background.color, C.bar)
     eq(b.child.text.text, "!")
 end)
 
@@ -399,8 +399,42 @@ test("rail: an open folder's icons share a tray with its button, button last", f
     local r = view.rail(W, C, S, { side = "left", tags = tags,
         status = modules.fold(bar, { connect = true }) }).row
     local kids = r.children[1].container.child.column.children
-    local held = kids[#kids].container.child.column.children
+    local drawer = kids[#kids].column.children -- etch, icons beside the edge's etch, etch
+    eq(drawer[1].column.children[1].container.style.background.color, C.cut)
+    local held = drawer[2].row.children[1].column.children
     eq(#held, 3); eq(held[1].button.on_press.module, "network"); eq(held[3].button.on_press.folder, "connect")
+end)
+
+test("rail: with glow pictures, icons glow, light on hover", function()
+    local bar = { { name = "network", icon = { glyph = "n", role = "text" } },
+        { name = "volume", icon = { glyph = "v", role = "live" } } }
+    local glow = { rest = arg[0], lit = here .. "/test_pinnacle_rail.lua" } -- any readable files
+    local status = modules.fold(bar, { connect = true })
+    for _, e in ipairs(status) do e.halo = glow end
+    local r = view.rail(W, C, S, { side = "left", tags = tags, hot = "network", status = status }).row
+    local kids = r.children[1].container.child.column.children
+    local held = kids[#kids].column.children[2].row.children[1].column.children
+    local hot, rest = held[1].mouse_area, held[2].mouse_area
+    eq(hot.on_enter.enter, "network"); eq(hot.on_exit.exit, "network")
+    local function layers(m) return m.child.button.child.stack.children end
+    eq(layers(hot)[1].image.handle.path, glow.lit)
+    eq(layers(hot)[2].container.child.column.children[1].text.style.color, C.accent)
+    eq(layers(rest)[1].image.handle.path, glow.rest)
+    eq(layers(rest)[2].container.child.column.children[1].text.style.color, C.live) -- a colour that means something stays
+    local up, down = layers(hot)[2].container, layers(rest)[2].container
+    eq(up.padding.top, down.padding.top - require("rail.glow").RISE) -- the lit one has climbed
+end)
+
+test("rail: etched lines between neighbouring buttons, none for a lone one", function()
+    local function kids(status)
+        local r = view.rail(W, C, S, { side = "left", tags = {}, status = status }).row
+        return r.children[1].container.child.column.children
+    end
+    local one = { name = "a", icon = { glyph = "a", role = "text" } }
+    local two = { name = "b", icon = { glyph = "b", role = "text" } }
+    local k = kids({ one, two })
+    eq(#k - #kids({ one }), 2) -- the second button and its line
+    eq(k[#k - 1].column.children[1].container.style.background.color, C.cut)
 end)
 
 local pips = require("rail.pips")

@@ -42,7 +42,7 @@
 
   # ── Meta ──────────────────────────────────────────────────────
   ARC               = "12px";
-  PAIR              = "the-work-light";
+  PAIR    = "the-work-light";
   HALO              = "0 1px 2px rgba(0,0,0,0.80)";
   UMBRA_RGB         = "2,7,18";
   UMBRA_A_OUTER     = "0.50";

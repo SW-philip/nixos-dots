@@ -1,1 +1,1 @@
-"""theme_lib — palette engine internals for auto-theme.py."""
+"""theme_lib — palette engine internals for drmis new and regen."""

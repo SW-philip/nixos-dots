@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Eval all hosts (no build). Channels differ (desktop/surface=unstable, retro/pi=26.05), so all must pass.
+# Eval all hosts (no build). Channels differ (desktop/surface/boone=unstable, retro/pi=26.05), so all must pass.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -19,8 +19,8 @@ fi
 # Recipient check before the full eval: a host that can't decrypt passwords.yaml boots locked out.
 scripts/secrets-lint.sh
 
-for h in desktop surface retro pi; do
+for h in desktop surface boone retro pi; do
   echo "eval $h..."
   nix eval --raw ".#nixosConfigurations.$h.config.system.build.toplevel.drvPath" >/dev/null
 done
-echo "ok: desktop + surface + retro + pi evaluate"
+echo "ok: desktop + surface + boone + retro + pi evaluate"

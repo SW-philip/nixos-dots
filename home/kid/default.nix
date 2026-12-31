@@ -28,10 +28,10 @@ in
   # polling for rail modules they doesn't have. They stay installed, so
   # `systemctl --user start` still works.
   systemd.user.services = lib.genAttrs [
-    "bluetooth-device-probe" "resource-warn" "usb-notify" "waybar-network-watch"
+    "bluetooth-device-probe" "ember-mug-listen" "resource-warn" "usb-notify" "waybar-network-watch"
   ] (_: { Install.WantedBy = lib.mkForce [ ]; });
   systemd.user.timers = lib.genAttrs [
-    "bluetooth-battery-notify" "ember-mug-poll" "jbl-speaker-poll" "quantum-wifi-rescan"
+    "bluetooth-battery-notify" "jbl-speaker-poll" "quantum-wifi-rescan"
     "waybar-network-poll"
   ] (_: { Install.WantedBy = lib.mkForce [ ]; });
 

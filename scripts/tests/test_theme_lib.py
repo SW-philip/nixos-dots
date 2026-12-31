@@ -1,62 +1,13 @@
-import importlib.util
 import json
 import sys
 import unittest
 from pathlib import Path
 from typing import ClassVar
-from unittest.mock import MagicMock
 
-# auto-theme.py imports `theme_lib`; when loaded outside `uv run scripts/auto-theme.py`
-# (which puts scripts/ on sys.path[0]), the test must add scripts/ itself.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-sys.modules.setdefault("requests", MagicMock())
 
 from theme_lib.sky import to_sky
 from theme_lib.palette import derive_full_palette
-
-_spec = importlib.util.spec_from_file_location(
-    "auto_theme", str(Path(__file__).resolve().parents[1] / "auto-theme.py"))
-auto_theme = importlib.util.module_from_spec(_spec)
-sys.modules["auto_theme"] = auto_theme
-_spec.loader.exec_module(auto_theme)
-
-
-class TestColorhuntPort(unittest.TestCase):
-    URL = "colorhunt.co/palette/222831393e4600adb5eeeeee"
-
-    def test_parse_url_extracts_four_hex(self):
-        self.assertEqual(
-            auto_theme.parse_colorhunt_url(self.URL),
-            ["#222831", "#393e46", "#00adb5", "#eeeeee"],
-        )
-
-    def test_parse_url_rejects_bad_slug(self):
-        with self.assertRaises(ValueError):
-            auto_theme.parse_colorhunt_url("colorhunt.co/palette/nothex")
-
-    def test_map_fills_five_required_slots(self):
-        m = auto_theme.map_colorhunt_to_slots(
-            ["#222831", "#393e46", "#00adb5", "#eeeeee"]
-        )
-        for k in ("NIGHT", "MARS", "VENUS", "NEPTUNE", "URANUS"):
-            self.assertIn(k, m)
-            self.assertRegex(m[k], r"^#[0-9a-f]{6}$")
-        # darkest is the background
-        self.assertEqual(m["NIGHT"], "#222831")
-
-    def test_map_output_feeds_derive(self):
-        m = auto_theme.map_colorhunt_to_slots(["#222831", "#393e46", "#00adb5", "#eeeeee"])
-        full = auto_theme.derive_full_palette(m)
-        self.assertIn("JUPITER", full)
-        self.assertIn("SATURN", full)
-
-
-class TestThemeExists(unittest.TestCase):
-    def test_known_theme_exists(self):
-        self.assertTrue(auto_theme.theme_exists("onyx-mauve"))
-
-    def test_unknown_theme_absent(self):
-        self.assertFalse(auto_theme.theme_exists("definitely-not-a-theme-xyz"))
 
 
 class TestAccentRanking(unittest.TestCase):
@@ -130,60 +81,6 @@ class TestToSky(unittest.TestCase):
         self.assertEqual(m["SUN"], rank_accents(p)[0])
 
 
-class TestRosePineSlugs(unittest.TestCase):
-    def test_slug_set_matches_the_variant_map(self):
-        from theme_lib.paths import ROSE_PINE_SLUGS
-        self.assertEqual(ROSE_PINE_SLUGS,
-                         frozenset({"midnight-rose", "indigo-rose", "cream-terracotta"}))
-
-
-class TestCategories(unittest.TestCase):
-    def test_animals_category_shape(self):
-        from theme_lib.categories import CATEGORIES
-        self.assertIn("animals", CATEGORIES)
-        self.assertEqual(CATEGORIES["animals"]["family"], "Dark")
-        kws = CATEGORIES["animals"]["keywords"]
-        self.assertIn("octopus", kws)
-        self.assertIn("fox", kws)
-
-    def test_run_category_skips_existing_generates_missing(self):
-        from unittest.mock import patch
-
-        from theme_lib import categories
-        existing = {"octopus", "squid"}
-        with patch.object(categories, "theme_exists", lambda s: s in existing), \
-             patch.object(categories, "register_theme") as reg:
-            gen, skip, fail = categories.run_category(
-                "animals", fetch=lambda kw: {"query": kw, "palette": {"BASE": "#111111"}})
-        self.assertEqual(set(skip), {"octopus", "squid"})
-        self.assertEqual(len(gen), 10)
-        self.assertEqual(fail, [])
-        self.assertEqual(reg.call_count, 10)
-
-    def test_run_category_force_regenerates_existing(self):
-        from unittest.mock import patch
-
-        from theme_lib import categories
-        with patch.object(categories, "theme_exists", lambda s: True), \
-             patch.object(categories, "register_theme") as reg:
-            gen, skip, _ = categories.run_category(
-                "animals", force=True, fetch=lambda kw: {"query": kw, "palette": {"x": 1}})
-        self.assertEqual(skip, [])
-        self.assertEqual(len(gen), 12)
-        self.assertEqual(reg.call_count, 12)
-
-    def test_run_category_records_fetch_failures(self):
-        from unittest.mock import patch
-
-        from theme_lib import categories
-        with patch.object(categories, "theme_exists", lambda s: False), \
-             patch.object(categories, "register_theme") as reg:
-            gen, _, fail = categories.run_category("animals", fetch=lambda kw: None)
-        self.assertEqual(len(fail), 12)
-        self.assertEqual(gen, [])
-        reg.assert_not_called()
-
-
 class TestSeedRoundTrip(unittest.TestCase):
     SEEDS: ClassVar[dict] = {"NIGHT": "#1a1a1a", "MARS": "#f6b83c", "VENUS": "#d5a66d",
                              "NEPTUNE": "#ffeddb", "URANUS": "#c8723c"}
@@ -242,39 +139,6 @@ class TestGoldenInvariant(unittest.TestCase):
         for name, seeds in self.SEED_INPUTS.items():
             got = to_sky(derive_full_palette(dict(seeds)))
             self.assertEqual(got, golden[name], f"palette output drifted for {name}")
-
-
-class TestApiCacheResilience(unittest.TestCase):
-    """The persisted API cache must survive palette-schema changes. It stores raw
-    seed colors and derives on read; entries that predate the rename (a derived
-    palette, no raw colors) must NOT be trusted — they crash the renamed
-    to_sky path — and are refetched instead."""
-
-    def test_cache_hit_with_colors_rederives_to_current_schema(self):
-        from theme_lib import sources
-        cache = {"x": {"query": "x", "palette_name": "X", "tags": [],
-                       "colors": ["#1a1a1a", "#f6b83c", "#d5a66d", "#ffeddb", "#c8723c"]}}
-        res = sources.fetch_api_palette("x", cache)
-        self.assertIsNotNone(res)
-        self.assertIn("MARS", res["palette"])
-        self.assertEqual(len(to_sky(res["palette"])), 44)  # the regression: no KeyError
-
-    def test_old_schema_entry_without_colors_is_refetched(self):
-        from unittest.mock import MagicMock, patch
-
-        from theme_lib import sources
-        # Stale pre-rename entry: a derived palette keyed by old RP names, no raw colors.
-        cache = {"y": {"palette_name": "Y", "tags": [],
-                       "palette": {"BASE": "#1a1a1a", "LOVE": "#f6b83c", "ROSE": "#d5a66d",
-                                   "PINE": "#ffeddb", "FOAM": "#c8723c"}}}
-        fake = MagicMock()
-        fake.json.return_value = [{"text": "Y", "likesCount": 3,
-                                   "colors": ["#1a1a1a", "#f6b83c", "#d5a66d", "#ffeddb", "#c8723c"]}]
-        with patch.object(sources, "requests") as rq, patch.object(sources, "save_cache"):
-            rq.get.return_value = fake
-            res = sources.fetch_api_palette("y", cache)
-        self.assertIsNotNone(res)
-        self.assertIn("MARS", res["palette"])  # fresh fetch, not the stale entry
 
 
 class TestHarmonizeAccentsByRank(unittest.TestCase):

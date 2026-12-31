@@ -1,32 +1,14 @@
-import os, re, subprocess, sys
+import os, subprocess, sys
 from pathlib import Path
 
 from drmis import THEMES_ROOT, current_theme, do_mode, do_set, do_toggle, family_flags, get_all_themes, parse_palette
 
-def slug_from_name(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+def script_path(name):
+    return Path.home() / "nixos" / "scripts" / name
 
 
-ROSE_PINE_VARIANT_SLUGS = {"main": "midnight-rose", "moon": "indigo-rose", "dawn": "cream-terracotta"}
-
-
-def scaffold_theme(name, family, extra_args=None):
-    if "--rose-pine" in (extra_args or []):
-        n = name.lower()
-        variant = "dawn" if "dawn" in n else "moon" if "moon" in n else "main"
-        slug = ROSE_PINE_VARIANT_SLUGS[variant]
-    else:
-        slug = slug_from_name(name)
-    dest = THEMES_ROOT / family / slug
-    if dest.exists():
-        print(f"drmis: '{dest}' already exists — delete it first to regenerate", file=sys.stderr); sys.exit(1)
-    auto_theme = Path.home() / "nixos" / "scripts" / "auto-theme.py"
-    cmd = ["uv", "run", str(auto_theme), name, "--register-only", "--output-dir", str(dest)] + (extra_args or [])
-    result = subprocess.run(cmd)
-    if result.returncode != 0:
-        sys.exit(result.returncode)
-    print(f"\nScaffolded: {dest}")
-    print("  run nrs to make the theme available")
+def do_new(args):
+    return subprocess.run([sys.executable, str(script_path("theme-new.py")), *args]).returncode
 
 
 def print_palette(slug):
@@ -49,62 +31,13 @@ def print_palette(slug):
 
 
 def do_get(args):
-    auto_theme = Path.home() / "nixos" / "scripts" / "auto-theme.py"
-
-    if "--sources" in args:
-        subprocess.run(["uv", "run", str(auto_theme), "--sources"])
-        return
-
-    if "--compare" in args:
-        idx   = args.index("--compare")
-        query = args[idx + 1] if idx + 1 < len(args) and not args[idx + 1].startswith("-") else None
-        if not query:
-            print("drmis get --compare: query required", file=sys.stderr); sys.exit(1)
-        subprocess.run(["uv", "run", str(auto_theme), query, "--compare"])
-        return
-
-    if "--rose-pine" in args:
-        idx  = args.index("--rose-pine")
-        name = (args[idx + 1] if idx + 1 < len(args)
-                and not args[idx + 1].startswith("-") else None)
-        if not name:
-            print("drmis get --rose-pine: variant name required (main/moon/dawn)", file=sys.stderr)
-            sys.exit(1)
-        scaffold_theme(name, "Dark", extra_args=["--rose-pine"])
-        return
-
-    fam_flags = family_flags()
-    for a in args:
-        family = fam_flags.get(a.lower()) if a.startswith("--") else None
-        if family:
-            idx  = args.index(a)
-            name = (args[idx + 1] if idx + 1 < len(args)
-                    and not args[idx + 1].startswith("-") else None)
-            if not name:
-                print(f"drmis get {a}: name required", file=sys.stderr); sys.exit(1)
-            # The folder flag only chooses the destination family; the keyword
-            # search (API) happens for every family inside auto-theme.py.
-            scaffold_theme(name, family)
-            return
-
-    if "--new" in args:
-        idx    = args.index("--new")
-        name   = args[idx + 1] if idx + 1 < len(args) else None
-        family = "Dark"
-        if "--family" in args:
-            fi = args.index("--family")
-            family = args[fi + 1] if fi + 1 < len(args) else "Dark"
-        if not name:
-            print("drmis get --new: name required", file=sys.stderr); sys.exit(1)
-        scaffold_theme(name, family)
-        return
-
-    slug = next((a for a in args if not a.startswith("-")), None) or current_theme()
-    print_palette(slug)
+    if any(a.startswith("-") for a in args):
+        sys.exit("drmis get: only shows a palette now; `drmis new` makes a theme")
+    print_palette(args[0] if args else current_theme())
 
 
 def regen_wallpapers(family=None, force=False):
-    script = Path.home() / "nixos" / "scripts" / "make-splotch-bg.py"
+    script = script_path("make-splotch-bg.py")
     if not script.exists():
         print(f"drmis: {script} not found, skipping wallpapers", file=sys.stderr)
         return
@@ -126,7 +59,6 @@ def regen_wallpapers(family=None, force=False):
 
 
 def do_regen(args):
-    auto_theme = Path.home() / "nixos" / "scripts" / "auto-theme.py"
     force  = "--force" in args
     # matches both "--<family>" flags and a bare "drmis regen custom / teams /
     # rose-pine" positional arg (families discovered dynamically); first match in args wins.
@@ -140,7 +72,7 @@ def do_regen(args):
     wallpapers_only = "--wallpapers-only" in args
     no_wallpapers   = "--no-wallpapers" in args
     if not wallpapers_only:
-        cmd = ["uv", "run", str(auto_theme), "--batch"]
+        cmd = [sys.executable, str(script_path("auto-theme.py"))]
         if family:
             cmd += ["--family", family]
         if force:
@@ -340,7 +272,7 @@ def run_tui(theme_map):
   [cyan]set[/cyan] <n|name>      switch theme
   [cyan]get[/cyan] [n|name]      inspect palette
   [cyan]edit[/cyan] <n|name>     open palette files in $EDITOR
-  [cyan]new[/cyan] <name>        scaffold new theme in Custom/
+  [cyan]new[/cyan] [n|name]      make a theme colour by colour (a name: its light/dark partner)
   [cyan]regen[/cyan] [family]    regenerate derived files for all (or one family's) themes
   [cyan]toggle[/cyan]            cycle theme
   [cyan]q[/cyan]                 quit
@@ -396,11 +328,8 @@ def run_tui(theme_map):
             do_regen(family_arg)
             themes = get_all_themes()
         elif cmd == "new":
-            if not arg:
-                console.print("[yellow]usage:[/yellow] new <name>")
-            else:
-                scaffold_theme(arg, "Dark")
-                themes = get_all_themes()
+            do_new(["--pair", resolve(arg) or arg] if arg else [])
+            themes = get_all_themes()
         elif cmd == "help":
             console.print("[bold]commands:[/bold] list · set · get · edit · new · regen · toggle · help · q")
         else:

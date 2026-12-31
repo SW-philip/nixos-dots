@@ -42,7 +42,7 @@
 
   # ── Meta ──────────────────────────────────────────────────────
   ARC               = "12px";
-  PAIR              = "chocolate-mint-light";
+  PAIR    = "chocolate-mint-light";
   HALO              = "0 1px 2px rgba(0,0,0,0.80)";
   UMBRA_RGB         = "0,0,0";
   UMBRA_A_OUTER     = "0.50";

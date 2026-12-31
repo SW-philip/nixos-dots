@@ -36,7 +36,7 @@ case \$cmd in
      [[ -e \$T/never-back/\$host ]] || echo "b\$(wc -l < "\$T/reboot.log")" > "\$T/boot/\$host"; exit 255 ;;
   "cut -d. -f1 /proc/uptime") cat "\$T/uptime/\$host" 2>/dev/null || echo 99999; exit 0 ;;
   *nixos-version*) cat "\$T/rev/\$host" 2>/dev/null; exit 0 ;;
-  *"/mnt/backup/btrbk/"*) n=\$(sed -E 's#.*btrbk/([a-z]+).*#\1#' <<<"\$cmd"); cat "\$T/btrbk/\$n" 2>/dev/null; exit 0 ;;
+  *"/mnt/backup/btrbk/"*) n=\$(sed -E 's#.*btrbk/([a-z-]+).*#\1#' <<<"\$cmd"); cat "\$T/btrbk/\$n" 2>/dev/null; exit 0 ;;
   "cat /etc/goodnight/jobs.json"*) cat "\$T/jobs/\$host-system.json" 2>/dev/null || echo '{}'; exit 0 ;;
   *"/.config/goodnight/jobs.json"*) cat "\$T/jobs/\$host-user.json" 2>/dev/null || echo '{}'; exit 0 ;;
   *"start --wait"*) u=\${cmd##* }; u=\${u%.service}; [[ -e \$T/spy ]] && cp "\$T/state/current.json" "\$T/spied.json"; echo "\$host \$u" >> "\$T/started.log"; echo "\$cmd" >> "\$T/startcmd.log"; cat "\$T/units/\$host-\$u.err" 2>/dev/null; exit \$(cat "\$T/units/\$host-\$u.rc" 2>/dev/null || echo 0) ;;
@@ -87,6 +87,7 @@ fresh_world() {
   rm -rf "$T/me" "$T/self-reboot.log" "${T:?}/boot"/* "$T/never-back"/* "$T/uptime"/* "$T/reboot.log" "$T/sudo-refused" "$T/down"/* "$T/rev"/* "$T/units"/* "$T/deploy.log" "$T/deploy.rc" "$T/notify.log" "$T/state"/* "$T/escrow"/* "$T/jobs"/* "$T/started.log"
   for h in pi retro desktop surface; do echo "$A" > "$T/rev/$h"; done   # everyone one commit behind main
   { echo "home.$(stamp 3)"; } > "$T/btrbk/home"; { echo "persist.$(stamp 3)"; } > "$T/btrbk/persist"
+  echo "surface-home.$(stamp 50)" > "$T/btrbk/surface-home"; echo "surface-persist.$(stamp 50)" > "$T/btrbk/surface-persist"
   date +%s > "$T/escrow/SWphil"; date +%s > "$T/escrow/SWsurface"
   echo 0 > "$T/audit.rc"
 }
@@ -170,6 +171,9 @@ out=$(gn run backups)
 assert_eq "backups: stale + missing = fail" fail "$(phase_status backups)"
 assert_has "backups: stale btrbk" "$out" "btrbk home: newest backup snapshot is 60h old"
 assert_has "backups: mirror mismatch" "$out" "mirror: pi main"
+fresh_world; echo "surface-home.$(stamp 100)" > "$T/btrbk/surface-home"
+gn run backups >/dev/null
+assert_eq "backups: surface four days behind = warn" warn "$(phase_status backups)"
 assert_has "backups: missing escrow" "$out" "key-escrow surface: no bundle on the pi"
 git -C "$T/repo" push -q --force pi "$B:refs/heads/main"
 

@@ -42,7 +42,7 @@ Detaching the Surface keyboard switches the desktop into tablet mode. The ledger
 
 ### General Overview
 
-Every colour comes from a palette file. `scripts/auto-theme.py` generates a palette from a few seed colours, and `drmis` switches the whole desktop to one live. There are 42 palettes in `themes/` (22 dark, 20 light). Each has an SVG wallpaper, but most of the PNG ones aren't in the repo.
+Every colour comes from a palette file. `drmis new` builds a palette from colours you pick one at a time, and `drmis set` switches the whole desktop to one live. There are 42 palettes in `themes/` (22 dark, 20 light). Each has an SVG wallpaper, but most of the PNG ones aren't in the repo.
 
 The desktop is niri with Waybar, eww, swaync, rofi and ghostty. eww draws the ledger, the wing, the notification center and the tablet UI. hyprlock is still the lock screen, and the login greeter is a small GTK app in `pkgs/greeter`.
 
@@ -125,7 +125,7 @@ Waybar tooltips, dialogs, the lock screen and failed password attempts get short
 
 Good places to start:
 
-- `scripts/auto-theme.py` and `home/theme/`: palette generation and live theming
+- `scripts/theme-new.py` and `home/theme/`: palette generation and live theming
 - `scripts/tree-sync.sh` and `scripts/fleet-status.sh`: cross-machine sync and drift reporting
 - `home/emulation/`: shared emulator setup
 - `hosts/retro/kiosk.nix`: the Moonlight kiosk

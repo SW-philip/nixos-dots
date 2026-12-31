@@ -21,6 +21,7 @@ let
     ./fluffychat-drmis.nix
     ./llama-cpp-shaderc.nix
     ./easyeffects.nix
+    ./koreader.nix
   ];
 in
 prev.lib.composeManyExtensions overlays final prev

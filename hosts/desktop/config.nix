@@ -28,6 +28,7 @@ in
     ../../modules/retro-tiles.nix
     ../../modules/retro-roms/server.nix
     ../../modules/btrbk.nix
+    ../../modules/surface-backup-pull.nix
     ../../modules/guest.nix
     ../../modules/ghost.nix
     ../../modules/ghost-vpn.nix

@@ -27,7 +27,7 @@ let
 
   # flock serialises the timer poll against the connect-event poll
   # bt-device-probe.sh fires — two concurrent BLE sessions to one speaker
-  # bounce the connection (same failure the mug hit; see ember-mug.nix).
+  # bounce the connection (same failure the mug hit).
   pollScript = pkgs.writeShellScriptBin "jbl-speaker-poll" ''
     lockdir="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar/jbl-speaker"
     mkdir -p "$lockdir"

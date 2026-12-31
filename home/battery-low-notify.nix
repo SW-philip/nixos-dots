@@ -7,7 +7,10 @@ let
     name = "battery-low-notify";
     runtimeInputs = [ pkgs.coreutils pkgs.libnotify pkgs.pipewire ];
     text = ''
-      BAT="/sys/class/power_supply/BAT1"
+      BAT=""
+      for d in /sys/class/power_supply/BAT*; do
+        [ -r "$d/capacity" ] && { BAT=$d; break; }
+      done
       STATE_DIR="$HOME/.local/state/battery-low-notify"
       mkdir -p "$STATE_DIR"
       LOW_PCT=${toString lowPct}

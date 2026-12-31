@@ -45,8 +45,8 @@
       Install.WantedBy = [ "graphical-session.target" ];
     };
   };
-  systemd.user.timers = lib.genAttrs [ "ember-mug-poll" "jbl-speaker-poll" ]
-    (_: { Install.WantedBy = lib.mkForce [ ]; });
+  waybar.emberMug.enable = false;
+  systemd.user.timers.jbl-speaker-poll.Install.WantedBy = lib.mkForce [ ];
 
   sqlch.gui.enable = true;
   # No Jellyfin: that is Phil's server. No Spotify: it needs keys and a player he hasn't got.
@@ -60,6 +60,9 @@
     text = "[Desktop Entry]\nType=Application\nName=${id}\nHidden=true\n";
   });
 
+  # system-config-printer's tray icon: no tray here, and Python running all day for it.
+  xdg.configFile."autostart/print-applet.desktop".text = "[Desktop Entry]\nType=Application\nName=Print queue\nHidden=true\n";
+
   dconf.settings."org/gnome/desktop/wm/preferences".button-layout = "icon:minimize,maximize,close";
 
   programs.firefox = {
@@ -67,6 +70,9 @@
     profiles.default.settings = {
       "browser.startup.homepage" = lib.mkForce "about:home";
       "dom.ipc.processCount" = lib.mkForce 2;
+      # The HD 3000 decodes H.264 and nothing newer; without these YouTube sends VP9 or AV1.
+      "media.av1.enabled" = false;
+      "media.mediasource.vp9.enabled" = false;
       "browser.tabs.inTitlebar" = 0; # labwc's title bar, with a minimize button
     };
     policies.ExtensionSettings."uBlock0@raymondhill.net" = {
@@ -84,6 +90,8 @@
     foot
     file-roller
     snapshot # the webcam: photos and video
+    xviewer
+    simple-scan
     wl-clipboard cliphist grim slurp playerctl libnotify jq
   ];
 }

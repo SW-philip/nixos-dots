@@ -14,6 +14,7 @@ local rules = require("rules")
 local monitors = require("monitors")
 local binds = require("binds")
 local palette = theme.load_palette()
+local desk = palette and palette.desk or palette -- windows and wallpaper; the rest is the bars'
 local look = require("look")
 theme.accent = look.get("accent")
 layouts.gaps = tonumber(look.get("gaps")) or layouts.gaps
@@ -61,10 +62,10 @@ Pinnacle.setup(function()
         local leaf = require("leaf")
         leaf.radius = leaf.SHAPES[look.get("corners")] or leaf.radius
         leaf.thickness = tonumber(look.get("border")) or leaf.thickness
-        local focused = theme.colors(palette).accent
+        local focused = theme.colors(desk).accent
         local off = look.get("unfocused")
         local unfocused = off == "none" and { red = 0, green = 0, blue = 0, alpha = 0 }
-            or theme.rgba(palette and palette[off] or palette and palette.NIGHT)
+            or theme.rgba(desk and (desk[off] or desk.NIGHT))
         local function decorate(w)
             if rules.snap_group(w:title()) then return end
             leaf.decorate(Snowcap, w, focused, unfocused)
@@ -87,7 +88,7 @@ Pinnacle.setup(function()
     if not ok then print("osk: " .. tostring(err)) end
 
     if Snowcap then
-        require("wallpaper").setup(palette)
+        require("wallpaper").setup(desk)
         local ok2, err2 = pcall(function() require("horizon").setup(palette) end)
         if not ok2 then print("horizon: " .. tostring(err2)) end
         rail = require("rail")

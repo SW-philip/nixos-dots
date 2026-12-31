@@ -13,7 +13,7 @@ mkdir -p "$state"
 snap() {
   local name="$1"; shift
   local hosts=("$@")
-  [ ${#hosts[@]} -gt 0 ] || hosts=(desktop surface retro pi)
+  [ ${#hosts[@]} -gt 0 ] || hosts=(desktop surface boone retro pi)
   local out="$state/$name.json" tmp
   tmp="$(mktemp -d)"
   for h in "${hosts[@]}"; do

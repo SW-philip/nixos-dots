@@ -8,6 +8,7 @@ local M = {}
 local THEMES = { "Papirus-Dark", "Papirus", "hicolor" }
 local SIZES = { "scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48" }
 local PX = 128 -- big enough for the tablet's 2.4 scale at the largest bubble
+local MUTED = 35 -- % of its colour a section's icon keeps, so the apps' logos stand out
 
 local function exists(path)
     local f = io.open(path)
@@ -87,12 +88,13 @@ function M.png(id)
     local src = M.source(id)
     if not src then return nil end
     local dir = cache_dir()
-    local path = string.format("%s/%s-%d.png", dir, M.key(src), PX)
+    local muted = id:find("^icon:") ~= nil
+    local path = string.format("%s/%s-%d%s.png", dir, M.key(src), PX, muted and "-s" .. MUTED or "")
     if exists(path) then return path end
     local q = function(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
-    return path, string.format("mkdir -p %s && magick -background none -density 384 %s -resize %dx%d"
+    return path, string.format("mkdir -p %s && magick -background none -density 384 %s%s -resize %dx%d"
         .. " -gravity center -extent %dx%d -depth 8 png:%s.$$ && mv %s.$$ %s",
-        q(dir), q(src), PX, PX, PX, PX, q(path), q(path), q(path))
+        q(dir), q(src), muted and " -modulate 100," .. MUTED or "", PX, PX, PX, PX, q(path), q(path), q(path))
 end
 
 local queued = {}

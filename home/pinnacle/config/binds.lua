@@ -86,6 +86,19 @@ local function focus_dir(requester, dir)
     end
 end
 
+-- Along the strip by window, not direction: the columns out of view are slivers
+local function step_column(requester, tag, by)
+    local list = columns(tag)
+    local w = Window.get_focused()
+    local at = w and index_of(list, w) or layouts.view(tag)
+    local target = list[at + 1 + by]
+    if not target then return end
+    hush()
+    target:set_focused(true)
+    target:raise()
+    follow(requester)
+end
+
 local function swap_dir(requester, dir)
     return function()
         local w = Window.get_focused()
@@ -144,6 +157,7 @@ function M.to_window(id)
     for _, w in ipairs(Window.get_all()) do
         if (w:app_id() or ""):lower() == id then
             local tag = not w:is_on_active_tag() and (w:tags() or {})[1]
+            if tag and tag:name() == "parked" then require("tablet").show(w.id); return true end
             if tag then tag:switch_to() end
             hush()
             w:set_focused(true)
@@ -364,11 +378,28 @@ function M.setup(opts)
     end
 
     -- Touch gestures run whatever the Swipes page says when they fire (swipes.lua).
+    -- A swipe in from the right while Horizon is open belongs to its disc
+    local function pulled(gesture) return gesture == "edge_right" and require("horizon").pull() end
+    -- Scroll tags move along the strip; dwindle ones park a window or pull one back out
+    local function go(by)
+        return function(gesture)
+            if pulled(gesture) then return end
+            local tag = focused_tag()
+            if not tag then return end
+            local tablet = require("tablet")
+            if layouts.kind(tag) ~= "scroll" then
+                if by > 0 then tablet.park() else tablet.recall() end
+            elseif tablet.on() then tablet.step(by)
+            else step_column(requester, tag, by) end
+        end
+    end
     local actions = {
         launcher = launcher,
+        go_left = go(-1),
+        go_right = go(1),
         panel = function() if panel then panel.toggle() end end,
         notifications = function(gesture)
-            if gesture == "edge_right" and require("horizon").pull() then return end
+            if pulled(gesture) then return end
             if rail then rail.toggle("notification") end
         end,
         prev_tag = step_tag(names, -1),
